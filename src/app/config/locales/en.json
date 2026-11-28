@@ -220,6 +220,8 @@
       "connectComfyFirst": "Connect ComfyUI above to check this model.",
       "textModelMissing": "Missing or unavailable: {{missing}}. Install these through local setup, then restart ComfyUI.",
       "textModelUnverified": "Unable to verify the selected text model. Select it again to retry.",
+      "signInForCloud": "Sign in to use Cloud",
+      "cloudUnavailable": "The Mago cloud provider is unavailable.",
       "cloudTextNeedsSignIn": "Sign in to Mago to use cloud text generation. Otherwise it falls back to the local text model."
     },
     "tabs": {
@@ -5714,6 +5716,26 @@
     "continueOffline": "Skip and continue offline"
   },
   "modelSettings": {
+    "connected": "Connected",
+    "editConnection": "Edit connection",
+    "hideConnection": "Hide connection details",
+    "textProvider": "Text provider (chatbot, script casting, captions)",
+    "localCaptionHint": "Local projects always generate captions locally.",
+    "changeFile": "Change file or variant",
+    "troubleshooting": "Troubleshooting",
+    "formatResult": {
+      "passed": "Model format check passed",
+      "failed": "Model format check failed",
+      "inconclusive": "Model format check inconclusive",
+      "untested": "Format not checked yet"
+    },
+    "loadResult": {
+      "passed": "File load test passed",
+      "failed": "File load test failed",
+      "untested": "Load not tested yet"
+    },
+    "installedOnly": "File installed",
+    "unverifiedFile": "File unverified",
     "heading": "Model settings",
     "modelType": "Model type",
     "filesHeading": "Files & variants",
@@ -5786,6 +5808,7 @@
     "restartRequired": "Restart ComfyUI when idle to apply this server memory policy.",
     "encoderDevice": "Text encoder device",
     "tiledDecode": "Tiled VAE decode",
+    "checkFormat": "Check model format",
     "testLoad": "Test model load",
     "saveLoad": "Save load settings",
     "checkInstallation": "Check installation",
@@ -5813,6 +5836,8 @@
     "operationDetailsButton": "Show check details",
     "missingNodesHeading": "Missing ComfyUI nodes for {{file}}",
     "missingNodesHint": "This file cannot be used until these nodes are installed. Install them, restart ComfyUI, and the file is checked again.",
+    "missingUpscaleNodesHeading": "Missing ComfyUI nodes for LTX upscaling",
+    "missingUpscaleNodesHint": "Install the node pack and restart ComfyUI to upscale videos with LTX.",
     "missingWorkflowNodesHeading": "Missing ComfyUI nodes for {{model}}",
     "missingWorkflowNodesHint": "{{model}} cannot run until these nodes are installed. Install them and restart ComfyUI.",
     "llamaCppPackageMissing": "llama.cpp (llama-cpp-python) is not installed in ComfyUI's Python, so this model cannot run. Use Repair GPU runtime below to install it.",

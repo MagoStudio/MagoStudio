@@ -17,7 +17,7 @@ export const LocalTextProviderRadios = ({
   const { t } = useTranslation();
   return (
     <RadioGroup
-      aria-label={t("localSettings.models.textModelLabel")}
+      aria-label={t("modelSettings.textProvider")}
       value={value}
       onChange={(next) => onChange(next as LocalTextModelProvider)}
       className="flex flex-col gap-2"
@@ -29,7 +29,7 @@ export const LocalTextProviderRadios = ({
             value={provider}
             isDisabled={provider === "cloud" && cloudDisabled}
             className={({ isSelected, isDisabled }) =>
-              `flex items-center gap-2 rounded border p-3 outline-hidden focus-visible:outline-1 focus-visible:outline-glyph-action-main ${isSelected ? "border-glyph-action-main" : "border-element-primary"} ${isDisabled ? "opacity-50" : "bg-element-primary"}`
+              `flex items-center gap-2 rounded border px-3 py-2 outline-hidden focus-visible:outline-1 focus-visible:outline-glyph-action-main ${isSelected ? "border-glyph-action-main" : "border-element-primary"} ${isDisabled ? "opacity-50" : "bg-element-primary"}`
             }
           >
             {(state) => (
@@ -38,9 +38,6 @@ export const LocalTextProviderRadios = ({
                 <div className="flex flex-col gap-1">
                   <Text variant="sm" weight="bold">
                     {t(`modelSettings.provider.${provider}`)}
-                  </Text>
-                  <Text variant="2xs" color="glyph-tertiary">
-                    {t(`modelSettings.provider.${provider}Hint`)}
                   </Text>
                 </div>
               </>

@@ -7,6 +7,7 @@ import {
   SCRIPT_TEXT_MODEL_GROUP_ID
 } from "../../shared/localModelGroups";
 import { QWEN_IMAGE_2512_UNET_URL } from "../../shared/localModelManifest";
+import { LTX_TILED_SAMPLER_CLASS } from "../imageRenders/comfyLtxUpscaleClient";
 import { FLUX2_KLEIN_MODEL_FILES } from "../imageRenders/comfyQwenClient";
 import {
   LOCAL_SCRIPT_MODEL_FILES as files,
@@ -225,5 +226,11 @@ export const optionalScriptSetups = (
       "CrossViewWarp"
     ],
     files: MINIMAX_H3_CROSSVIEW_MODEL_FILES
+  },
+  {
+    id: "ltx-upscale-nodes",
+    title: "LTX video upscaling — custom nodes",
+    nodes: [LTX_TILED_SAMPLER_CLASS],
+    files: []
   }
 ];

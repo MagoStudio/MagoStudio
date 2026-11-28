@@ -8,6 +8,7 @@ const choice = (filename: string): ModelFileChoice => ({
   filename,
   path: null,
   hasPassedModelCheck: false,
+  formatCheckOutcome: "untested",
   loadTestOutcome: "untested",
   missingNodes: [],
   latestFileCheck: null,

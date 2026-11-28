@@ -220,6 +220,8 @@
       "connectComfyFirst": "Anslut ComfyUI ovan för att kontrollera den här modellen.",
       "textModelMissing": "Saknas eller är inte tillgängligt: {{missing}}. Installera dem via den lokala installationen och starta sedan om ComfyUI.",
       "textModelUnverified": "Det gick inte att verifiera den valda textmodellen. Välj den igen för att försöka på nytt.",
+      "signInForCloud": "Logga in för att använda molnet",
+      "cloudUnavailable": "Magos molntjänst är inte tillgänglig.",
       "cloudTextNeedsSignIn": "Logga in på Mago för att använda textgenerering i molnet. Annars används den lokala textmodellen."
     },
     "tabs": {
@@ -5718,6 +5720,26 @@
     "continueOffline": "Hoppa över och fortsätt offline"
   },
   "modelSettings": {
+    "connected": "Ansluten",
+    "editConnection": "Redigera anslutning",
+    "hideConnection": "Dölj anslutningsuppgifter",
+    "textProvider": "Textleverantör (chattbot, rollbesättning för manus, bildbeskrivningar)",
+    "localCaptionHint": "I lokala projekt skapas bildbeskrivningar alltid lokalt.",
+    "changeFile": "Byt fil eller variant",
+    "troubleshooting": "Felsökning",
+    "formatResult": {
+      "passed": "Formatkontrollen lyckades",
+      "failed": "Formatkontrollen misslyckades",
+      "inconclusive": "Formatkontrollen gav inget entydigt svar",
+      "untested": "Formatet har inte kontrollerats än"
+    },
+    "loadResult": {
+      "passed": "Filens laddningstest lyckades",
+      "failed": "Filens laddningstest misslyckades",
+      "untested": "Laddningen har inte testats än"
+    },
+    "installedOnly": "Filen är installerad",
+    "unverifiedFile": "Filen är inte verifierad",
     "heading": "Modellinställningar",
     "modelType": "Modelltyp",
     "filesHeading": "Filer och varianter",
@@ -5790,6 +5812,7 @@
     "restartRequired": "Starta om ComfyUI när kön är tom för att använda serverns minnespolicy.",
     "encoderDevice": "Enhet för textkodare",
     "tiledDecode": "VAE-avkodning i delar",
+    "checkFormat": "Kontrollera modellformat",
     "testLoad": "Testa modellinläsning",
     "saveLoad": "Spara inläsningsinställningar",
     "checkInstallation": "Kontrollera installation",
@@ -5817,6 +5840,8 @@
     "operationDetailsButton": "Visa kontrollinformation",
     "missingNodesHeading": "ComfyUI-noder saknas för {{file}}",
     "missingNodesHint": "Filen kan inte användas förrän noderna är installerade. Installera dem, starta om ComfyUI, så kontrolleras filen igen.",
+    "missingUpscaleNodesHeading": "ComfyUI-noder saknas för LTX-uppskalning",
+    "missingUpscaleNodesHint": "Installera nodpaketet och starta om ComfyUI för att skala upp videor med LTX.",
     "missingWorkflowNodesHeading": "ComfyUI-noder saknas för {{model}}",
     "missingWorkflowNodesHint": "{{model}} kan inte köras förrän noderna är installerade. Installera dem och starta om ComfyUI.",
     "llamaCppPackageMissing": "llama.cpp (llama-cpp-python) är inte installerat i ComfyUI:s Python, så modellen kan inte köras. Använd Reparera GPU-körmiljö nedan för att installera det.",

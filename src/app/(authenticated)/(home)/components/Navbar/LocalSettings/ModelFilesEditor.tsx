@@ -95,17 +95,21 @@ export const ModelFilesEditor = ({
         </ModelSettingsSelect>
       </ModelSettingsField>
       <ModelOperationStatus operation={operation} slots={["variant"]} />
-      <ModelSettingsField label={t("modelSettings.component")}>
-        <ModelComponentSelect
-          value={component.role}
-          disabled={busy}
-          components={snapshot.components}
-          onChange={onRole}
-        />
-      </ModelSettingsField>
-      <Text variant="2xs" color="glyph-tertiary" className="break-all">
-        {t("modelSettings.currentFile", { file: component.selectedFile })}
-      </Text>
+      {snapshot.components.length > 1 && (
+        <ModelSettingsField label={t("modelSettings.component")}>
+          <ModelComponentSelect
+            value={component.role}
+            disabled={busy}
+            components={snapshot.components}
+            onChange={onRole}
+          />
+        </ModelSettingsField>
+      )}
+      {component.role !== "main" && candidate !== component.selectedFile && (
+        <Text variant="2xs" color="glyph-tertiary" className="break-all">
+          {t("modelSettings.currentFile", { file: component.selectedFile })}
+        </Text>
+      )}
       <ModelSettingsField label={t("modelSettings.file")}>
         <ModelFileSelect
           value={candidate}
@@ -117,6 +121,7 @@ export const ModelFilesEditor = ({
       </ModelSettingsField>
       {isRecommendedFileSelectedButMissing && (
         <RecommendedModelFileDownload
+          endpoint={snapshot.endpoint}
           recommendedFile={component.recommendedFile}
           onModelSaved={onRecommendedFileDownloaded}
         />

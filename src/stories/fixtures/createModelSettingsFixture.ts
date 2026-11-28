@@ -4,6 +4,7 @@ import { LOCAL_MODEL_BUNDLES } from "../../../desktop/shared/localModelManifest"
 import type {
   EndpointModelSettings,
   ModelFileCheckSummary,
+  ModelFileLoadTestOutcome,
   ModelOperationResult,
   ModelSettingsApi,
   ModelSettingsRequest,
@@ -34,6 +35,8 @@ export const createModelSettingsFixture = ({
       }
     ]
   ]);
+  const formatChecks = new Map(latestFileCheckByFilename);
+  const loadTests = new Map<string, ModelFileLoadTestOutcome>();
   const recordFileCheck = (
     filename: string | undefined,
     action: string,
@@ -42,11 +45,18 @@ export const createModelSettingsFixture = ({
     const isFileCheck =
       action === "compatibility" || action === "load" || action === "hash";
     if (!filename || !isFileCheck) return result;
-    latestFileCheckByFilename.set(filename, {
+    const summary: ModelFileCheckSummary = {
       kind: action,
       outcome: result.status === "success" ? "passed" : "failed",
       checkedAt: new Date().toISOString()
-    });
+    };
+    latestFileCheckByFilename.set(filename, summary);
+    if (action === "compatibility") formatChecks.set(filename, summary);
+    if (action === "load")
+      loadTests.set(
+        filename,
+        summary.outcome === "passed" ? "passed" : "failed"
+      );
     return result;
   };
   const inspect = async ({
@@ -78,6 +88,7 @@ export const createModelSettingsFixture = ({
       capabilities: { encoderCpu: true, tiledDecode: true },
       loadersAvailable: true,
       missingWorkflowNodes: [],
+      missingUpscaleNodes: [],
       isLlamaCppPackageInstalled: definition.runtime === "llama" ? true : null,
       components: variant.components.map((component) => {
         const selectedFile =
@@ -108,7 +119,9 @@ export const createModelSettingsFixture = ({
             filename,
             path: `D:/ComfyUI/models/${component.category}/${filename}`,
             hasPassedModelCheck: filename.startsWith("custom-"),
-            loadTestOutcome: "untested",
+            formatCheckOutcome:
+              formatChecks.get(filename)?.outcome ?? "untested",
+            loadTestOutcome: loadTests.get(filename) ?? "untested",
             latestFileCheck: latestFileCheckByFilename.get(filename) ?? null,
             sourceUrl:
               manifestFiles.find(

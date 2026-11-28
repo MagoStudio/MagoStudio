@@ -76,6 +76,7 @@ export interface ModelFileChoice {
   filename: string;
   path: string | null;
   hasPassedModelCheck: boolean;
+  formatCheckOutcome: ModelFileCheckSummary["outcome"] | "untested";
   loadTestOutcome: ModelFileLoadTestOutcome;
   missingNodes: ScriptSetupRequirement[];
   latestFileCheck: ModelFileCheckSummary | null;
@@ -116,6 +117,7 @@ export interface ModelSettingsSnapshot {
   capabilities: { encoderCpu: boolean; tiledDecode: boolean };
   loadersAvailable: boolean;
   missingWorkflowNodes: ScriptSetupRequirement[];
+  missingUpscaleNodes: ScriptSetupRequirement[];
   isLlamaCppPackageInstalled: boolean | null;
 }
 export type ModelSettingsRequest = {

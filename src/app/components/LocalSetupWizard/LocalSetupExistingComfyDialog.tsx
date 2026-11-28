@@ -14,7 +14,10 @@ import { useTranslation } from "react-i18next";
 
 import { queryKeys } from "@/queryKeys";
 
-import type { ScriptSetupRequirement } from "../../../../desktop/shared/contracts";
+import type {
+  ScriptSetupRequirement,
+  ScriptSetupStatus
+} from "../../../../desktop/shared/contracts";
 
 import { useIsComfyRespondingSinceFailedCheck } from "./hooks/useIsComfyRespondingSinceFailedCheck";
 import { useModelLicenseAcceptanceGate } from "./hooks/useModelLicenseAcceptanceGate";
@@ -32,7 +35,8 @@ const Requirements = ({
   items,
   debugMissing = false,
   startDownloadOnceLicensesAccepted,
-  onNodePackInstalled
+  onNodePackInstalled,
+  onModelSaved
 }: {
   title: string;
   items: ScriptSetupRequirement[];
@@ -41,6 +45,7 @@ const Requirements = ({
     startDownload: () => void
   ) => Promise<void>;
   onNodePackInstalled: () => void;
+  onModelSaved: () => void;
 }) => {
   const { t } = useTranslation();
   return (
@@ -105,6 +110,7 @@ const Requirements = ({
               startDownloadOnceLicensesAccepted
             }
             onNodePackInstalled={onNodePackInstalled}
+            onModelSaved={onModelSaved}
           />
         </div>
       ))}
@@ -131,6 +137,10 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
   const markComfyRestartNeeded = () => setIsComfyRestartNeeded(true);
   const [completedComfyRestartCount, setCompletedComfyRestartCount] =
     useState(0);
+  const [lastSuccessfulCheck, setLastSuccessfulCheck] = useState<{
+    endpoint: string;
+    setup: ScriptSetupStatus;
+  } | null>(null);
   const settings = useQuery({
     queryKey: queryKeys.comfySettings.all,
     queryFn: () => window.mago.comfy.get(),
@@ -187,11 +197,20 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
             "ComfyUI is unavailable. Start it and check the URL."
         );
       const setup = await window.mago.comfy.scriptSetupStatus({
-        endpoint: status.endpoint
+        endpoint: status.endpoint,
+        forceRefresh: true
       });
       return { endpoint: status.endpoint, setup };
     },
-    onSuccess: (result) => setEditedEndpoint(result.endpoint)
+    onSuccess: (result, { endpoint: checkedEndpoint }) => {
+      setEditedEndpoint((currentEndpoint) =>
+        currentEndpoint === null || currentEndpoint === checkedEndpoint
+          ? result.endpoint
+          : currentEndpoint
+      );
+      setLastSuccessfulCheck(result);
+    },
+    onError: () => setLastSuccessfulCheck(null)
   });
   const checkEndpointWithoutSaving = (endpointToCheck: string) =>
     check.mutate({ endpoint: endpointToCheck, shouldSaveEndpoint: false });
@@ -206,6 +225,10 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
     )
       return;
     checkEndpointWithoutSaving(endpointToCheck);
+  };
+  const recheckSetupAfterModelSaved = () => {
+    if (lastSuccessfulCheck)
+      checkEndpointWithoutSaving(lastSuccessfulCheck.endpoint);
   };
   const isFailedEndpointTheSavedOne =
     check.variables?.endpoint === settings.data?.endpoint;
@@ -223,10 +246,13 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
       )
       .catch(() => undefined);
   });
+  const displayedCheck = check.isPending
+    ? lastSuccessfulCheck
+    : (check.data ?? null);
   const result = debugMissing
     ? debugPreview.data
-    : check.data?.endpoint === endpoint
-      ? check.data.setup
+    : displayedCheck?.endpoint === endpoint
+      ? displayedCheck.setup
       : null;
   const isComfyConnectedAtEndpoint = !debugMissing && result !== null;
   return (
@@ -344,6 +370,7 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
               </Text>
               <Requirements
                 onNodePackInstalled={markComfyRestartNeeded}
+                onModelSaved={recheckSetupAfterModelSaved}
                 startDownloadOnceLicensesAccepted={
                   startDownloadOnceLicensesAccepted
                 }
@@ -363,6 +390,7 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
               />
               <Requirements
                 onNodePackInstalled={markComfyRestartNeeded}
+                onModelSaved={recheckSetupAfterModelSaved}
                 startDownloadOnceLicensesAccepted={
                   startDownloadOnceLicensesAccepted
                 }
@@ -372,6 +400,7 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
               />
               <Requirements
                 onNodePackInstalled={markComfyRestartNeeded}
+                onModelSaved={recheckSetupAfterModelSaved}
                 startDownloadOnceLicensesAccepted={
                   startDownloadOnceLicensesAccepted
                 }
@@ -404,6 +433,7 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
                   />
                   <Requirements
                     onNodePackInstalled={markComfyRestartNeeded}
+                    onModelSaved={recheckSetupAfterModelSaved}
                     debugMissing={debugMissing}
                     title={t("localSetup.existingComfy.vfxLoras.title")}
                     items={result.vfxLoras}
@@ -430,6 +460,7 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
                   {result.optional.map((group) => (
                     <Requirements
                       onNodePackInstalled={markComfyRestartNeeded}
+                      onModelSaved={recheckSetupAfterModelSaved}
                       startDownloadOnceLicensesAccepted={
                         startDownloadOnceLicensesAccepted
                       }

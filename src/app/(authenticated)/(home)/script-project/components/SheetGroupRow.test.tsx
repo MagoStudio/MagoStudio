@@ -72,6 +72,47 @@ const setup = (
   return { ...screen, props, onSaveFields, onRerender };
 };
 describe("asset text and references", () => {
+  it("keeps the version's description panel open while generating a replacement", async () => {
+    const screen = setup();
+    const group = SheetGroupSchema.parse({
+      ...screen.props.group,
+      selected_asset_id: "image",
+      images: [
+        {
+          asset_id: "image",
+          clip_id: "clip",
+          status: "success",
+          url: null,
+          thumbnail_url: null,
+          has_description: true,
+          description: "1"
+        }
+      ]
+    });
+    const row = (isDescribing: boolean, description = "1") => (
+      <SheetGroupRow
+        key="hero"
+        {...screen.props}
+        group={{ ...group, images: [{ ...group.images[0]!, description }] }}
+        isBusy={isDescribing}
+        describingAssetId={isDescribing ? "image" : undefined}
+      />
+    );
+    screen.rerender(row(false));
+    fireEvent.click(screen.getByTestId("sheet-image-inputs-button-image"));
+    const describe = await screen.findByTestId("sheet-image-describe-image");
+    fireEvent.click(describe);
+    expect(screen.props.onDescribeFromImage).toHaveBeenCalledExactlyOnceWith(
+      "image"
+    );
+    screen.rerender(row(true));
+    expect(describe).toHaveAttribute("data-loading", "true");
+    expect(screen.getByText("1")).toBeVisible();
+    screen.rerender(row(false, "A pilot wearing a green jacket"));
+    expect(screen.getByText("A pilot wearing a green jacket")).toBeVisible();
+    expect(describe).toBeEnabled();
+  });
+
   it("preserves an in-progress prompt when reference autosave refreshes the row", () => {
     const screen = setup(true);
     const instructions = screen.getByTestId(

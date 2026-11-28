@@ -30,7 +30,10 @@ describe("LocalSetupComfyRestartPrompt", () => {
     });
     const onRestarted = vi.fn();
     const screen = renderWithProviders(
-      <LocalSetupComfyRestartPrompt onRestarted={onRestarted} />
+      <LocalSetupComfyRestartPrompt
+        endpoint="http://other-host:8189"
+        onRestarted={onRestarted}
+      />
     );
 
     const restartButton = await screen.findByRole("button", {
@@ -42,7 +45,9 @@ describe("LocalSetupComfyRestartPrompt", () => {
 
     await waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(onRestarted).toHaveBeenCalledTimes(1));
-    expect(check).toHaveBeenCalled();
+    expect(restartStatus).toHaveBeenCalledWith("http://other-host:8189");
+    expect(restart).toHaveBeenCalledWith("http://other-host:8189");
+    expect(check).toHaveBeenCalledWith("http://other-host:8189");
   });
 
   it("warns that running or queued renders stop when ComfyUI is busy", async () => {

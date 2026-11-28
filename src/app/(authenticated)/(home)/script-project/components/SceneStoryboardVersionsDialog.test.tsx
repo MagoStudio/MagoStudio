@@ -36,6 +36,10 @@ const sceneStoryboard = SceneStoryboardResponseSchema.parse({
   }
 }).storyboard;
 
+vi.mock("@domains/asset/data/useCachedImageUrl", () => ({
+  useCachedImageUrl: () => undefined
+}));
+
 vi.mock("@domains/scriptProject/useSceneStoryboard", () => ({
   useSceneStoryboard: () => ({ data: sceneStoryboard })
 }));

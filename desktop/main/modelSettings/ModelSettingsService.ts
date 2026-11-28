@@ -12,6 +12,7 @@ import type {
   EndpointModelSettings,
   ModelCheckRequest,
   ModelComponentDefinition,
+  ModelFileChoice,
   ModelOperationResult,
   ModelSettingsMutation,
   ModelSettingsRequest,
@@ -22,6 +23,7 @@ import { asRecord } from "../comfy/asRecord";
 import { ComfyClient } from "../comfy/ComfyClient";
 import type { ComfyGraph } from "../comfy/comfyGraph";
 import { normalizeComfyEndpoint } from "../comfy/normalizeComfyEndpoint";
+import { LTX_TILED_SAMPLER_CLASS } from "../imageRenders/comfyLtxUpscaleClient";
 import type { LibrarySettings } from "../librarySettings";
 import { findComfyPython } from "../localSetup/findComfyPython";
 import { hashFile } from "../localSetup/hashFile";
@@ -37,7 +39,8 @@ import { ModelSettingsStore, type CachedModelHost } from "./ModelSettingsStore";
 import { readLlamaCppPackageInstalled } from "./readLlamaCppPackageInstalled";
 import {
   hasModelFileCheckSucceeded,
-  readModelFileCheckStatus
+  readModelFileCheckStatus,
+  wasRecordedForCurrentFile
 } from "./readModelFileCheckStatus";
 import { repairGpuRuntime } from "./repairGpuRuntime";
 import { repairLlamaRuntime } from "./repairLlamaRuntime";
@@ -144,6 +147,13 @@ export class ModelSettingsService {
     );
     this.refreshes.set(endpoint, refresh);
     return refresh;
+  }
+
+  refreshHostIfLastSeenOffline(endpoint: string): Promise<void> {
+    const wasHostOnlineAtLastRefresh =
+      this.hosts.get(endpoint)?.available === true;
+    if (wasHostOnlineAtLastRefresh) return Promise.resolve();
+    return this.refresh(endpoint);
   }
 
   private async refreshHost(endpoint: string): Promise<void> {
@@ -344,11 +354,17 @@ export class ModelSettingsService {
                 filename
               );
               const latestCheckResult = stored.problems?.[choiceOperationKey];
+              const formatCheck =
+                stored.formatChecks?.[choiceOperationKey] ??
+                (latestCheckResult?.details?.action === "compatibility"
+                  ? latestCheckResult
+                  : undefined);
               const latestLoadTestResult =
                 stored.problems?.[loadTestKey(choiceOperationKey)];
               const hasRecordedFileCheck =
                 latestCheckResult !== undefined ||
-                latestLoadTestResult !== undefined;
+                latestLoadTestResult !== undefined ||
+                formatCheck !== undefined;
               const storedChoiceHash = choicePath
                 ? stored.hashes?.[choicePath]
                 : undefined;
@@ -357,6 +373,14 @@ export class ModelSettingsService {
                   ? await stat(choicePath).catch(() => null)
                   : null;
               const choiceManifestEntry = findManifestFileByFilename(filename);
+              const currentFile = choiceInfo
+                ? { size: choiceInfo.size, modified: choiceInfo.mtimeMs }
+                : null;
+              const formatCheckOutcome: ModelFileChoice["formatCheckOutcome"] =
+                (formatCheck &&
+                wasRecordedForCurrentFile(formatCheck, currentFile)
+                  ? summarizeLatestFileCheck(formatCheck)?.outcome
+                  : undefined) ?? "untested";
               const isRecommendedChoice =
                 filename.toLowerCase() === component.filename.toLowerCase();
               return {
@@ -376,6 +400,7 @@ export class ModelSettingsService {
                     ? storedChoiceHash.sha256
                     : null,
                 missingNodes: missingNodesForFile(filename),
+                formatCheckOutcome,
                 latestFileCheck: summarizeLatestFileCheck(
                   findNewestRecordedResult([
                     latestCheckResult,
@@ -385,9 +410,7 @@ export class ModelSettingsService {
                 ...readModelFileCheckStatus({
                   latestCheckResult,
                   latestLoadTestResult,
-                  currentFile: choiceInfo
-                    ? { size: choiceInfo.size, modified: choiceInfo.mtimeMs }
-                    : null
+                  currentFile
                 })
               };
             })
@@ -465,7 +488,12 @@ export class ModelSettingsService {
     const isComfyHostAvailable = this.hosts.get(endpoint)?.available ?? false;
     const comfyHostNodes = this.hosts.get(endpoint)?.objects ?? {};
     const missingWorkflowNodes = isComfyHostAvailable
-      ? listModelTypeWorkflowNodes(request.model)
+      ? [
+          ...new Set([
+            ...listModelTypeWorkflowNodes(request.model),
+            ...components.map((component) => component.loader)
+          ])
+        ]
           .filter((nodeName) => !comfyHostNodes[nodeName])
           .map(findComfyNodeRequirement)
       : [];
@@ -514,6 +542,10 @@ export class ModelSettingsService {
         (component) => !!this.hosts.get(endpoint)?.objects[component.loader]
       ),
       missingWorkflowNodes,
+      missingUpscaleNodes:
+        isComfyHostAvailable && !comfyHostNodes[LTX_TILED_SAMPLER_CLASS]
+          ? [findComfyNodeRequirement(LTX_TILED_SAMPLER_CLASS)]
+          : [],
       isLlamaCppPackageInstalled
     };
   }
@@ -695,19 +727,14 @@ export class ModelSettingsService {
               message:
                 "llama-cpp-python is not installed in ComfyUI's Python. Use Repair GPU runtime to install it."
             };
-          const missingComfyNodes = [
-            ...snapshot.components
-              .map((component) => component.loader)
-              .filter((loader) => !this.hosts.get(endpoint)?.objects[loader]),
-            ...snapshot.missingWorkflowNodes.map(
-              (requirement) => requirement.name
-            )
-          ];
+          const missingComfyNodes = snapshot.missingWorkflowNodes.map(
+            (requirement) => requirement.name
+          );
           if (missingComfyNodes.length)
             result = {
               ...result,
               status: "error",
-              message: `Required ComfyUI nodes are unavailable: ${[...new Set(missingComfyNodes)].join(", ")}`,
+              message: `Required ComfyUI nodes are unavailable: ${missingComfyNodes.join(", ")}`,
               details: { ...result.details, missingComfyNodes }
             };
           await this.store.update(endpoint, (current) => ({

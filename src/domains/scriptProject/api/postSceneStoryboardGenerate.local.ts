@@ -37,7 +37,9 @@ export const postSceneStoryboardGenerate = async (
     !request.renderModel &&
     !canUseCloudSheetModels() &&
     getLocalDesktopApi().comfy?.scriptSetupStatus
-      ? await getLocalDesktopApi().comfy.scriptSetupStatus()
+      ? await getLocalDesktopApi().comfy.scriptSetupStatus({
+          forceRefresh: true
+        })
       : undefined;
   const renderModel = resolveImageRenderModel({
     savedModel:

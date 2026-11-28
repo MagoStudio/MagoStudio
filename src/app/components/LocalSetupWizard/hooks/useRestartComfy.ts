@@ -15,8 +15,10 @@ const SETUP_STATUS_QUERY_KEYS_REFRESHED_AFTER_RESTART = [
 ];
 
 export const useRestartComfy = ({
+  endpoint,
   onRestarted
 }: {
+  endpoint?: string;
   onRestarted?: () => void;
 }) => {
   const queryClient = useQueryClient();
@@ -24,8 +26,8 @@ export const useRestartComfy = ({
   const [restartProgress, setRestartProgress] =
     useState<ComfyLaunchProgressState | null>(null);
   const restartStatus = useQuery({
-    queryKey: ["comfy-restart-status"],
-    queryFn: () => window.mago.comfy.restartStatus(),
+    queryKey: ["comfy-restart-status", endpoint],
+    queryFn: () => window.mago.comfy.restartStatus(endpoint),
     retry: false,
     refetchInterval: RESTART_STATUS_REFETCH_MS
   });
@@ -37,9 +39,9 @@ export const useRestartComfy = ({
         checkCount: 0,
         lastCheckAtMs: null
       });
-      await window.mago.comfy.restart();
+      await window.mago.comfy.restart(endpoint);
       const waitOutcome = await waitForComfyToRespond({
-        checkComfyStatus: () => window.mago.comfy.check(),
+        checkComfyStatus: () => window.mago.comfy.check(endpoint),
         launchStartedAtMs: restartStartedAtMs,
         onCheck: (checkCount) =>
           setRestartProgress({
@@ -58,10 +60,16 @@ export const useRestartComfy = ({
         );
       if (waitOutcome.outcome !== "responded")
         throw new Error(t("localSetup.comfyLaunch.timeout"));
-      queryClient.setQueryData(
-        COMFY_LAUNCH_STATUS_QUERY_KEY,
-        waitOutcome.comfyStatus
-      );
+      if (endpoint === undefined) {
+        queryClient.setQueryData(
+          COMFY_LAUNCH_STATUS_QUERY_KEY,
+          waitOutcome.comfyStatus
+        );
+      } else {
+        await queryClient.invalidateQueries({
+          queryKey: COMFY_LAUNCH_STATUS_QUERY_KEY
+        });
+      }
     },
     onSuccess: async () => {
       await refreshModelSettings(queryClient);

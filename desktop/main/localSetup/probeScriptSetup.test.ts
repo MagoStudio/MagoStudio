@@ -90,7 +90,8 @@ describe("optional local models", () => {
       expect.stringContaining("Qwen3.8 27B"),
       "Flux 2 Klein 4B — sheet generation",
       "Flux 2 Klein 9B — sheet generation",
-      "MiniMax H3 — New camera angle"
+      "MiniMax H3 — New camera angle",
+      "LTX video upscaling — custom nodes"
     ]);
     expect(result.optional[0].requirements).toEqual(
       expect.arrayContaining([
@@ -216,7 +217,8 @@ describe("MiniMax H3 VFX LoRAs", () => {
       "script-text",
       "flux-klein-4b-sheet",
       "flux-klein-9b-sheet",
-      "minimax-h3-new-camera-angle"
+      "minimax-h3-new-camera-angle",
+      "ltx-upscale-nodes"
     ]);
   });
 });

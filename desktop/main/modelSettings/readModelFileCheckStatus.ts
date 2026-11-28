@@ -13,7 +13,7 @@ export const hasModelFileCheckSucceeded = (
   recordedResult?.status === "success" &&
   FILE_CHECK_ACTIONS.includes(String(recordedResult.details?.action));
 
-const wasRecordedForCurrentFile = (
+export const wasRecordedForCurrentFile = (
   recordedResult: ModelOperationResult,
   currentFile: FileFingerprint | null
 ) =>

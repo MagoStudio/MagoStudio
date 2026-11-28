@@ -3,6 +3,7 @@ import type { ComfyGraph } from "../comfy/comfyGraph";
 type ModelRuntimeHooks = {
   prepare: (endpoint: string, graph: ComfyGraph) => Promise<ComfyGraph>;
   observe: (endpoint: string, stats: Record<string, unknown>) => Promise<void>;
+  refreshHostIfLastSeenOffline: (endpoint: string) => Promise<void>;
   memoryPolicy: (endpoint: string) => Promise<"auto" | "low-vram">;
   textModelPath: (endpoint: string) => Promise<string | null>;
   allowsCpuTextInstall: () => Promise<boolean>;
@@ -26,6 +27,10 @@ export const observeModelHost = (
   stats: Record<string, unknown>
 ): Promise<void> =>
   hooks ? hooks.observe(endpoint, stats) : Promise.resolve();
+export const refreshModelHostIfLastSeenOffline = (
+  endpoint: string
+): Promise<void> =>
+  hooks ? hooks.refreshHostIfLastSeenOffline(endpoint) : Promise.resolve();
 export const readModelMemoryPolicy = (
   endpoint: string
 ): Promise<"auto" | "low-vram"> =>

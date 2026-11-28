@@ -9,6 +9,7 @@ import type {
 import { REQUIRED_COMFYUI_VERSION } from "../../shared/requiredComfyVersion";
 import { asRecord } from "../comfy/asRecord";
 import { ComfyClient } from "../comfy/ComfyClient";
+import { LTX_TILED_SAMPLER_CLASS } from "../imageRenders/comfyLtxUpscaleClient";
 import { readConfiguredTextModelPath } from "../modelSettings/modelRuntimeHooks";
 import { prepareSetupModelFiles } from "../modelSettings/prepareSetupModelFiles";
 import {
@@ -30,6 +31,7 @@ type SetupSettings = Pick<ComfySettings, "vlmBackend" | "scriptTextModel">;
 const CORE_URL = "https://github.com/Comfy-Org/ComfyUI";
 const PDD_URL = "https://github.com/Jalen-Brunson/ComfyUI-MiniMax-H3-PDD-Acc";
 const NODE_URLS: Record<string, string> = {
+  [LTX_TILED_SAMPLER_CLASS]: "https://github.com/MagoStudio/ComfyUI-MagoNodes",
   UnetLoaderGGUF: "https://github.com/city96/ComfyUI-GGUF",
   MagoQwen3VLLoader: "https://github.com/MagoStudio/ComfyUI-MagoNodes",
   MagoQwen3VLCaption: "https://github.com/MagoStudio/ComfyUI-MagoNodes",

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ComfyClient } from "../comfy/ComfyClient";
+
 import { ComfyVlmClient } from "./comfyVlmClient";
 
 type GraphNode = { class_type: string; inputs: Record<string, unknown> };
@@ -360,6 +362,68 @@ describe("ComfyVlmClient.poll", () => {
       state: "finished",
       text: "final answer"
     });
+  });
+});
+
+describe("ComfyVlmClient caption timeout", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const queueCaption = () => {
+    vi.useFakeTimers();
+    const comfy = new ComfyClient("http://127.0.0.1:8188");
+    const client = new ComfyVlmClient(
+      comfy.endpoint,
+      "qwen3-vl-2b-gguf",
+      comfy
+    );
+    vi.spyOn(client, "probeModels").mockResolvedValue({
+      installed: true,
+      gguf: "model.gguf",
+      mmproj: "mmproj.gguf",
+      safetensors: null,
+      missing: []
+    });
+    vi.spyOn(comfy, "submitGraph").mockResolvedValue("caption");
+    const status = vi
+      .spyOn(comfy, "readPromptStatus")
+      .mockResolvedValue({ state: "queued" });
+    const cancel = vi
+      .spyOn(comfy, "removeFromQueueIfPending")
+      .mockResolvedValue();
+    const caption = client.generate({
+      systemPrompt: "",
+      userPrompt: "Describe the image"
+    });
+    return { caption, status, cancel };
+  };
+
+  it("accepts a caption after a ten-minute queue and four minutes of execution", async () => {
+    const { caption, status, cancel } = queueCaption();
+    setTimeout(() => status.mockResolvedValue({ state: "running" }), 600_000);
+    setTimeout(
+      () =>
+        status.mockResolvedValue({
+          state: "finished",
+          outputs: { "2": { text: ["A mountain"] } }
+        }),
+      840_000
+    );
+    await Promise.all([
+      expect(caption).resolves.toBe("A mountain"),
+      vi.advanceTimersByTimeAsync(840_000)
+    ]);
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it("times out a caption that stays running past five minutes", async () => {
+    const { caption, status } = queueCaption();
+    status.mockResolvedValue({ state: "running" });
+    await Promise.all([
+      expect(caption).rejects.toThrow(
+        "ComfyUI did not return a caption in time"
+      ),
+      vi.advanceTimersByTimeAsync(301_000)
+    ]);
   });
 });
 

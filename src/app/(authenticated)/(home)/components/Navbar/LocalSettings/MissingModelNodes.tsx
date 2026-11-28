@@ -11,11 +11,13 @@ import { useTranslation } from "react-i18next";
 import type { ScriptSetupRequirement } from "../../../../../../../desktop/shared/contracts";
 
 export const MissingModelNodes = ({
+  endpoint,
   heading,
   hint,
   missingNodes,
   onComfyRestarted
 }: {
+  endpoint: string;
   heading: string;
   hint: string;
   missingNodes: ScriptSetupRequirement[];
@@ -52,6 +54,7 @@ export const MissingModelNodes = ({
             {t("modelSettings.missingNodeNames", { names: names.join(", ") })}
           </Text>
           <LocalSetupRequirementDownload
+            endpoint={endpoint}
             item={item}
             startDownloadOnceLicensesAccepted={
               startDownloadOnceLicensesAccepted
@@ -61,7 +64,10 @@ export const MissingModelNodes = ({
         </div>
       ))}
       {isComfyRestartNeeded && (
-        <LocalSetupComfyRestartPrompt onRestarted={onComfyRestarted} />
+        <LocalSetupComfyRestartPrompt
+          endpoint={endpoint}
+          onRestarted={onComfyRestarted}
+        />
       )}
       <LocalModelLicenseDialog {...licenseDialogProps} />
     </section>

@@ -1,6 +1,7 @@
 import { videoRenderPrecondition } from "@domains/renders/utils/localRenderPrecondition";
 import { VideoSettings } from "@models/video/types";
 import { useToast } from "@store/useToast";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { OPEN_CREDENTIALS_EVENT, isLocalApp } from "@/platform/localDesktop";
 
@@ -12,6 +13,7 @@ const openCredentialsModal = (reason: "comfy" | "generate") => {
 
 export const useEnsureLocalVideoRenderPreconditions = () => {
   const { showToast } = useToast();
+  const queryClient = useQueryClient();
 
   const ensureLocalVideoRenderPreconditions = async ({
     model,
@@ -30,8 +32,10 @@ export const useEnsureLocalVideoRenderPreconditions = () => {
       }
       const modelStatus = await window.mago.comfy.modelStatus({
         model,
-        settings: renderSettingsValues
+        settings: renderSettingsValues,
+        forceRefresh: true
       });
+      void queryClient.invalidateQueries({ queryKey: ["local-video-setup"] });
       if (!modelStatus.ready) {
         showToast({
           message:

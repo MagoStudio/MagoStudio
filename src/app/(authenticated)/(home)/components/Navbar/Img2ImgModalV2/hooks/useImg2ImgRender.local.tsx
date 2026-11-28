@@ -269,7 +269,8 @@ export const useImg2ImgRender = (currentFrame: number) => {
           }
           const modelStatus = await window.mago.comfy.modelStatus({
             model: model as LocalImageModel,
-            settings: settings as unknown as Record<string, unknown>
+            settings: settings as unknown as Record<string, unknown>,
+            forceRefresh: true
           });
           if (!modelStatus.ready)
             throw new Error(

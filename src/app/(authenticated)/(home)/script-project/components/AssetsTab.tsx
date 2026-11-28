@@ -151,8 +151,11 @@ export const AssetsTab: React.FC<Props> = ({
     isUploadingSheetGroupImage,
     uploadingSheetGroupTokens
   } = useUploadSheetGroupImage(projectId);
-  const { mutate: describeSheetGroup, isPending: isDescribingSheetGroup } =
-    useDescribeSheetGroup(projectId);
+  const {
+    mutate: describeSheetGroup,
+    isPending: isDescribingSheetGroup,
+    variables: describeRequest
+  } = useDescribeSheetGroup(projectId);
 
   const uploadSheetGroupReference = useUploadSheetGroupReference(projectId);
   const imageUrlsByAssetId = buildSheetImageUrlIndex(projectState.keys);
@@ -390,6 +393,9 @@ export const AssetsTab: React.FC<Props> = ({
         })
       }
       onUploadReference={uploadSheetGroupReference}
+      describingAssetId={
+        isDescribingSheetGroup ? describeRequest?.assetId : undefined
+      }
       isBusy={isBusy}
       isBusyWithAnythingButImageUploads={isBusyWithAnythingButImageUploads}
       isUploadingImage={uploadingSheetGroupTokens.includes(group.token)}
@@ -453,7 +459,8 @@ export const AssetsTab: React.FC<Props> = ({
         describeSheetGroup({
           timelineId: sheetsTimelineId,
           token: group.token,
-          assetId
+          assetId,
+          shouldOverwrite: true
         })
       }
       onRerender={(draft) =>

@@ -7,9 +7,11 @@ import { useTranslation } from "react-i18next";
 import type { RecommendedModelFile } from "../../../../../../../desktop/shared/modelSettings";
 
 export const RecommendedModelFileDownload = ({
+  endpoint,
   recommendedFile,
   onModelSaved
 }: {
+  endpoint: string;
   recommendedFile: RecommendedModelFile;
   onModelSaved: () => void;
 }) => {
@@ -24,6 +26,7 @@ export const RecommendedModelFileDownload = ({
       </Text>
       {setupDownloadName && sourceUrl && (
         <LocalSetupRequirementDownload
+          endpoint={endpoint}
           item={{
             name: setupDownloadName,
             url: sourceUrl,

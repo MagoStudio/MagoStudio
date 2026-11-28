@@ -57,7 +57,7 @@ export function UserMenu() {
   const [open, setOpen] = useState(false);
   const [library, setLibrary] = useState<LibraryInfo | null>(null);
   const [selectedSettingsTabId, setSelectedSettingsTabId] =
-    useState<LocalSettingsTabId>(LOCAL_SETTINGS_TAB_IDS.account);
+    useState<LocalSettingsTabId>(LOCAL_SETTINGS_TAB_IDS.general);
   const [settingsLoadError, setSettingsLoadError] = useState<string | null>(
     null
   );
@@ -90,7 +90,7 @@ export function UserMenu() {
   const [isSignInPending, setIsSignInPending] = useState(false);
 
   const endpointCheckId = useRef(0);
-  const settingsLoaded = useRef(false);
+  const savedSettings = useRef<ComfyStatus | null>(null);
   const [checkingEndpoint, setCheckingEndpoint] = useState(false);
   const validateEndpoint = async () => {
     const id = ++endpointCheckId.current;
@@ -189,7 +189,7 @@ export function UserMenu() {
     !isModelsTabSelected && isLocalTextModelMissingFromRespondingComfy;
 
   const openSettings = useCallback(async () => {
-    settingsLoaded.current = false;
+    savedSettings.current = null;
     setOpen(true);
     setSettingsLoadError(null);
     setSignInError(null);
@@ -207,7 +207,7 @@ export function UserMenu() {
       setVlmBackend(comfy.vlmBackend);
       setScriptTextModel(comfy.scriptTextModel);
       setTextModelProvider(comfy.textModelProvider);
-      settingsLoaded.current = true;
+      savedSettings.current = comfy;
     } catch (caught) {
       setSettingsLoadError(
         caught instanceof Error
@@ -261,68 +261,83 @@ export function UserMenu() {
     }
   }, [t]);
 
-  const saveComfyEndpoint = useCallback(async (): Promise<boolean> => {
-    if (isComfyActionPending) return false;
-    if (!settingsLoaded.current) {
-      setOpen(false);
-      return true;
-    }
-    endpointCheckId.current++;
-    try {
-      setSettingsSaveError(null);
-      setIsComfyActionPending(true);
-      const status = await window.mago.comfy.save({
-        endpoint: comfyEndpoint,
-        vlmBackend,
-        scriptTextModel,
-        textModelProvider
-      });
-      setComfyEndpoint(status.endpoint);
-      setVlmBackend(status.vlmBackend);
-      setScriptTextModel(status.scriptTextModel);
-      setTextModelProvider(status.textModelProvider);
-      setComfyStatus(status);
-      setOpen(false);
-      // Optimize prompt reads where to run from this cache (useTextModelRoute).
-      queryClient.setQueryData(queryKeys.comfySettings.all, {
-        endpoint: status.endpoint,
-        vlmBackend: status.vlmBackend,
-        scriptTextModel: status.scriptTextModel,
-        textModelProvider: status.textModelProvider
-      });
-      await Promise.all([
-        refreshModelSettings(queryClient),
-        queryClient.invalidateQueries({ queryKey: ["settings-vlm-status"] }),
-        queryClient.invalidateQueries({
-          queryKey: ["settings-script-text-status"]
-        }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.vlmStatus.all })
-      ]);
-      return true;
-    } catch (caught) {
-      setSettingsSaveError(
-        caught instanceof Error
-          ? caught.message
-          : t("localSettings.errors.saveComfyEndpoint")
-      );
-      return false;
-    } finally {
-      setIsComfyActionPending(false);
-    }
-  }, [
-    isComfyActionPending,
-    comfyEndpoint,
-    queryClient,
-    scriptTextModel,
-    t,
-    textModelProvider,
-    vlmBackend
-  ]);
+  const saveComfyEndpoint = useCallback(
+    async (closeAfterSave = true): Promise<boolean> => {
+      if (isComfyActionPending) return false;
+      if (!savedSettings.current) {
+        if (closeAfterSave) setOpen(false);
+        return true;
+      }
+      endpointCheckId.current++;
+      try {
+        setSettingsSaveError(null);
+        setIsComfyActionPending(true);
+        const status = await window.mago.comfy.save({
+          endpoint: comfyEndpoint,
+          vlmBackend,
+          scriptTextModel,
+          textModelProvider
+        });
+        savedSettings.current = status;
+        setComfyEndpoint(status.endpoint);
+        setVlmBackend(status.vlmBackend);
+        setScriptTextModel(status.scriptTextModel);
+        setTextModelProvider(status.textModelProvider);
+        setComfyStatus(status);
+        if (closeAfterSave) setOpen(false);
+        // Optimize prompt reads where to run from this cache (useTextModelRoute).
+        queryClient.setQueryData(queryKeys.comfySettings.all, {
+          endpoint: status.endpoint,
+          vlmBackend: status.vlmBackend,
+          scriptTextModel: status.scriptTextModel,
+          textModelProvider: status.textModelProvider
+        });
+        await Promise.all([
+          refreshModelSettings(queryClient),
+          queryClient.invalidateQueries({ queryKey: ["settings-vlm-status"] }),
+          queryClient.invalidateQueries({
+            queryKey: ["settings-script-text-status"]
+          }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.vlmStatus.all })
+        ]);
+        return true;
+      } catch (caught) {
+        setSettingsSaveError(
+          caught instanceof Error
+            ? caught.message
+            : t("localSettings.errors.saveComfyEndpoint")
+        );
+        return false;
+      } finally {
+        setIsComfyActionPending(false);
+      }
+    },
+    [
+      isComfyActionPending,
+      comfyEndpoint,
+      queryClient,
+      scriptTextModel,
+      t,
+      textModelProvider,
+      vlmBackend
+    ]
+  );
 
   const handleSignIn = useCallback(async () => {
+    if (isSignInPending || isComfyActionPending) return;
     try {
       setSignInError(null);
       setIsSignInPending(true);
+      const saved = savedSettings.current;
+      const hasPendingEdits =
+        saved &&
+        (saved.endpoint !== comfyEndpoint ||
+          saved.textModelProvider !== textModelProvider);
+      if (hasPendingEdits && !(await saveComfyEndpoint(false))) {
+        setIsSignInPending(false);
+        return;
+      }
+      setSelectedSettingsTabId(LOCAL_SETTINGS_TAB_IDS.account);
       // Same rebuild the first-launch gate uses -- the window is recreated
       // with the new mode baked in, not the whole app restarted.
       await window.mago.account.chooseMode("cloud");
@@ -334,7 +349,14 @@ export function UserMenu() {
       );
       setIsSignInPending(false);
     }
-  }, [t]);
+  }, [
+    comfyEndpoint,
+    isComfyActionPending,
+    isSignInPending,
+    saveComfyEndpoint,
+    t,
+    textModelProvider
+  ]);
 
   const handleSignOut = useCallback(async () => {
     if (!window.confirm(t("localSettings.signOutConfirm"))) return;
@@ -352,7 +374,6 @@ export function UserMenu() {
         aria-label={t("localSettings.openButtonAriaLabel")}
         onPress={() => {
           setCredentialPromptReason(null);
-          setSelectedSettingsTabId(LOCAL_SETTINGS_TAB_IDS.account);
           void openSettings();
         }}
         className="flex w-full min-w-0 items-center gap-2 h-10 px-3 rounded-lg cursor-pointer outline-hidden hover:bg-element-primary-active"
@@ -447,8 +468,9 @@ export function UserMenu() {
               onSetupMagoStudio={() => void saveComfyEndpoint()}
               onBeforeOpenComfyLaunch={saveComfyEndpoint}
               textModelProvider={textModelProvider}
-              isCloudTextModelDisabled={
-                !isCloudAccountActive() || !providerPreferences["mago-cloud"]
+              cloudAvailable={providerPreferences["mago-cloud"]}
+              onCloudSignIn={
+                isCloudAccountActive() ? undefined : () => void handleSignIn()
               }
               onTextModelChange={setTextModelProvider}
               onModelSettingsSaved={async () => {

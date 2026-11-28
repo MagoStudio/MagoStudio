@@ -23,7 +23,7 @@ export const useDescribeSheetGroup = (
        * description straight from the sheets response (`images[].description`). Without this
        * the request succeeds and the panel keeps showing the text it already had, so the
        * button looks dead. */
-      void queryClient.invalidateQueries({
+      return queryClient.invalidateQueries({
         queryKey: queryKeys.projectState.byProjectId(projectId)
       });
     },

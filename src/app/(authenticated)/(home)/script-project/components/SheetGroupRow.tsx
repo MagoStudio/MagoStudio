@@ -64,6 +64,7 @@ type Props = {
   isRunActive: boolean;
   onUploadImage: (file: File) => void;
   onDescribeFromImage: (assetId: string) => void;
+  describingAssetId?: string;
   isBusy: boolean;
   isBusyWithAnythingButImageUploads: boolean;
   isUploadingImage: boolean;
@@ -85,6 +86,7 @@ export const SheetGroupRow: React.FC<Props> = ({
   onToggleEnabled,
   onRerender,
   onDescribeFromImage,
+  describingAssetId,
   onUploadImage,
   isBusy,
   isBusyWithAnythingButImageUploads,
@@ -217,6 +219,7 @@ export const SheetGroupRow: React.FC<Props> = ({
           image={image}
           seedDescription={groupSeedDescription}
           versionName={image.name ?? image.asset_id}
+          isDescribing={image.asset_id === describingAssetId}
           isBusy={isBusy}
           onReuseSettings={reuseVersionSettings}
           onDescribeFromImage={() => onDescribeFromImage(image.asset_id)}

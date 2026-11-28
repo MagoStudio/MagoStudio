@@ -37,6 +37,7 @@ describe("configured model readiness", () => {
           { encoderCpu: true, tiledDecode: true }
         ),
       observe: async () => {},
+      refreshHostIfLastSeenOffline: async () => {},
       memoryPolicy: async () => "auto",
       textModelPath: async () => customText,
       allowsCpuTextInstall: async () => false,

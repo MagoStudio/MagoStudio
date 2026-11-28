@@ -305,6 +305,73 @@ describe("model license notice on a ComfyUI model download", () => {
     expect(screen.queryByText("Model licenses")).not.toBeInTheDocument();
   });
 
+  it("checks the setup again after a model download saves, keeping the list visible while it runs", async () => {
+    acceptedModelLicenseRepos.mockResolvedValue(everyRestrictiveRepo);
+    installBridge([videoVae, audioVae]);
+    const setupAfterDownload = Promise.withResolvers<unknown>();
+    const scriptSetupStatus = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ready: false,
+        nodes: [],
+        models: [videoVae, audioVae],
+        highQuality: [],
+        optional: [],
+        vfxLoras: []
+      })
+      .mockReturnValueOnce(setupAfterDownload.promise);
+    Object.assign(window.mago.comfy, { scriptSetupStatus });
+    const screen = await openMissingModelList();
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /Download\.\.\./ })[0]
+    );
+
+    await waitFor(() => expect(scriptSetupStatus).toHaveBeenCalledTimes(2));
+    expect(screen.getByText(audioVae.name)).toBeInTheDocument();
+    setupAfterDownload.resolve({
+      ready: false,
+      nodes: [],
+      models: [{ ...videoVae, status: "installed" }, audioVae],
+      highQuality: [],
+      optional: [],
+      vfxLoras: []
+    });
+    await waitFor(() =>
+      expect(screen.queryByText(videoVae.name)).not.toBeInTheDocument()
+    );
+    expect(screen.getByText(audioVae.name)).toBeInTheDocument();
+  });
+
+  it("checks the ComfyUI the list came from when a download saves while another URL is being typed", async () => {
+    acceptedModelLicenseRepos.mockResolvedValue(everyRestrictiveRepo);
+    const download = Promise.withResolvers<unknown>();
+    downloadRequirement.mockReturnValue(download.promise);
+    const scriptSetupStatus = vi.fn(async () => ({
+      ready: false,
+      nodes: [],
+      models: [videoVae],
+      highQuality: [],
+      optional: [],
+      vfxLoras: []
+    }));
+    Object.assign(window.mago.comfy, { scriptSetupStatus });
+    const screen = await openMissingModelList();
+
+    fireEvent.click(screen.getByRole("button", { name: /Download\.\.\./ }));
+    await waitFor(() => expect(downloadRequirement).toHaveBeenCalled());
+    const urlField = screen.getByRole("textbox", { name: "ComfyUI URL" });
+    fireEvent.change(urlField, { target: { value: "http://192.168" } });
+    download.resolve({ outcome: "saved", savedTo: "D:/ComfyUI/models/vae" });
+
+    await waitFor(() => expect(scriptSetupStatus).toHaveBeenCalledTimes(2));
+    expect(scriptSetupStatus).toHaveBeenLastCalledWith({
+      endpoint,
+      forceRefresh: true
+    });
+    expect(urlField).toHaveValue("http://192.168");
+  });
+
   it("asks again, listing only the new license, when a restrictive model was added since the last acceptance", async () => {
     acceptedModelLicenseRepos.mockResolvedValue(["Comfy-Org/MiniMax-H3"]);
     const screen = await openMissingModelList();
