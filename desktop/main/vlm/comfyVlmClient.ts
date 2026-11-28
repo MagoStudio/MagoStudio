@@ -28,11 +28,11 @@ const NATIVE_OUTPUT_CLASS = "PreviewAny";
 const NATIVE_OUTPUT_NODE_ID = "3";
 
 /**
- * Poll budget. A caption itself is a few seconds, but the first request after
+ * Execution budget. A caption itself is a few seconds, but the first request after
  * ComfyUI starts loads a ~2.3 GB GGUF (and may start a llama-server), which can
  * take a minute or more on a cold disk.
  */
-const POLL_TIMEOUT_MS = 300_000;
+const EXECUTION_TIMEOUT_MS = 300_000;
 const POLL_INTERVAL_MS = 1_000;
 
 const DEFAULT_MAX_TOKENS = 1_024;
@@ -238,7 +238,8 @@ export class ComfyVlmClient {
 
   private async awaitText(promptId: string): Promise<string> {
     const outcome = await this.comfy.waitForPrompt(promptId, {
-      timeoutMs: POLL_TIMEOUT_MS,
+      timeoutMs: EXECUTION_TIMEOUT_MS,
+      timeoutStartsAt: "execution",
       pollIntervalMs: POLL_INTERVAL_MS
     });
     if (outcome.kind !== "finished") {

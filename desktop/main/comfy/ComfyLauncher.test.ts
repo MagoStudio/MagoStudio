@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { COMFY_CONSOLE_SCRIPT } from "./comfyConsoleScript";
 import { ComfyLauncher } from "./ComfyLauncher";
 
 const mocks = vi.hoisted(() => ({
@@ -95,16 +96,27 @@ describe("ComfyUI batch launcher", () => {
     await new ComfyLauncher(settings, comfyOutputLogPath).launch();
     expect(mocks.spawn).toHaveBeenCalledWith(
       expect.stringContaining("python_embeded"),
-      [
+      ["-u", "-c", COMFY_CONSOLE_SCRIPT, expect.any(String)],
+      expect.objectContaining({ windowsHide: false, detached: true })
+    );
+    expect(JSON.parse(mocks.spawn.mock.calls[0]![1][3])).toEqual({
+      lowVram: true,
+      command: [
+        path.join(
+          "C:/Models & storage",
+          "MagoStudio",
+          "ComfyUI_windows_portable",
+          "python_embeded",
+          "python.exe"
+        ),
         "-s",
         "ComfyUI/main.py",
         "--windows-standalone-build",
         "--port",
         "8188",
         "--lowvram"
-      ],
-      expect.objectContaining({ windowsHide: true })
-    );
+      ]
+    });
   });
   it("does not offer launch for a selected folder without an installed engine", async () => {
     mocks.readFile.mockRejectedValue(new Error("No installer marker"));
@@ -148,8 +160,22 @@ describe("ComfyUI batch launcher", () => {
     await launcher.launch();
     expect(mocks.spawn).toHaveBeenCalledTimes(1);
     expect(mocks.spawn).toHaveBeenCalledWith(
-      "cmd.exe",
-      ["/d", "/s", "/c", "run_nvidia_gpu.bat"],
+      path.join(
+        "C:/Models & storage",
+        "MagoStudio",
+        "ComfyUI_windows_portable",
+        "python_embeded",
+        "python.exe"
+      ),
+      [
+        "-u",
+        "-c",
+        COMFY_CONSOLE_SCRIPT,
+        JSON.stringify({
+          lowVram: false,
+          command: ["cmd.exe", "/d", "/s", "/c", "run_nvidia_gpu.bat"]
+        })
+      ],
       {
         cwd: path.join(
           "C:/Models & storage",
@@ -158,7 +184,7 @@ describe("ComfyUI batch launcher", () => {
         ),
         detached: true,
         stdio: ["ignore", comfyOutputLogFd, comfyOutputLogFd],
-        windowsHide: true
+        windowsHide: false
       }
     );
     expect(mocks.open).toHaveBeenCalledWith(comfyOutputLogPath, "w");
@@ -214,8 +240,8 @@ describe("ComfyUI batch launcher", () => {
     );
     expect(mocks.spawn).toHaveBeenNthCalledWith(
       3,
-      "cmd.exe",
-      ["/d", "/s", "/c", "run_nvidia_gpu.bat"],
+      expect.stringContaining("python_embeded"),
+      ["-u", "-c", COMFY_CONSOLE_SCRIPT, expect.any(String)],
       expect.anything()
     );
   });

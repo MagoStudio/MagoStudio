@@ -118,6 +118,12 @@ On Windows, choose **I don't have ComfyUI installed** and the wizard:
    the download, or keep using the app while it runs.
 5. When it's done, click **Launch ComfyUI** to start rendering.
 
+ComfyUI opens in its own console window and keeps running if you close Mago.
+Close the console window to stop ComfyUI. Its output is also saved to
+`%APPDATA%\Mago Studio\logs\comfyui.log` on Windows. If you select the low-VRAM
+memory policy, restart ComfyUI to apply it, then look for
+`Set vram state to: LOW_VRAM` in the console to confirm it is active.
+
 It installs the **Minimal** group, which is everything Mago Studio needs to render with
 MiniMax H3 and caption your Shots:
 

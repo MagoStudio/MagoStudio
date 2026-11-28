@@ -36,6 +36,7 @@ describe("ModelSettingsService", () => {
   let offline = false;
   let isTextLoaderNodeInstalled = true;
   let isPreviewAnyNodeInstalled = true;
+  let isUpscaleNodeInstalled = true;
   const endpoint = "http://127.0.0.1:8188";
   beforeEach(async () => {
     directory = await mkdtemp(path.join(os.tmpdir(), "model-service-"));
@@ -66,6 +67,7 @@ describe("ModelSettingsService", () => {
     offline = false;
     isTextLoaderNodeInstalled = true;
     isPreviewAnyNodeInstalled = true;
+    isUpscaleNodeInstalled = true;
     readLlamaCppPackageInstalled.mockReset().mockResolvedValue(true);
     probe.mockReset().mockResolvedValue({
       status: "success",
@@ -106,6 +108,9 @@ describe("ModelSettingsService", () => {
                       ? { SimpleQwenVLggufV2: { input: { required: {} } } }
                       : {}),
                     PrimitiveStringMultiline: {},
+                    ...(isUpscaleNodeInstalled
+                      ? { LtxTiledSamplerPatch: {} }
+                      : {}),
                     ...(isPreviewAnyNodeInstalled ? { PreviewAny: {} } : {}),
                     CLIPLoader: {
                       input: { optional: { device: [["default", "cpu"]] } }
@@ -203,6 +208,26 @@ describe("ModelSettingsService", () => {
       (await store.endpoint("http://other-host:8188")).host
     ).toBeUndefined();
   });
+  it("refreshes the inventory once when ComfyUI comes online after an offline startup refresh", async () => {
+    offline = true;
+    await service.refresh(endpoint);
+    offline = false;
+    const fetchMock = vi.mocked(fetch);
+    const countObjectInfoRequests = () =>
+      fetchMock.mock.calls.filter(
+        ([url]) =>
+          typeof url === "string" && new URL(url).pathname === "/object_info"
+      ).length;
+    const objectInfoRequestsBeforeReconnect = countObjectInfoRequests();
+    await service.refreshHostIfLastSeenOffline(endpoint);
+    await service.refreshHostIfLastSeenOffline(endpoint);
+    expect(countObjectInfoRequests() - objectInfoRequestsBeforeReconnect).toBe(
+      1
+    );
+    expect((await store.endpoint(endpoint)).host?.files.text_encoders).toEqual(
+      expect.arrayContaining(["custom.gguf"])
+    );
+  });
   it("records actual workflow GPU failures without classifying generic failures as OOM", async () => {
     await service.recordFailure(endpoint, "Failed to load model from file", {
       a: { class_type: "SimpleQwenVLggufV2", inputs: {} }
@@ -278,6 +303,7 @@ describe("ModelSettingsService", () => {
     ).components[0].choices.find((choice) => choice.filename === "custom.gguf");
     expect(custom).toMatchObject({
       hasPassedModelCheck: false,
+      formatCheckOutcome: "passed",
       loadTestOutcome: "failed"
     });
     const preferences = defaultModelPreferences("qwen38-27b-q3");
@@ -308,6 +334,7 @@ describe("ModelSettingsService", () => {
     ).components[0].choices.find((choice) => choice.filename === "custom.gguf");
     expect(custom).toMatchObject({
       hasPassedModelCheck: true,
+      formatCheckOutcome: "inconclusive",
       loadTestOutcome: "passed"
     });
     const preferences = defaultModelPreferences("qwen38-27b-q3");
@@ -319,6 +346,11 @@ describe("ModelSettingsService", () => {
   });
   it("replaces a passed load test with a load test that throws", async () => {
     probe.mockResolvedValue({ status: "success", message: "Loaded" });
+    await service.check({
+      model: "text",
+      action: "compatibility",
+      filename: "custom.gguf"
+    });
     await service.check({
       model: "text",
       action: "load",
@@ -336,7 +368,19 @@ describe("ModelSettingsService", () => {
     ).components[0].choices.find((choice) => choice.filename === "custom.gguf");
     expect(custom).toMatchObject({
       hasPassedModelCheck: false,
+      formatCheckOutcome: "passed",
       loadTestOutcome: "failed"
+    });
+    await writeFile(
+      path.join(root, "models", "text_encoders", "custom.gguf"),
+      "replaced model file"
+    );
+    const replaced = (
+      await service.inspect({ model: "text" })
+    ).components[0].choices.find((choice) => choice.filename === "custom.gguf");
+    expect(replaced).toMatchObject({
+      formatCheckOutcome: "untested",
+      loadTestOutcome: "untested"
     });
   });
   it("keeps a candidate's header mismatch off the model in use", async () => {
@@ -416,9 +460,10 @@ describe("ModelSettingsService", () => {
   });
   it("lists the node pack a file needs when its loader is missing on the host", async () => {
     isTextLoaderNodeInstalled = false;
-    const custom = (
-      await service.inspect({ model: "text" })
-    ).components[0].choices.find((choice) => choice.filename === "custom.gguf");
+    const snapshot = await service.inspect({ model: "text" });
+    const custom = snapshot.components[0].choices.find(
+      (choice) => choice.filename === "custom.gguf"
+    );
     expect(custom?.missingNodes).toEqual([
       expect.objectContaining({
         name: "SimpleQwenVLggufV2",
@@ -426,11 +471,36 @@ describe("ModelSettingsService", () => {
         url: "https://github.com/KLL535/ComfyUI_Simple_Qwen3-VL-gguf"
       })
     ]);
+    expect(snapshot.missingWorkflowNodes).toEqual(custom?.missingNodes);
+    expect(snapshot.missingWorkflowNodes[0].downloadUrl).toBeTruthy();
     isTextLoaderNodeInstalled = true;
     const customWithNodes = (
       await service.inspect({ model: "text" })
     ).components[0].choices.find((choice) => choice.filename === "custom.gguf");
     expect(customWithNodes?.missingNodes).toEqual([]);
+  });
+  it("offers the pinned MagoNodes install for LTX and clears it once ComfyUI reports the sampler", async () => {
+    isUpscaleNodeInstalled = false;
+    const snapshot = await service.inspect({ model: "text" });
+    expect(snapshot.missingWorkflowNodes).toEqual([]);
+    expect(snapshot.missingUpscaleNodes).toEqual([
+      expect.objectContaining({
+        name: "LtxTiledSamplerPatch",
+        url: "https://github.com/MagoStudio/ComfyUI-MagoNodes",
+        installKind: "node",
+        downloadUrl: expect.stringContaining("ComfyUI-MagoNodes/archive/"),
+        downloadSha256: expect.stringMatching(/^[a-f0-9]{64}$/)
+      })
+    ]);
+    offline = true;
+    expect(
+      (await service.inspect({ model: "text" })).missingUpscaleNodes
+    ).toEqual([]);
+    offline = false;
+    isUpscaleNodeInstalled = true;
+    expect(
+      (await service.inspect({ model: "text" })).missingUpscaleNodes
+    ).toEqual([]);
   });
   it("reports a workflow node the text model needs besides its loader", async () => {
     isPreviewAnyNodeInstalled = false;

@@ -30,6 +30,34 @@ describe("restartComfy", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])(
+    "targets only the inspected host when manager accepts reboot: %s",
+    async (accepted) => {
+      stubComfyManagerReboot(accepted);
+      const launcher = launcherWith(true);
+      const target = "http://other-host:8189";
+      const reboot = restartComfy({
+        launcher,
+        endpoint: target,
+        useLocalLauncher: false
+      });
+      if (accepted) {
+        await reboot;
+        expect(launcher.waitUntilEndpointStopsAnswering).toHaveBeenCalledWith(
+          target
+        );
+      } else {
+        await expect(reboot).rejects.toThrow(target);
+      }
+      expect(fetch).toHaveBeenCalledWith(
+        target + "/api/manager/reboot",
+        expect.anything()
+      );
+      expect(launcher.restartLaunchedProcess).not.toHaveBeenCalled();
+      expect(launcher.relaunchProcessStartedOutsideMago).not.toHaveBeenCalled();
+    }
+  );
+
   it("asks ComfyUI-Manager to reboot a ComfyUI started outside Mago", async () => {
     stubComfyManagerReboot(true);
     const launcher = launcherWith(false);

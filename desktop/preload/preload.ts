@@ -322,8 +322,10 @@ const api: MagoDesktopApi = {
   },
   comfy: {
     launch: (options) => ipcRenderer.invoke(ipcChannels.comfyLaunch, options),
-    restartStatus: () => ipcRenderer.invoke(ipcChannels.comfyRestartStatus),
-    restart: () => ipcRenderer.invoke(ipcChannels.comfyRestart),
+    restartStatus: (endpoint) =>
+      ipcRenderer.invoke(ipcChannels.comfyRestartStatus, endpoint),
+    restart: (endpoint) =>
+      ipcRenderer.invoke(ipcChannels.comfyRestart, endpoint),
     scriptSetupStatus: (options) =>
       ipcRenderer.invoke(ipcChannels.comfyScriptSetupStatus, options),
     get: () => ipcRenderer.invoke(ipcChannels.comfyGet),

@@ -117,6 +117,7 @@ describe("LocalModelSettingsPanel", () => {
             filename: "Qwen3.8-27B-UD-Q5_K_XL.gguf",
             path: "D:/models/Qwen3.8-27B-UD-Q5_K_XL.gguf",
             hasPassedModelCheck: false,
+            formatCheckOutcome: "untested",
             loadTestOutcome: "untested",
             missingNodes: [],
             latestFileCheck: null,
@@ -163,6 +164,7 @@ describe("LocalModelSettingsPanel", () => {
             filename: "qwen3.8-27b-ud-q3_k_xl.gguf",
             path: "D:/models/qwen3.8-27b-ud-q3_k_xl.gguf",
             hasPassedModelCheck: false,
+            formatCheckOutcome: "untested",
             loadTestOutcome: "untested",
             missingNodes: [],
             latestFileCheck: null,
@@ -174,6 +176,7 @@ describe("LocalModelSettingsPanel", () => {
             filename: "custom-main.gguf",
             path: "D:/models/custom-main.gguf",
             hasPassedModelCheck: true,
+            formatCheckOutcome: "untested",
             loadTestOutcome: "untested",
             missingNodes: [],
             latestFileCheck: null,
@@ -185,6 +188,7 @@ describe("LocalModelSettingsPanel", () => {
             filename: "wrong-shape.gguf",
             path: "D:/models/wrong-shape.gguf",
             hasPassedModelCheck: false,
+            formatCheckOutcome: "untested",
             loadTestOutcome: "untested",
             missingNodes: [],
             latestFileCheck: null,
@@ -313,6 +317,52 @@ describe("LocalModelSettingsPanel", () => {
     ).toBeUndefined();
     expect(checkSpy).not.toHaveBeenCalled();
   });
+  it("rechecks the current file's format without saving or loading it", async () => {
+    const check = vi.spyOn(fixture.api, "check");
+    const save = vi.spyOn(fixture.api, "save");
+    mount();
+    await screen.findByRole("button", { name: "Check model format" });
+    await selectFile("custom-main.gguf");
+    await screen.findByText("Current file: custom-main.gguf");
+    const switchCheck = check.mock.calls[0]![0];
+    expect(switchCheck).toMatchObject({
+      action: "compatibility",
+      filename: "custom-main.gguf",
+      role: "main"
+    });
+    save.mockClear();
+    check.mockClear();
+
+    const formatButton = screen.getByRole("button", {
+      name: "Check model format"
+    });
+    expect(formatButton.closest("details")).toBeNull();
+    expect(
+      within(formatButton.parentElement!).getByText("Model format check passed")
+    ).toBeVisible();
+    await userEvent.click(formatButton);
+    expect(await screen.findByText("Component check passed")).toBeVisible();
+    expect(check).toHaveBeenCalledExactlyOnceWith(switchCheck);
+    expect(save).not.toHaveBeenCalled();
+
+    const troubleshooting = screen
+      .getByText("Troubleshooting")
+      .closest("details")!;
+    expect(troubleshooting.open).toBe(false);
+    await userEvent.click(screen.getByText("Troubleshooting"));
+    await userEvent.click(
+      within(troubleshooting).getByRole("button", { name: "Test model load" })
+    );
+    await waitFor(() =>
+      expect(check).toHaveBeenLastCalledWith({ ...switchCheck, action: "load" })
+    );
+    expect(
+      await within(troubleshooting).findByText("File load test passed")
+    ).toBeVisible();
+    expect(
+      within(formatButton.parentElement!).getByText("Model format check passed")
+    ).toBeVisible();
+  });
   const mockMissingRecommendedFileDownload = () => {
     let isRecommendedFileDownloaded = false;
     const inspect = fixture.api.inspect;
@@ -434,6 +484,17 @@ describe("LocalModelSettingsPanel", () => {
       ).toBeUndefined()
     );
     expect(checkSpy).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Check model format" })
+    );
+    await waitFor(() =>
+      expect(checkSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "compatibility",
+          filename: lowercaseRecommendedFilename
+        })
+      )
+    );
   });
   it("shows the last check of the picked file next to its details button", async () => {
     mount();
@@ -542,6 +603,56 @@ describe("LocalModelSettingsPanel", () => {
       )
     );
   });
+  it("offers the wizard installer and restart for missing MagoNodes, with file selection before load settings", async () => {
+    const inspect = fixture.api.inspect;
+    vi.spyOn(fixture.api, "inspect").mockImplementation(async (request) => ({
+      ...(await inspect(request)),
+      missingUpscaleNodes: [
+        {
+          name: "LtxTiledSamplerPatch",
+          url: "https://github.com/MagoStudio/ComfyUI-MagoNodes",
+          installKind: "node",
+          status: "missing",
+          downloadUrl: "https://example.test/MagoNodes.zip"
+        }
+      ]
+    }));
+    const downloadRequirement = vi.fn(async () => ({
+      outcome: "saved",
+      savedTo: "D:/ComfyUI/custom_nodes/ComfyUI-MagoNodes"
+    }));
+    Object.defineProperty(window, "mago", {
+      configurable: true,
+      value: {
+        models: fixture.api,
+        localSetup: { downloadRequirement },
+        comfy: {
+          restartStatus: async () => ({
+            restartMethod: "manager",
+            runningOrQueuedRenderCount: 0
+          })
+        }
+      }
+    });
+    mount();
+    const card = await screen.findByTestId("missing-model-nodes");
+    expect(card).toHaveTextContent("LtxTiledSamplerPatch");
+    await userEvent.click(
+      within(card).getByRole("button", { name: "Download and install..." })
+    );
+    expect(
+      await within(card).findByRole("button", { name: "Restart ComfyUI" })
+    ).toBeVisible();
+    expect(downloadRequirement).toHaveBeenCalledWith("LtxTiledSamplerPatch", {
+      endpoint: "http://127.0.0.1:8188",
+      replaceExistingNodePackIn: undefined
+    });
+    const files = screen.getByText("Change file or variant");
+    expect(
+      files.compareDocumentPosition(screen.getByText("Load settings")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
   it("lists missing nodes above the files and does not switch to a file that needs them", async () => {
     const inspect = fixture.api.inspect;
     vi.spyOn(fixture.api, "inspect").mockImplementation(async (request) => {
@@ -579,9 +690,7 @@ describe("LocalModelSettingsPanel", () => {
         name: "Download and install..."
       })
     ).toBeInTheDocument();
-    const filesHeading = screen.getByRole("heading", {
-      name: "Files & variants"
-    });
+    const filesHeading = screen.getByText("Change file or variant");
     expect(
       missingNodes.compareDocumentPosition(filesHeading) &
         Node.DOCUMENT_POSITION_FOLLOWING
@@ -603,9 +712,7 @@ describe("LocalModelSettingsPanel", () => {
     await screen.findByRole("button", { name: /Existing model file/ });
     await selectModel("MiniMax H3");
     await screen.findByRole("button", { name: /Component/ });
-    expect(
-      screen.getByRole("heading", { name: "Load settings" })
-    ).toBeVisible();
+    fireEvent.click(screen.getByText("Load settings"));
     expect(await screen.findByLabelText("ComfyUI memory policy")).toHaveValue(
       "auto"
     );

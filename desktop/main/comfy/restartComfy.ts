@@ -3,7 +3,8 @@ import { rebootThroughComfyManager } from "./comfyManagerReboot";
 
 export const restartComfy = async ({
   launcher,
-  endpoint
+  endpoint,
+  useLocalLauncher = true
 }: {
   launcher: Pick<
     ComfyLauncher,
@@ -13,7 +14,16 @@ export const restartComfy = async ({
     | "waitUntilEndpointStopsAnswering"
   >;
   endpoint: string;
+  useLocalLauncher?: boolean;
 }): Promise<void> => {
+  if (!useLocalLauncher) {
+    if (!(await rebootThroughComfyManager(endpoint)))
+      throw new Error(
+        `Restart ComfyUI at ${endpoint} to load the installed nodes.`
+      );
+    await launcher.waitUntilEndpointStopsAnswering(endpoint);
+    return;
+  }
   if (launcher.isLaunchedProcessRunning())
     return launcher.restartLaunchedProcess();
   if (await rebootThroughComfyManager(endpoint)) {

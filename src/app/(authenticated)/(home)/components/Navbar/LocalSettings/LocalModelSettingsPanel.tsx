@@ -1,5 +1,6 @@
 import { SetupMagoStudioButton } from "@app/components/LocalSetupWizard/SetupMagoStudioButton";
 import { refreshModelSettings } from "@app/components/LocalSetupWizard/utils/refreshModelSettings";
+import { MainButton } from "@components/MainButton";
 import { Text } from "@components/Text";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -19,8 +20,11 @@ import type {
 
 import { localModelSettingsQueryOptions } from "./localModelSettingsQueryOptions";
 import { MissingModelNodes } from "./MissingModelNodes";
+import { ModelFileCheckStatus } from "./ModelFileCheckStatus";
 import { ModelFilesEditor } from "./ModelFilesEditor";
 import { ModelLoadEditor } from "./ModelLoadEditor";
+import { ModelOperationDetailsButton } from "./ModelOperationDetailsButton";
+import { ModelOperationStatus } from "./ModelOperationStatus";
 import { ModelSettingsField } from "./ModelSettingsField";
 import type {
   ModelSettingsOperation,
@@ -290,6 +294,11 @@ export const LocalModelSettingsPanel = ({
   const pickedFileMissingNodes =
     component?.choices.find((choice) => choice.filename === selectedCandidate)
       ?.missingNodes ?? [];
+  const missingWorkflowNodes =
+    snapshot?.missingWorkflowNodes.filter(
+      (node) =>
+        !pickedFileMissingNodes.some((picked) => picked.name === node.name)
+    ) ?? [];
   const switchToPickedFileOnceComfyRestarted = async () => {
     await refreshModelSettings(queryClient);
     if (!component) return;
@@ -320,6 +329,21 @@ export const LocalModelSettingsPanel = ({
     );
   };
   const visibleOperation = operation?.key === key ? operation : null;
+  const main =
+    snapshot?.components.find((item) => item.role === "main") ??
+    snapshot?.components[0];
+  const selectedFile =
+    main?.choices.find((item) => item.filename === main.selectedFile) ??
+    main?.choices.find(
+      (item) => item.filename.toLowerCase() === main.selectedFile.toLowerCase()
+    );
+  const activeFilename = selectedFile?.filename ?? main?.selectedFile;
+  const mainStatusKey =
+    main?.status === "missing"
+      ? "modelSettings.notInstalled"
+      : main?.status === "installed"
+        ? "modelSettings.installedOnly"
+        : "modelSettings.unverifiedFile";
   return (
     <div className="flex flex-col gap-3 border-t border-element-primary pt-3">
       <Text variant="sm" weight="bold">
@@ -362,20 +386,22 @@ export const LocalModelSettingsPanel = ({
               {t("modelSettings.llamaCppPackageMissing")}
             </Text>
           )}
-          {snapshot.missingWorkflowNodes.length > 0 && (
+          {missingWorkflowNodes.length > 0 && (
             <MissingModelNodes
+              endpoint={endpoint}
               heading={t("modelSettings.missingWorkflowNodesHeading", {
                 model: definition.label
               })}
               hint={t("modelSettings.missingWorkflowNodesHint", {
                 model: definition.label
               })}
-              missingNodes={snapshot.missingWorkflowNodes}
+              missingNodes={missingWorkflowNodes}
               onComfyRestarted={() => void refreshModelSettings(queryClient)}
             />
           )}
           {pickedFileMissingNodes.length > 0 && (
             <MissingModelNodes
+              endpoint={endpoint}
               heading={t("modelSettings.missingNodesHeading", {
                 file: selectedCandidate
               })}
@@ -386,65 +412,130 @@ export const LocalModelSettingsPanel = ({
               }
             />
           )}
-          <section className="flex flex-col gap-3 border-t border-element-primary pt-3">
-            <Text component="h3" variant="sm" weight="bold">
-              {t("modelSettings.filesHeading")}
-            </Text>
-            <ModelFilesEditor
-              definition={definition}
-              snapshot={snapshot}
-              preferences={preferences}
-              role={component?.role ?? "main"}
-              candidate={selectedCandidate}
-              isCandidateInstalled={isCandidateInstalled}
-              busy={busy}
-              operation={visibleOperation}
-              onVariant={(value) => {
-                setRole("main");
-                setCandidate("");
-                void performSave("variant", { ...preferences, variant: value });
+          {main && (
+            <div className="flex flex-col gap-1">
+              <Text variant="sm" className="break-all">
+                {t("modelSettings.currentFile", { file: activeFilename })}
+              </Text>
+              <Text variant="xs" color="glyph-secondary">
+                {definition.variants.find(
+                  (item) => item.id === snapshot.variant
+                )?.label ?? t("modelSettings.workflowDefault")}{" "}
+                · {t(mainStatusKey)}
+              </Text>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <MainButton
+              size="sm"
+              isDisabled={
+                busy ||
+                !snapshot.available ||
+                !snapshot.python ||
+                main?.status !== "installed"
+              }
+              onPress={() => {
+                if (main)
+                  void check(
+                    "checkFormat",
+                    "compatibility",
+                    activeFilename,
+                    main.role
+                  );
               }}
-              onRole={(role) => {
-                setRole(role);
-                setCandidate("");
-                setOperation(null);
-              }}
-              onCandidate={selectFileAndUseItOnceCompatible}
-              onLoad={() => void testCandidateLoadAndUseItOncePassed()}
-              onHash={() => void check("hash", "hash", selectedCandidate)}
-              onRecommendedFileDownloaded={() =>
-                void refreshModelSettings(queryClient)
-              }
+            >
+              {t("modelSettings.checkFormat")}
+            </MainButton>
+            {selectedFile?.formatCheckOutcome && (
+              <ModelFileCheckStatus
+                kind="format"
+                outcome={selectedFile.formatCheckOutcome}
+              />
+            )}
+          </div>
+          {visibleOperation?.slot === "checkFormat" && (
+            <div className="flex items-start gap-2">
+              <ModelOperationStatus
+                operation={visibleOperation}
+                slots={["checkFormat"]}
+              />
+              <ModelOperationDetailsButton
+                operation={visibleOperation}
+                slots={["checkFormat"]}
+              />
+            </div>
+          )}
+          {component && (
+            <details
+              open={snapshot.components.some(
+                (item) =>
+                  item.status === "missing" ||
+                  (item.problem && item.problem.status !== "success")
+              )}
+              className="border-t border-element-primary py-2"
+            >
+              <summary className="cursor-pointer text-sm font-bold">
+                {t("modelSettings.changeFile")}
+              </summary>
+              <div className="pt-3">
+                <ModelFilesEditor
+                  definition={definition}
+                  snapshot={snapshot}
+                  preferences={preferences}
+                  role={component?.role ?? "main"}
+                  candidate={selectedCandidate}
+                  isCandidateInstalled={isCandidateInstalled}
+                  busy={busy}
+                  operation={visibleOperation}
+                  onVariant={(value) => {
+                    setRole("main");
+                    setCandidate("");
+                    void performSave("variant", {
+                      ...preferences,
+                      variant: value
+                    });
+                  }}
+                  onRole={(role) => {
+                    setRole(role);
+                    setCandidate("");
+                    setOperation(null);
+                  }}
+                  onCandidate={selectFileAndUseItOnceCompatible}
+                  onLoad={() => void testCandidateLoadAndUseItOncePassed()}
+                  onHash={() => void check("hash", "hash", selectedCandidate)}
+                  onRecommendedFileDownloaded={() =>
+                    void refreshModelSettings(queryClient)
+                  }
+                />
+              </div>
+            </details>
+          )}
+          <ModelLoadEditor
+            definition={definition}
+            loadTestOutcome={selectedFile?.loadTestOutcome}
+            snapshot={snapshot}
+            preferences={preferences}
+            memoryPolicy={memory}
+            busy={busy}
+            operation={visibleOperation}
+            onChange={changePreferences}
+            onMemoryPolicy={(memory) => setDraft({ key, preferences, memory })}
+            onSave={() => void performSave("saveLoad")}
+            onCheck={() => void check("runtime", "runtime")}
+            onRepair={() => void check("repair", "repair")}
+            onLoad={() =>
+              void check("testLoad", "load", activeFilename, main?.role)
+            }
+          />
+          {snapshot.missingUpscaleNodes.length > 0 && (
+            <MissingModelNodes
+              endpoint={endpoint}
+              heading={t("modelSettings.missingUpscaleNodesHeading")}
+              hint={t("modelSettings.missingUpscaleNodesHint")}
+              missingNodes={snapshot.missingUpscaleNodes}
+              onComfyRestarted={() => void refreshModelSettings(queryClient)}
             />
-          </section>
-          <section className="flex flex-col gap-3 border-t border-element-primary pt-3">
-            <Text component="h3" variant="sm" weight="bold">
-              {t("modelSettings.loadHeading")}
-            </Text>
-            <ModelLoadEditor
-              definition={definition}
-              snapshot={snapshot}
-              preferences={preferences}
-              memoryPolicy={memory}
-              busy={busy}
-              operation={visibleOperation}
-              onChange={changePreferences}
-              onMemoryPolicy={(memory) =>
-                setDraft({ key, preferences, memory })
-              }
-              onSave={() => void performSave("saveLoad")}
-              onCheck={() => void check("runtime", "runtime")}
-              onRepair={() => void check("repair", "repair")}
-              onLoad={() =>
-                void check(
-                  "testLoad",
-                  "load",
-                  snapshot.components[0].selectedFile,
-                  "main"
-                )
-              }
-            />
-          </section>
+          )}
         </>
       )}
     </div>

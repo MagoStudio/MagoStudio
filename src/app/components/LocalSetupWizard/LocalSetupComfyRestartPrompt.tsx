@@ -6,12 +6,15 @@ import { useTranslation } from "react-i18next";
 import { useRestartComfy } from "./hooks/useRestartComfy";
 
 export const LocalSetupComfyRestartPrompt = ({
+  endpoint,
   onRestarted
 }: {
+  endpoint?: string;
   onRestarted?: () => void;
 }) => {
   const { t } = useTranslation();
   const { restartStatus, restart, restartProgress } = useRestartComfy({
+    endpoint,
     onRestarted
   });
   const runningOrQueuedRenderCount =

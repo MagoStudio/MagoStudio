@@ -2,7 +2,8 @@ import { VideoEngine } from "@models/video/types";
 import { useQuery } from "@tanstack/react-query";
 
 import { isComfyLocalVideoModel } from "@/platform/localVideoModels";
-const SLOW_RENDER_STEPS = 8;
+
+import { isLocalShotsSetupReady } from "../utils/isLocalShotsSetupReady";
 
 export const useLocalVideoReady = (
   model: VideoEngine,
@@ -36,8 +37,7 @@ export const useLocalShotsReady = (enabled: boolean, steps: number) => {
   return (
     !enabled ||
     (!result.isError &&
-      result.data?.ready === true &&
-      (steps !== SLOW_RENDER_STEPS ||
-        result.data.highQuality.every((item) => item.status === "installed")))
+      result.data !== undefined &&
+      isLocalShotsSetupReady(result.data, steps))
   );
 };

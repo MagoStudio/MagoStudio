@@ -15,11 +15,13 @@ import { LocalSetupDownloadProgressBar } from "./LocalSetupDownloadProgressBar";
 import { LocalSetupNodePackDependenciesNote } from "./LocalSetupNodePackDependenciesNote";
 
 export const LocalSetupRequirementDownload = ({
+  endpoint,
   item,
   startDownloadOnceLicensesAccepted,
   onNodePackInstalled,
   onModelSaved
 }: {
+  endpoint?: string;
   item: ScriptSetupRequirement;
   startDownloadOnceLicensesAccepted: (
     startDownload: () => void
@@ -33,6 +35,7 @@ export const LocalSetupRequirementDownload = ({
   const download = useMutation({
     mutationFn: (replaceExistingNodePackIn?: string) =>
       window.mago.localSetup.downloadRequirement(item.name, {
+        endpoint,
         replaceExistingNodePackIn
       }),
     onSuccess: (result) => {

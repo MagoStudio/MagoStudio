@@ -3,6 +3,8 @@ import path from "node:path";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 
 import { IPC_CHANNELS } from "../../shared/contracts";
+import { invalidateComfySetupProbeCaches } from "../comfy/comfySetupProbeCaches";
+import { normalizeComfyEndpoint } from "../comfy/normalizeComfyEndpoint";
 import { LibrarySettings } from "../librarySettings";
 import { chooseInstallFolder } from "../localSetup/chooseInstallFolder";
 import {
@@ -62,6 +64,7 @@ export const registerLocalSetupHandlers = (options: {
       !diagnosticsRefreshedAfterSetup
     ) {
       diagnosticsRefreshedAfterSetup = true;
+      invalidateComfySetupProbeCaches();
       await options.onSetupComplete?.();
     }
     return {
@@ -174,7 +177,21 @@ export const registerLocalSetupHandlers = (options: {
         typeof downloadOptions.replaceExistingNodePackIn === "string"
           ? downloadOptions.replaceExistingNodePackIn
           : undefined;
-      const updateConfirmationKey = `${event.sender.id}:${name}`;
+      const requestedEndpoint =
+        downloadOptions &&
+        typeof downloadOptions === "object" &&
+        "endpoint" in downloadOptions
+          ? downloadOptions.endpoint
+          : undefined;
+      if (
+        requestedEndpoint !== undefined &&
+        typeof requestedEndpoint !== "string"
+      )
+        throw new Error("Invalid ComfyUI endpoint");
+      const endpoint = normalizeComfyEndpoint(
+        requestedEndpoint ?? (await options.settings.getComfyEndpoint())
+      );
+      const updateConfirmationKey = `${event.sender.id}:${endpoint}:${name}`;
       if (
         replaceExistingNodePackIn !== undefined &&
         customNodesFoldersAwaitingNodePackUpdate.get(updateConfirmationKey) !==
@@ -193,7 +210,7 @@ export const registerLocalSetupHandlers = (options: {
       downloads.set(key, controller);
       try {
         const comfySettings = {
-          endpoint: await options.settings.getComfyEndpoint(),
+          endpoint,
           vlmBackend: await options.settings.getVlmBackend(),
           scriptTextModel: await options.settings.getScriptTextModel(),
           textModelProvider: await options.settings.getTextModelProvider()
@@ -221,6 +238,7 @@ export const registerLocalSetupHandlers = (options: {
       } finally {
         downloads.delete(key);
         runningRequirementDownloads.delete(key);
+        invalidateComfySetupProbeCaches();
       }
     }
   );
@@ -254,6 +272,7 @@ export const registerLocalSetupHandlers = (options: {
         );
       } finally {
         downloads.delete(key);
+        invalidateComfySetupProbeCaches();
       }
     }
   );

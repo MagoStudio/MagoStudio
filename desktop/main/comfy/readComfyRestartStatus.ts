@@ -14,9 +14,14 @@ const resolveComfyRestartMethod = async ({
   launcher,
   endpoint
 }: {
-  launcher: Pick<ComfyLauncher, "isLaunchedProcessRunning" | "canLaunch">;
+  launcher: Pick<
+    ComfyLauncher,
+    "isLaunchedProcessRunning" | "canLaunch"
+  > | null;
   endpoint: string;
 }): Promise<ComfyRestartMethod | null> => {
+  if (!launcher)
+    return (await isComfyManagerAvailable(endpoint)) ? "comfyui-manager" : null;
   if (launcher.isLaunchedProcessRunning()) return "mago-launched-process";
   if (!(await launcher.canLaunch())) return null;
   if (await isComfyManagerAvailable(endpoint)) return "comfyui-manager";
@@ -27,7 +32,10 @@ export const readComfyRestartStatus = async ({
   launcher,
   endpoint
 }: {
-  launcher: Pick<ComfyLauncher, "isLaunchedProcessRunning" | "canLaunch">;
+  launcher: Pick<
+    ComfyLauncher,
+    "isLaunchedProcessRunning" | "canLaunch"
+  > | null;
   endpoint: string;
 }): Promise<ComfyRestartStatus> => {
   const runningOrQueuedRenderCount = await new ComfyClient(endpoint)

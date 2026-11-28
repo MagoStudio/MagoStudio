@@ -392,6 +392,8 @@ void app
         modelSettingsService.prepare(endpoint, graph),
       observe: (endpoint, stats) =>
         modelSettingsService.observe(endpoint, stats),
+      refreshHostIfLastSeenOffline: (endpoint) =>
+        modelSettingsService.refreshHostIfLastSeenOffline(endpoint),
       memoryPolicy: async (endpoint) =>
         (await modelSettingsService.store.endpoint(endpoint)).settings
           ?.memoryPolicy ?? "auto",

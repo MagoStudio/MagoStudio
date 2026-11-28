@@ -6,6 +6,7 @@ export type ModelSettingsOperationSlot =
   | "testCandidate"
   | "restore"
   | "hash"
+  | "checkFormat"
   | "testLoad"
   | "saveLoad"
   | "runtime"

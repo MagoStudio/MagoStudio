@@ -13,6 +13,7 @@ type Props = {
   hasDescription: boolean;
   seedDescription: string;
   isBusy: boolean;
+  isDescribing: boolean;
   onDescribeFromImage: () => void;
 };
 
@@ -22,6 +23,7 @@ export const SheetImageDescription: React.FC<Props> = ({
   hasDescription,
   seedDescription,
   isBusy,
+  isDescribing,
   onDescribeFromImage
 }) => {
   const { t } = useTranslation();
@@ -62,7 +64,8 @@ export const SheetImageDescription: React.FC<Props> = ({
             <MainButton
               size="sm"
               colorScheme="secondary"
-              isDisabled={isBusy}
+              isDisabled={isBusy && !isDescribing}
+              loading={isDescribing}
               onPress={onDescribeFromImage}
               data-testid={`sheet-image-describe-${assetId}`}
             >

@@ -1,6 +1,7 @@
 import { ipcMain } from "electron";
 
 import { IPC_CHANNELS } from "../../shared/contracts";
+import { invalidateComfySetupProbeCaches } from "../comfy/comfySetupProbeCaches";
 import {
   modelCheckRequestSchema,
   modelSettingsMutationSchema,
@@ -17,9 +18,13 @@ export const registerModelSettingsHandlers = (
     requireTrustedSender(event);
     return service.inspect(modelSettingsRequestSchema.parse(value));
   });
-  ipcMain.handle(IPC_CHANNELS.modelSettingsSave, (event, value) => {
+  ipcMain.handle(IPC_CHANNELS.modelSettingsSave, async (event, value) => {
     requireTrustedSender(event);
-    return service.save(modelSettingsMutationSchema.parse(value));
+    const snapshot = await service.save(
+      modelSettingsMutationSchema.parse(value)
+    );
+    invalidateComfySetupProbeCaches();
+    return snapshot;
   });
   ipcMain.handle(IPC_CHANNELS.modelSettingsCheck, (event, value) => {
     requireTrustedSender(event);

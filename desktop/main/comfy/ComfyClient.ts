@@ -241,15 +241,18 @@ export class ComfyClient {
     promptId: string,
     {
       timeoutMs,
+      timeoutStartsAt = "submission",
       pollIntervalMs,
       isCancelled
     }: {
       timeoutMs: number;
+      timeoutStartsAt?: "submission" | "execution";
       pollIntervalMs: number;
       isCancelled?: () => boolean;
     }
   ): Promise<ComfyPromptWaitResult> {
-    const deadline = Date.now() + timeoutMs;
+    let deadline =
+      timeoutStartsAt === "submission" ? Date.now() + timeoutMs : null;
     let lastStatusCheckAt = Number.NEGATIVE_INFINITY;
     for (;;) {
       if (isCancelled?.()) return { kind: "cancelled" };
@@ -263,7 +266,9 @@ export class ComfyClient {
       if (result.state === "error") throw new Error(result.message);
       if (result.state === "finished")
         return { kind: "finished", outputs: result.outputs };
-      if (Date.now() > deadline) return { kind: "timedOut" };
+      const now = Date.now();
+      if (result.state === "running") deadline ??= now + timeoutMs;
+      if (deadline !== null && now > deadline) return { kind: "timedOut" };
       if (this.monitor.livePrompt(promptId))
         await this.monitor.waitForSettle(promptId, pollIntervalMs);
       else await sleep(pollIntervalMs);

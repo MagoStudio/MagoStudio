@@ -1,6 +1,8 @@
 import { LaunchComfyOrSetupMagoStudioButton } from "@app/components/ComfyLaunchDialog/LaunchComfyOrSetupMagoStudioButton";
+import { GhostButton } from "@components/GhostButton";
 import { Input } from "@components/Input";
 import { Text } from "@components/Text";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LocalTextModelProvider } from "../../../../../../../desktop/shared/contracts";
@@ -21,7 +23,8 @@ type Props = {
   onSetupMagoStudio: () => void;
   onBeforeOpenComfyLaunch: () => Promise<boolean>;
   textModelProvider: LocalTextModelProvider;
-  isCloudTextModelDisabled: boolean;
+  cloudAvailable: boolean;
+  onCloudSignIn?: () => void;
   onTextModelChange: (provider: LocalTextModelProvider) => void;
   onModelSettingsSaved?: () => Promise<void>;
   textModelReady: boolean | null;
@@ -39,7 +42,8 @@ export const LocalSettingsModelsTab = ({
   onSetupMagoStudio,
   onBeforeOpenComfyLaunch,
   textModelProvider,
-  isCloudTextModelDisabled,
+  cloudAvailable,
+  onCloudSignIn,
   onTextModelChange,
   textModelReady,
   textModelHint,
@@ -48,66 +52,103 @@ export const LocalSettingsModelsTab = ({
   const { t } = useTranslation();
   const isComfyConnected = comfyConnectionReady === true;
 
+  const [editingConnection, setEditingConnection] = useState(false);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <Text variant="sm" weight="bold">
-          {t("localSettings.models.heading")}
-        </Text>
-        <Text variant="2xs" color="glyph-tertiary">
-          {t("localSettings.models.description")}
-        </Text>
-      </div>
-      {isOpenedBecauseComfyIsNeeded && (
-        <Text variant="xs" color="glyph-warning">
-          {t("localSettings.models.comfyNeeded")}
-        </Text>
+      {isComfyConnected && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Text variant="sm" weight="bold" color="success">
+            {t("modelSettings.connected")}
+          </Text>
+          <ComfyVersionStatus endpoint={comfyEndpoint} />
+          <GhostButton
+            aria-expanded={editingConnection}
+            onPress={() => setEditingConnection(!editingConnection)}
+          >
+            {t(
+              editingConnection
+                ? "modelSettings.hideConnection"
+                : "modelSettings.editConnection"
+            )}
+          </GhostButton>
+        </div>
       )}
-      <label className="flex flex-col gap-1">
-        <span className="flex items-center gap-2">
-          <SettingsStatusMark
-            ready={comfyConnectionReady}
-            label={t("localSettings.models.endpointLabel")}
-          />
-          <Text component="span" variant="xs" color="glyph-secondary">
-            {t("localSettings.models.endpointLabel")}
-          </Text>
-        </span>
-        <Input
-          aria-label={t("localSettings.models.endpointAriaLabel")}
-          autoComplete="off"
-          value={comfyEndpoint}
-          onBlur={onComfyEndpointBlur}
-          onChange={(event) => onComfyEndpointChange(event.target.value)}
-        />
-        {comfyConnectionReady === false && (
-          <Text variant="xs" color="glyph-error">
-            {comfyConnectionHint}
-          </Text>
-        )}
-      </label>
-      <ComfyVersionStatus endpoint={comfyEndpoint} />
-      {isSavedComfyEndpointUnavailable && (
-        <LaunchComfyOrSetupMagoStudioButton
-          onSetup={onSetupMagoStudio}
-          onBeforeOpenComfyLaunch={onBeforeOpenComfyLaunch}
-        />
+      {(!isComfyConnected || editingConnection) && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1">
+            <Text variant="sm" weight="bold">
+              {t("localSettings.models.heading")}
+            </Text>
+            <Text variant="2xs" color="glyph-tertiary">
+              {t("localSettings.models.description")}
+            </Text>
+          </div>
+          {isOpenedBecauseComfyIsNeeded && (
+            <Text variant="xs" color="glyph-warning">
+              {t("localSettings.models.comfyNeeded")}
+            </Text>
+          )}
+          <label className="flex flex-col gap-1">
+            <span className="flex items-center gap-2">
+              <SettingsStatusMark
+                ready={comfyConnectionReady}
+                label={t("localSettings.models.endpointLabel")}
+              />
+              <Text component="span" variant="xs" color="glyph-secondary">
+                {t("localSettings.models.endpointLabel")}
+              </Text>
+            </span>
+            <Input
+              aria-label={t("localSettings.models.endpointAriaLabel")}
+              autoComplete="off"
+              value={comfyEndpoint}
+              onBlur={onComfyEndpointBlur}
+              onChange={(event) => onComfyEndpointChange(event.target.value)}
+            />
+            {comfyConnectionReady === false && (
+              <Text variant="xs" color="glyph-error">
+                {comfyConnectionHint}
+              </Text>
+            )}
+          </label>
+          {isSavedComfyEndpointUnavailable && (
+            <LaunchComfyOrSetupMagoStudioButton
+              onSetup={onSetupMagoStudio}
+              onBeforeOpenComfyLaunch={onBeforeOpenComfyLaunch}
+            />
+          )}
+        </div>
       )}
       <div className="flex flex-col gap-1">
         <span className="flex items-center gap-2">
           <SettingsStatusMark
             ready={textModelReady}
-            label={t("localSettings.models.textModelLabel")}
+            label={t("modelSettings.textProvider")}
           />
           <Text component="span" variant="xs" color="glyph-secondary">
-            {t("localSettings.models.textModelLabel")}
+            {t("modelSettings.textProvider")}
           </Text>
         </span>
         <LocalTextProviderRadios
           value={textModelProvider}
           onChange={onTextModelChange}
-          cloudDisabled={isCloudTextModelDisabled}
+          cloudDisabled={Boolean(onCloudSignIn) || !cloudAvailable}
         />
+        {textModelProvider === "cloud" && (
+          <Text variant="xs" color="glyph-secondary">
+            {t("modelSettings.localCaptionHint")}
+          </Text>
+        )}
+        {onCloudSignIn && (
+          <GhostButton className="self-start" onPress={onCloudSignIn}>
+            {t("localSettings.hints.signInForCloud")}
+          </GhostButton>
+        )}
+        {!onCloudSignIn && !cloudAvailable && (
+          <Text variant="xs" color="glyph-secondary">
+            {t("localSettings.hints.cloudUnavailable")}
+          </Text>
+        )}
         {textModelReady === false && (
           <Text variant="xs" color="glyph-error">
             {textModelHint}

@@ -544,6 +544,40 @@ describe("local script-sheet image descriptions", () => {
     expect(describeImage).not.toHaveBeenCalled();
   });
 
+  it("preserves a saved caption on background requests and replaces it on an explicit overwrite", async () => {
+    const localCaption = vi
+      .fn()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("A pilot in a green jacket");
+    const { service, sheetState } = singleImageSheetService(
+      async () => null,
+      localCaption
+    );
+    const request = {
+      projectId: "project-1",
+      operation: "describe-sheet" as const,
+      payload: { token: "pilot", assetId: "image-1" }
+    };
+    await service.update(request);
+    await service.update(request);
+    expect(localCaption).toHaveBeenCalledTimes(1);
+
+    await service.update({
+      ...request,
+      payload: { ...request.payload, shouldOverwrite: true }
+    });
+    expect(localCaption).toHaveBeenCalledTimes(2);
+    expect(sheetState.current).toMatchObject({
+      keys: [
+        {
+          images: [
+            { asset_id: "image-1", description: "A pilot in a green jacket" }
+          ]
+        }
+      ]
+    });
+  });
+
   it("fails an explicit describe when the local caption fails on the local route", async () => {
     const { service } = singleImageSheetService(
       async () => null,

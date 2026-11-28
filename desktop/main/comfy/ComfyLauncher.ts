@@ -7,6 +7,7 @@ import type { LibrarySettings } from "../librarySettings";
 import { readModelMemoryPolicy } from "../modelSettings/modelRuntimeHooks";
 import { resolveAppFolder } from "../resolveAppFolder";
 
+import { COMFY_CONSOLE_SCRIPT } from "./comfyConsoleScript";
 import { extractComfyStartupFailureReason } from "./extractComfyStartupFailureReason";
 import { findListeningProcessId } from "./findListeningProcessId";
 import { killProcessTree } from "./killProcessTree";
@@ -21,6 +22,7 @@ const comfyOutputTailBytes = 65_536;
 
 export class ComfyLauncher {
   private child: ChildProcess | null = null;
+  private childEndpoint: string | null = null;
   private launchedProcessExit: {
     exitCode: number | null;
     reportedFailureReason: string | null;
@@ -162,10 +164,9 @@ export class ComfyLauncher {
       );
   }
 
-  async waitUntilEndpointStopsAnswering(): Promise<void> {
-    const endpoint = normalizeComfyEndpoint(
-      await this.settings.getComfyEndpoint()
-    );
+  async waitUntilEndpointStopsAnswering(target?: string): Promise<void> {
+    const endpoint =
+      target ?? normalizeComfyEndpoint(await this.settings.getComfyEndpoint());
     const deadline = Date.now() + endpointShutdownTimeoutMs;
     while (Date.now() < deadline) {
       const isStillAnswering = await fetch(endpoint + "/system_stats", {
@@ -185,6 +186,10 @@ export class ComfyLauncher {
 
   isLaunchedProcessRunning(): boolean {
     return this.child !== null && this.child.exitCode === null;
+  }
+
+  isRunningForAnotherEndpoint(endpoint: string): boolean {
+    return this.isLaunchedProcessRunning() && this.childEndpoint !== endpoint;
   }
 
   getLaunchedProcess(): ComfyLaunchedProcess | null {
@@ -246,21 +251,27 @@ export class ComfyLauncher {
         .map((value) => value.replace(/^["']|["']$/g, "")) ?? [
         "--windows-standalone-build"
       ];
+      const python = path.join(directory, "python_embeded", "python.exe");
+      const command = lowVram
+        ? [python, "-s", "ComfyUI/main.py", ...scriptFlags, "--lowvram"]
+        : ["cmd.exe", "/d", "/s", "/c", "run_nvidia_gpu.bat"];
       const child = spawn(
-        lowVram
-          ? path.join(directory, "python_embeded", "python.exe")
-          : "cmd.exe",
-        lowVram
-          ? ["-s", "ComfyUI/main.py", ...scriptFlags, "--lowvram"]
-          : ["/d", "/s", "/c", "run_nvidia_gpu.bat"],
+        python,
+        [
+          "-u",
+          "-c",
+          COMFY_CONSOLE_SCRIPT,
+          JSON.stringify({ lowVram, command })
+        ],
         {
           cwd: directory,
           detached: true,
           stdio: ["ignore", comfyOutputLog.fd, comfyOutputLog.fd],
-          windowsHide: true
+          windowsHide: false
         }
       );
       this.child = child;
+      this.childEndpoint = endpoint;
       this.launchedProcessExit = null;
       child.once("exit", (exitCode: number | null) => {
         if (this.child !== child) return;

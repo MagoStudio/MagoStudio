@@ -1,4 +1,5 @@
 import { LaunchComfyOrSetupMagoStudioButton } from "@app/components/ComfyLaunchDialog/LaunchComfyOrSetupMagoStudioButton";
+import { useConfirmLocalShotsSetupBeforeRender } from "@app/components/LocalSetupWizard/hooks/useConfirmLocalShotsSetupBeforeRender";
 import { useIsModelGroupInstalled } from "@app/components/LocalSetupWizard/hooks/useIsModelGroupInstalled";
 import { useLocalShotsReady } from "@app/components/LocalSetupWizard/hooks/useLocalRenderReady";
 import { useLocalSheetModelInstallGate } from "@app/components/LocalSetupWizard/hooks/useLocalSheetModelInstallGate";
@@ -165,6 +166,8 @@ export const ShotsTab: React.FC<Props> = ({
     isLocalProject,
     resolveLocalH3QualitySteps(localH3Steps)
   );
+  const { confirmLocalShotsSetupBeforeRender, isConfirmingLocalShotsSetup } =
+    useConfirmLocalShotsSetupBeforeRender();
   // Quality (Slow 8 / Fast 4 steps) is the only H3 choice a local project
   // shows; the rest render at their defaults, whatever an older build stored.
   const localH3VideoSettings = isLocalProject
@@ -587,6 +590,25 @@ export const ShotsTab: React.FC<Props> = ({
     }
   };
 
+  const generateStaleShotsOnceSetupIsConfirmed = async () => {
+    const isLocalSetupConfirmed =
+      !isLocalProject ||
+      (await confirmLocalShotsSetupBeforeRender(
+        resolveLocalH3QualitySteps(localH3Steps)
+      ));
+    if (!isLocalSetupConfirmed) return;
+    generateShots(
+      {
+        projectId,
+        isDryRun: false,
+        outputSize: outputSize,
+        videoSettings: shotVideoSettings,
+        sequential: sequentialRunOverride
+      },
+      { onSuccess: trackRunOrExplainRefusal }
+    );
+  };
+
   const generateShotsButton = (
     <GenerateRunButton
       label={t("script_project.generate_shots_button.label")}
@@ -604,27 +626,19 @@ export const ShotsTab: React.FC<Props> = ({
         !canRender ||
         staleShotCount === 0 ||
         isGeneratingShots ||
+        isConfirmingLocalShotsSetup ||
         isSavingOutputSize ||
         isRunActive ||
         hasOutOfBoundsStaleShot ||
         isLocalShotRenderLocked
       }
-      isPending={isGeneratingShots || isRunActive}
+      isPending={
+        isGeneratingShots || isConfirmingLocalShotsSetup || isRunActive
+      }
       isPriceLoading={
         isDryRunFetching || isSavingShotRenderEngine || isSavingOutputSize
       }
-      onPress={() =>
-        generateShots(
-          {
-            projectId,
-            isDryRun: false,
-            outputSize: outputSize,
-            videoSettings: shotVideoSettings,
-            sequential: sequentialRunOverride
-          },
-          { onSuccess: trackRunOrExplainRefusal }
-        )
-      }
+      onPress={() => void generateStaleShotsOnceSetupIsConfirmed()}
       testId="script-project-generate-shots"
     />
   );

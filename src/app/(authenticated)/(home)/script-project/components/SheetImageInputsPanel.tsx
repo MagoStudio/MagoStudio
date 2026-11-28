@@ -13,6 +13,7 @@ type Props = {
   seedDescription: string;
   versionName: string;
   isBusy: boolean;
+  isDescribing: boolean;
   onReuseSettings: (versionSettings: SheetImageVersionSettings) => void;
   onDescribeFromImage: () => void;
 };
@@ -22,6 +23,7 @@ export const SheetImageInputsPanel: React.FC<Props> = ({
   seedDescription,
   versionName,
   isBusy,
+  isDescribing,
   onReuseSettings,
   onDescribeFromImage
 }) => {
@@ -47,6 +49,7 @@ export const SheetImageInputsPanel: React.FC<Props> = ({
         hasDescription={image.has_description}
         seedDescription={seedDescription}
         isBusy={isBusy}
+        isDescribing={isDescribing}
         onDescribeFromImage={onDescribeFromImage}
       />
     </div>

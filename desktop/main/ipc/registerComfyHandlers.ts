@@ -14,6 +14,12 @@ import {
   type LocalVlmBackend
 } from "../../shared/contracts";
 import { ComfyLauncher } from "../comfy/ComfyLauncher";
+import {
+  comfyModelStatusCache,
+  invalidateComfySetupProbeCaches,
+  recordComfyAvailability,
+  scriptSetupStatusCache
+} from "../comfy/comfySetupProbeCaches";
 import { normalizeComfyEndpoint } from "../comfy/normalizeComfyEndpoint";
 import { readComfyRestartStatus } from "../comfy/readComfyRestartStatus";
 import { restartComfy } from "../comfy/restartComfy";
@@ -28,6 +34,7 @@ import {
   probeScriptSetup
 } from "../localSetup/probeScriptSetup";
 import { addSetupDestinations } from "../localSetup/setupDestinations";
+import { refreshModelHostIfLastSeenOffline } from "../modelSettings/modelRuntimeHooks";
 
 import { requireTrustedSender } from "./trustedSender";
 
@@ -53,6 +60,22 @@ const check = async (settings: ComfySettings): Promise<ComfyStatus> => {
   }
 };
 
+const checkComfyAndRefreshCachesIfBackOnline = async (
+  comfySettings: ComfySettings,
+  savedEndpoint: string
+): Promise<ComfyStatus> => {
+  const status = await check(comfySettings);
+  const { hasComfyComeOnline } = recordComfyAvailability(
+    status.endpoint,
+    status.available
+  );
+  const isCheckedEndpointTheSavedOne =
+    status.endpoint === normalizeComfyEndpoint(savedEndpoint);
+  if (hasComfyComeOnline && isCheckedEndpointTheSavedOne)
+    void refreshModelHostIfLastSeenOffline(status.endpoint);
+  return status;
+};
+
 const readComfySettings = async (
   settings: LibrarySettings
 ): Promise<ComfySettings> => ({
@@ -67,18 +90,32 @@ export const registerComfyHandlers = (settings: LibrarySettings): void => {
     settings,
     path.join(app.getPath("userData"), "logs", "comfyui.log")
   );
-  ipcMain.handle(IPC_CHANNELS.comfyRestartStatus, async (event) => {
+  const restartTarget = async (requested?: unknown) => {
+    if (requested !== undefined && typeof requested !== "string")
+      throw new Error("Invalid ComfyUI endpoint");
+    const saved = normalizeComfyEndpoint(await settings.getComfyEndpoint());
+    const endpoint =
+      requested === undefined ? saved : normalizeComfyEndpoint(requested);
+    return {
+      endpoint,
+      useLocalLauncher:
+        saved === endpoint && !launcher.isRunningForAnotherEndpoint(endpoint)
+    };
+  };
+  ipcMain.handle(IPC_CHANNELS.comfyRestartStatus, async (event, requested) => {
     requireTrustedSender(event);
+    const { endpoint, useLocalLauncher } = await restartTarget(requested);
     return readComfyRestartStatus({
-      launcher,
-      endpoint: normalizeComfyEndpoint(await settings.getComfyEndpoint())
+      launcher: useLocalLauncher ? launcher : null,
+      endpoint
     });
   });
-  ipcMain.handle(IPC_CHANNELS.comfyRestart, async (event) => {
+  ipcMain.handle(IPC_CHANNELS.comfyRestart, async (event, requested) => {
     requireTrustedSender(event);
+    invalidateComfySetupProbeCaches();
     await restartComfy({
       launcher,
-      endpoint: normalizeComfyEndpoint(await settings.getComfyEndpoint())
+      ...(await restartTarget(requested))
     });
   });
   ipcMain.handle(IPC_CHANNELS.comfyLaunch, async (event, options) => {
@@ -88,6 +125,7 @@ export const registerComfyHandlers = (settings: LibrarySettings): void => {
       typeof options === "object" &&
       "restartUnresponsiveProcess" in options &&
       options.restartUnresponsiveProcess === true;
+    invalidateComfySetupProbeCaches();
     await launcher.launch({ restartUnresponsiveProcess });
   });
   ipcMain.handle(
@@ -115,7 +153,25 @@ export const registerComfyHandlers = (settings: LibrarySettings): void => {
       const endpoint = normalizeComfyEndpoint(
         options?.endpoint ?? (await settings.getComfyEndpoint())
       );
-      const result = await probeScriptSetup(endpoint, probeSettings);
+      const probeKey = JSON.stringify([
+        endpoint,
+        probeSettings.vlmBackend,
+        probeSettings.scriptTextModel
+      ]);
+      const probe = () => probeScriptSetup(endpoint, probeSettings);
+      const readCachedSetupWhileComfyResponds = async () => {
+        const comfyStatus = await checkComfyAndRefreshCachesIfBackOnline(
+          { ...probeSettings, endpoint },
+          await settings.getComfyEndpoint()
+        );
+        if (!comfyStatus.available)
+          throw new Error(comfyStatus.message ?? "ComfyUI is unavailable");
+        return scriptSetupStatusCache.read(probeKey, probe);
+      };
+      const result =
+        options?.forceRefresh === true
+          ? await scriptSetupStatusCache.readFresh(probeKey, probe)
+          : await readCachedSetupWhileComfyResponds();
       if (
         !options?.endpoint &&
         result.comfyRoot &&
@@ -179,6 +235,7 @@ export const registerComfyHandlers = (settings: LibrarySettings): void => {
       await settings.setTextModelProvider(
         requestedTextModelProvider as LocalTextModelProvider
       );
+    invalidateComfySetupProbeCaches();
     const launchPath = await launcher.getLaunchPath();
     const status = await check(await readComfySettings(settings));
     if (options?.completeSetupOnConnection === true && status.available)
@@ -195,14 +252,21 @@ export const registerComfyHandlers = (settings: LibrarySettings): void => {
     if (endpoint !== undefined) {
       if (typeof endpoint !== "string")
         throw new Error("Invalid ComfyUI endpoint");
-      return check({
-        ...(await readComfySettings(settings)),
-        endpoint: normalizeComfyEndpoint(endpoint)
-      });
+      return checkComfyAndRefreshCachesIfBackOnline(
+        {
+          ...(await readComfySettings(settings)),
+          endpoint: normalizeComfyEndpoint(endpoint)
+        },
+        await settings.getComfyEndpoint()
+      );
     }
     const launchPath = await launcher.getLaunchPath();
+    const savedComfySettings = await readComfySettings(settings);
     return {
-      ...(await check(await readComfySettings(settings))),
+      ...(await checkComfyAndRefreshCachesIfBackOnline(
+        savedComfySettings,
+        savedComfySettings.endpoint
+      )),
       canLaunch: launchPath !== null,
       launchPath,
       launchedProcess: launcher.getLaunchedProcess()
@@ -221,10 +285,29 @@ export const registerComfyHandlers = (settings: LibrarySettings): void => {
       typeof payload.settings === "object"
         ? (payload.settings as Record<string, unknown>)
         : {};
-    return probeComfyRenderModel(
-      await settings.getComfyEndpoint(),
-      model,
-      modelSettings
+    const isFreshProbeRequested =
+      payload !== null &&
+      "forceRefresh" in payload &&
+      payload.forceRefresh === true;
+    const endpoint = normalizeComfyEndpoint(await settings.getComfyEndpoint());
+    const probeKey = JSON.stringify([endpoint, model, modelSettings]);
+    const probe = () => probeComfyRenderModel(endpoint, model, modelSettings);
+    if (isFreshProbeRequested)
+      return comfyModelStatusCache.readFresh(probeKey, probe);
+    const comfyStatus = await checkComfyAndRefreshCachesIfBackOnline(
+      { ...(await readComfySettings(settings)), endpoint },
+      endpoint
     );
+    if (!comfyStatus.available)
+      return {
+        model,
+        ready: false,
+        missingNodes: [],
+        missingModels: [],
+        message: `Cannot validate the selected ComfyUI model: ${
+          comfyStatus.message ?? "ComfyUI is unavailable"
+        }`
+      };
+    return comfyModelStatusCache.read(probeKey, probe);
   });
 };

@@ -22,6 +22,7 @@ interface StoredModelEndpoint {
   host?: CachedModelHost;
   hashes?: Record<string, { size: number; modified: number; sha256: string }>;
   problems?: Record<string, ModelOperationResult>;
+  formatChecks?: Record<string, ModelOperationResult>;
   runtime?: Record<string, unknown>;
 }
 interface ModelSettingsDocument {
@@ -81,7 +82,7 @@ export class ModelSettingsStore {
 
   recordProblem(
     endpoint: string,
-    model: string,
+    key: string,
     result: ModelOperationResult
   ): Promise<void> {
     return this.update(endpoint, (current) => {
@@ -91,20 +92,26 @@ export class ModelSettingsStore {
           (problem) => Date.parse(String(problem.details?.recordedAt)) || 0
         )
       );
+      const recorded: ModelOperationResult = {
+        ...result,
+        details: {
+          ...result.details,
+          recordedAt: new Date(
+            Math.max(Date.now(), lastRecorded + 1)
+          ).toISOString()
+        }
+      };
+      // Older settings keep the last format check only in the shared result slot.
+      const formatCheck =
+        result.details?.action === "compatibility"
+          ? recorded
+          : current.problems?.[key];
       return {
         ...current,
-        problems: {
-          ...current.problems,
-          [model]: {
-            ...result,
-            details: {
-              ...result.details,
-              recordedAt: new Date(
-                Math.max(Date.now(), lastRecorded + 1)
-              ).toISOString()
-            }
-          }
-        }
+        problems: { ...current.problems, [key]: recorded },
+        ...(formatCheck?.details?.action === "compatibility" && {
+          formatChecks: { ...current.formatChecks, [key]: formatCheck }
+        })
       };
     });
   }

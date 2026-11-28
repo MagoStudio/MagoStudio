@@ -210,7 +210,8 @@ export type OptionalScriptSetupId =
   | "script-text"
   | "flux-klein-4b-sheet"
   | "flux-klein-9b-sheet"
-  | "minimax-h3-new-camera-angle";
+  | "minimax-h3-new-camera-angle"
+  | "ltx-upscale-nodes";
 
 export interface ScriptSetupStatus {
   comfyRoot?: string;
@@ -657,7 +658,7 @@ export interface MagoDesktopApi {
     ) => Promise<RequirementDownloadStatus | null>;
     downloadRequirement: (
       name: string,
-      options?: { replaceExistingNodePackIn?: string }
+      options?: { replaceExistingNodePackIn?: string; endpoint?: string }
     ) => Promise<SetupRequirementDownloadResult | null>;
     downloadRequirements: (
       batchName: string,
@@ -857,11 +858,12 @@ export interface MagoDesktopApi {
     launch: (options?: {
       restartUnresponsiveProcess?: boolean;
     }) => Promise<void>;
-    restartStatus: () => Promise<ComfyRestartStatus>;
-    restart: () => Promise<void>;
+    restartStatus: (endpoint?: string) => Promise<ComfyRestartStatus>;
+    restart: (endpoint?: string) => Promise<void>;
     scriptSetupStatus: (options?: {
       debugMissing?: boolean;
       endpoint?: string;
+      forceRefresh?: boolean;
       scriptTextModel?: LocalScriptTextModel;
       vlmBackend?: LocalVlmBackend;
     }) => Promise<ScriptSetupStatus>;
@@ -874,6 +876,7 @@ export interface MagoDesktopApi {
     modelStatus: (input: {
       model: string;
       settings?: Record<string, unknown>;
+      forceRefresh?: boolean;
     }) => Promise<ComfyModelStatus>;
   };
   vlm: {
