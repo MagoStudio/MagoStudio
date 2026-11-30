@@ -50,6 +50,10 @@ a single render rather than an engine for every Shot in a Script project.
 
 A setting on MiniMax H3 (Local) that loads one community LoRA, turning the render into a specific edit of the source video: VFX edit, Head swap, Character swap, Style transfer or New camera angle (crossview). `none` renders a plain reference render. Each mode fixes its LoRA file, its prompt trigger, whether the source video is a **guide** (pinned frame for frame to the output through `MiniMaxH3AddGuide`) or a **reference** (`<Video 1>`) or both, warped to a new viewpoint as the guide (crossview), and whether a reference image is required. The mode table lives in `desktop/shared/minimaxH3VfxModes.ts`, shared by the settings panel and the ComfyUI graph builder. Sharpen is not a mode. New camera angle is an optional download: its LoRA, depth model and CrossViewWarp node pack form the `minimax-h3-crossview` model group, which the starter install skips.
 
+### Step LoRA
+
+The **Speedup LoRA** determines the local MiniMax H3 sampler and step count. Minimal installs all three Pika Flex presets (2-step draft, 4-step turbo and 8-step HD). A new Project uses the Model Settings speedup, initially Pika Flex 8-step. Scenes saves an explicit preset ID in `local_h3_speedup`. Projects with numeric `local_h3_steps` select MiniMax Turbo for 4 steps and PDD for 8 steps. These legacy choices are labelled deprecated. PDD uses its own ComfyUI loader and sigma schedule. A VFX mode may load a second LoRA.
+
 ### Shot lock (locked scene)
 
 A Script project Shot's `locked` flag, saved on the backend and toggled from the lock button in

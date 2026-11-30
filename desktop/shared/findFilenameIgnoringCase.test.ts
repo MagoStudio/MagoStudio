@@ -18,6 +18,18 @@ describe("findFilenameIgnoringCase", () => {
     ).toBe("model.gguf");
   });
 
+  it("preserves explicit paths and prefers a root file over subfolders", () => {
+    const files = ["z/model.gguf", "a\\Model.GGUF", "MODEL.GGUF"];
+    expect(findFilenameIgnoringCase(files, "model.gguf")).toBe("MODEL.GGUF");
+    expect(findFilenameIgnoringCase(files, "a/model.gguf")).toBe(
+      "a\\Model.GGUF"
+    );
+    expect(findFilenameIgnoringCase(files, "other/model.gguf")).toBeUndefined();
+    expect(findFilenameIgnoringCase(files.slice(0, 2), "model.gguf")).toBe(
+      "a\\Model.GGUF"
+    );
+  });
+
   it("returns undefined when no file matches", () => {
     expect(findFilenameIgnoringCase(["a.gguf"], "b.gguf")).toBeUndefined();
   });

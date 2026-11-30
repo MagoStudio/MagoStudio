@@ -5,7 +5,6 @@ import {
   buildDesignVariantEditPrompt,
   ensureDesignMasterKeys,
   LocalScriptProjectService,
-  resolveLocalH3Steps,
   resolveLocalH3TextEncoder,
   stripQwenReasoning
 } from "./localScriptProjectService";
@@ -304,13 +303,6 @@ describe("local cut export planning", () => {
 });
 
 describe("local MiniMax H3 prompt composition", () => {
-  it("defaults invalid or missing local H3 presets to the four-step baseline", () => {
-    expect(resolveLocalH3Steps(undefined)).toBe(4);
-    expect(resolveLocalH3Steps(5)).toBe(4);
-    expect(resolveLocalH3Steps(3)).toBe(3);
-    expect(resolveLocalH3Steps(8)).toBe(8);
-  });
-
   it("defaults invalid or missing H3 text encoders to the current model", () => {
     expect(resolveLocalH3TextEncoder(undefined)).toBe("vanilla");
     expect(resolveLocalH3TextEncoder("unknown")).toBe("vanilla");

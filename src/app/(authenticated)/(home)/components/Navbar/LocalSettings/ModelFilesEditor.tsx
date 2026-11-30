@@ -8,6 +8,7 @@ import type {
   ModelSettingsSnapshot
 } from "../../../../../../../desktop/shared/modelSettings";
 
+import { MissingModelFileDownload } from "./MissingModelFileDownload";
 import { ModelComponentSelect } from "./ModelComponentSelect";
 import { ModelFileDetailsPanel } from "./ModelFileDetailsPanel";
 import { ModelFileLastCheck } from "./ModelFileLastCheck";
@@ -17,7 +18,6 @@ import { ModelSettingsField } from "./ModelSettingsField";
 import { ModelSettingsInfoButton } from "./ModelSettingsInfoButton";
 import type { ModelSettingsOperation } from "./modelSettingsOperation";
 import { ModelSettingsSelect } from "./ModelSettingsSelect";
-import { RecommendedModelFileDownload } from "./RecommendedModelFileDownload";
 
 type Props = {
   definition: LocalModelDefinition;
@@ -33,7 +33,7 @@ type Props = {
   onCandidate: (file: string) => void;
   onLoad: () => void;
   onHash: () => void;
-  onRecommendedFileDownloaded: () => void;
+  onFileDownloaded: () => void;
 };
 export const ModelFilesEditor = ({
   definition,
@@ -49,7 +49,7 @@ export const ModelFilesEditor = ({
   onCandidate,
   onLoad,
   onHash,
-  onRecommendedFileDownloaded
+  onFileDownloaded
 }: Props) => {
   const { t } = useTranslation();
   const component =
@@ -58,6 +58,17 @@ export const ModelFilesEditor = ({
   const isRecommendedFileSelectedButMissing =
     candidate === component.recommendedFile.filename &&
     !component.recommendedFile.isInstalled;
+  const pickedFile = component.choices.find(
+    (choice) => choice.filename === candidate
+  );
+  const missingFile = isRecommendedFileSelectedButMissing
+    ? component.recommendedFile
+    : pickedFile?.isInstalled === false
+      ? {
+          setupDownloadName: pickedFile.filename,
+          sourceUrl: pickedFile.sourceUrl
+        }
+      : null;
   return (
     <div className="flex flex-col gap-3">
       <ModelSettingsField
@@ -98,17 +109,13 @@ export const ModelFilesEditor = ({
       {snapshot.components.length > 1 && (
         <ModelSettingsField label={t("modelSettings.component")}>
           <ModelComponentSelect
+            isMiniMax={definition.id === "minimax"}
             value={component.role}
             disabled={busy}
             components={snapshot.components}
             onChange={onRole}
           />
         </ModelSettingsField>
-      )}
-      {component.role !== "main" && candidate !== component.selectedFile && (
-        <Text variant="2xs" color="glyph-tertiary" className="break-all">
-          {t("modelSettings.currentFile", { file: component.selectedFile })}
-        </Text>
       )}
       <ModelSettingsField label={t("modelSettings.file")}>
         <ModelFileSelect
@@ -119,11 +126,13 @@ export const ModelFilesEditor = ({
           onChange={onCandidate}
         />
       </ModelSettingsField>
-      {isRecommendedFileSelectedButMissing && (
-        <RecommendedModelFileDownload
+      {missingFile && (
+        <MissingModelFileDownload
+          key={candidate}
           endpoint={snapshot.endpoint}
-          recommendedFile={component.recommendedFile}
-          onModelSaved={onRecommendedFileDownloaded}
+          setupDownloadName={missingFile.setupDownloadName}
+          sourceUrl={missingFile.sourceUrl}
+          onModelSaved={onFileDownloaded}
         />
       )}
       <ModelOperationStatus
@@ -132,10 +141,7 @@ export const ModelFilesEditor = ({
       />
       <div className="flex items-center gap-1">
         <ModelFileLastCheck
-          latestFileCheck={
-            component.choices.find((choice) => choice.filename === candidate)
-              ?.latestFileCheck ?? null
-          }
+          latestFileCheck={pickedFile?.latestFileCheck ?? null}
         />
         <ModelSettingsInfoButton
           ariaLabel={t("modelSettings.fileDetailsButton")}
@@ -143,9 +149,7 @@ export const ModelFilesEditor = ({
         >
           <ModelFileDetailsPanel
             pickedFile={
-              component.choices.find(
-                (choice) => choice.filename === candidate
-              ) ?? {
+              pickedFile ?? {
                 path: null,
                 sourceUrl: component.recommendedFile.sourceUrl,
                 expectedSha256: null,

@@ -1,0 +1,77 @@
+[
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/custom_nodes/comfyui-kjnodes",
+    "size": null,
+    "sha256": "a7a41da994ecd1fa4327a6a41f0df54c743132d2db21f620890ff6570982a39e"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/custom_nodes/comfyui-videohelpersuite",
+    "size": null,
+    "sha256": "ac63991d8b237afe5b2cd2b287a14b4a4d40ff203c0f2ee9d5fe61059f57cdf8"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/custom_nodes/ComfyUI-MiniMax-H3-PDD-Acc",
+    "size": null,
+    "sha256": "b106b37d7e7e9b8ee1773a7387b623065e7e5dd0747de75610ce820004893dab"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/text_encoders/qwen3-vl-4b-heretic_int8_dynamic_convrot.safetensors",
+    "size": 4836924472,
+    "sha256": "c766f6f078bbfe7474699faaceb9484251b0c7c8dd4bf2d5730b320feca54778"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+    "size": 20970379616,
+    "sha256": "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "size": 15687142551,
+    "sha256": "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/vae/minimax_h3_video_vae_fp16.safetensors",
+    "size": 5207808496,
+    "sha256": "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/vae/minimax_h3_audio_vae_fp32.safetensors",
+    "size": 605254808,
+    "sha256": "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+    "size": 1956193000,
+    "sha256": "5b9ab5ade15d0775676d01a907268a69a1468dc6033b3b0d3ded5502f3ebb84c"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/pdd_acc/MiniMax-H3-Ref2VA-Acc-8Step.safetensors",
+    "size": 1372450680,
+    "sha256": "111c82e669f6e20e628228172edf39395f1a9fc3ad049793895e542c0f55b18c"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/loras/minimax_h3_vfx_edit_v1.0_r128.safetensors",
+    "size": 1240518744,
+    "sha256": "9053607b28f271a22cf3f70d7fa534b35eb88d2259dcbec03d63a97d8929c210"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/loras/minimax_h3_vfx_edit_v1.0_r128_ffp.safetensors",
+    "size": 1240518720,
+    "sha256": "995fabeafa3626477092c3f9baf30dededbf18649b2a53e6fe26ee28f07396c8"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/loras/minimax_h3_head_swap_v1.0_r32.safetensors",
+    "size": 310177072,
+    "sha256": "ea97bd1a8178460661055784d63b4cb560732196fd15d5d7f33bfd214b65ab00"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/loras/h3_character_swap_pro4500_1000.safetensors",
+    "size": 155110320,
+    "sha256": "4b2a3f420ae804c0aa3422761ff84dbd1bf52eef6900ffab6d2e66df63cb4e79"
+  },
+  {
+    "path": "MagoStudio/ComfyUI_windows_portable/ComfyUI/models/loras/minimax_h3_style_transfer_v1.0_r64.safetensors",
+    "size": 620306000,
+    "sha256": "3be2d89ca3476ed952251463499896a4a323cce9d82af6d0e83609ceb4e1e25e"
+  }
+]

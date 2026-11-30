@@ -4,21 +4,20 @@ import { LocalSetupRequirementDownload } from "@app/components/LocalSetupWizard/
 import { Text } from "@components/Text";
 import { useTranslation } from "react-i18next";
 
-import type { RecommendedModelFile } from "../../../../../../../desktop/shared/modelSettings";
-
-export const RecommendedModelFileDownload = ({
+export const MissingModelFileDownload = ({
   endpoint,
-  recommendedFile,
+  setupDownloadName,
+  sourceUrl,
   onModelSaved
 }: {
   endpoint: string;
-  recommendedFile: RecommendedModelFile;
+  setupDownloadName: string | null;
+  sourceUrl: string | null;
   onModelSaved: () => void;
 }) => {
   const { t } = useTranslation();
   const { startDownloadOnceLicensesAccepted, licenseDialogProps } =
     useModelLicenseAcceptanceGate();
-  const { setupDownloadName, sourceUrl } = recommendedFile;
   return (
     <div className="flex flex-col items-start gap-2">
       <Text variant="xs" color="glyph-warning">

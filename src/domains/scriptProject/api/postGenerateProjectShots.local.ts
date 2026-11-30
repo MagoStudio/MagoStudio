@@ -8,14 +8,15 @@ import { backendApiClient } from "@/lib/backend-api-client";
 import { getLocalDesktopApi } from "@/platform/localDesktop";
 
 import {
+  MINIMAX_H3_SPEEDUPS,
+  savedSceneSpeedup
+} from "../../../../desktop/shared/minimaxH3Speedups";
+import {
   DEFAULT_LOCAL_H3_MODEL,
   DEFAULT_LOCAL_H3_TEXT_ENCODER,
-  DEFAULT_LOCAL_H3_STEPS,
   LOCAL_H3_MODEL_OPTIONS,
-  LOCAL_H3_STEP_OPTIONS,
   LOCAL_H3_TEXT_ENCODER_OPTIONS,
   LocalH3Model,
-  LocalH3Steps,
   LocalH3TextEncoder,
   SCRIPT_PROJECT_RENDER_MODE
 } from "../constants";
@@ -38,14 +39,9 @@ export const postGenerateProjectShots = async (
   request: GenerateProjectShotsRequest
 ): Promise<ShotGenerateResult> => {
   if (await isLocalScriptProject(request.projectId)) {
-    const requestedSteps = request.videoSettings?.local_h3_steps;
-    const localH3Steps: LocalH3Steps = LOCAL_H3_STEP_OPTIONS.includes(
-      requestedSteps as LocalH3Steps
-    )
-      ? (requestedSteps as LocalH3Steps)
-      : DEFAULT_LOCAL_H3_STEPS;
     const useLegacyH3Workflow =
       request.videoSettings?.local_h3_legacy_workflow === true;
+    const speedup = savedSceneSpeedup(request.videoSettings);
     const requestedTextEncoder = request.videoSettings?.local_h3_text_encoder;
     const localH3TextEncoder: LocalH3TextEncoder =
       LOCAL_H3_TEXT_ENCODER_OPTIONS.includes(
@@ -64,7 +60,12 @@ export const postGenerateProjectShots = async (
         ...request,
         videoSettings: {
           ...request.videoSettings,
-          local_h3_steps: localH3Steps,
+          ...(speedup
+            ? {
+                local_h3_speedup: speedup,
+                local_h3_steps: MINIMAX_H3_SPEEDUPS[speedup].steps
+              }
+            : {}),
           local_h3_legacy_workflow: useLegacyH3Workflow,
           local_h3_text_encoder: localH3TextEncoder,
           local_h3_model: localH3Model

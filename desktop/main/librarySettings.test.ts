@@ -179,7 +179,8 @@ describe("LibrarySettings", () => {
     ).resolves.toEqual([
       "qwen-vl",
       "minimax-h3",
-      "minimax-h3-high-quality",
+      "minimax-h3-draft-lora",
+      "minimax-h3-turbo-lora",
       "minimax-h3-vfx-loras"
     ]);
   });
@@ -200,13 +201,14 @@ describe("LibrarySettings", () => {
 
     await settings.setSelectedModelBundleIds([
       "minimax-h3",
+      "minimax-h3-turbo-lora",
       "minimax-h3-high-quality",
       "invented-bundle"
     ]);
 
     await expect(settings.getSelectedModelBundleIds()).resolves.toEqual([
       "minimax-h3",
-      "minimax-h3-high-quality"
+      "minimax-h3-turbo-lora"
     ]);
   });
 
@@ -230,13 +232,13 @@ describe("LibrarySettings", () => {
 
     await settings.acceptModelLicenses([
       "Comfy-Org/MiniMax-H3",
-      "alibaba-pai/MiniMax-H3-Acc-LoRAs",
+      "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
       "invented/repo"
     ]);
 
     await expect(settings.getAcceptedModelLicenseRepos()).resolves.toEqual([
       "Comfy-Org/MiniMax-H3",
-      "alibaba-pai/MiniMax-H3-Acc-LoRAs"
+      "Pika-Labs/Pika-H3-Flex-Turbo-LoRA"
     ]);
   });
 

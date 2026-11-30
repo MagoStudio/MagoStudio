@@ -7,6 +7,10 @@
     "existingComfy": {
       "title": "Använder din egen ComfyUI",
       "checking": "Kontrollerar ComfyUI och installationen…",
+      "speedups": {
+        "title": "Valfria LoRA-filer för snabbare rendering",
+        "description": "I en befintlig ComfyUI-installation räcker HD med 8 steg för att rendera. Lägg till Draft med 2 steg eller Turbo med 4 steg för snabbare rendering."
+      },
       "vfxLoras": {
         "title": "Valfritt: MiniMax H3 VFX-LoRA",
         "description": "VFX-redigering, Huvudbyte, Karaktärsbyte och Stilöverföring laddar var sin LoRA. Ladda ned alla som saknas till en mapp i ett enda steg.",
@@ -72,7 +76,7 @@
       "groups": {
         "minimal": {
           "name": "Minimal",
-          "description": "ComfyUI, MiniMax H3-video med tillhörande högkvalitets- och VFX-LoRA samt Qwen3-VL för bildtexter."
+          "description": "ComfyUI, MiniMax H3-video med alla tre Pika Flex-varianter och VFX-LoRA samt Qwen3-VL för bildtexter."
         },
         "local-llm": {
           "name": "Lokal LLM",
@@ -3226,16 +3230,13 @@
       "label": "Flux 2 Klein 9B Q8 (lokal)"
     },
     "local_h3_steps_input": {
-      "label": "Lokal H3-renderingsförinställning"
-    },
-    "local_h3_steps_3": {
-      "label": "H3 · 3 steg"
+      "label": "MiniMax H3-hastighet"
     },
     "local_h3_steps_4": {
-      "label": "H3 · 4 steg"
+      "label": "Turbo i 4 steg"
     },
     "local_h3_steps_8": {
-      "label": "H3 · 8 steg"
+      "label": "HD i 8 steg"
     },
     "local_h3_legacy_workflow_toggle": {
       "label": "Äldre KSampler"
@@ -3697,6 +3698,20 @@
       "label": "Rutor",
       "value_one": "{{count}} ruta",
       "value_other": "{{count}} rutor"
+    },
+    "local_h3_steps_2": {
+      "label": "Utkast i 2 steg"
+    },
+    "local_h3_steps_not_installed": {
+      "label": "Ej installerad"
+    },
+    "h3_speedups": {
+      "model_settings": "Modellinställningar · {{filename}}",
+      "pika_flex_2_step": "Pika Flex Lite R32 · 2 steg",
+      "pika_flex_4_step": "Pika Flex · 4 steg",
+      "pika_flex_8_step": "Pika Flex · 8 steg",
+      "minimax_turbo_4_step": "MiniMax Turbo · 4 steg (föråldrad)",
+      "pdd_acc_8_step": "PDD Accelerator · 8 steg (föråldrad)"
     }
   },
   "bulk_rendering": {
@@ -5767,6 +5782,7 @@
       "lora": "Arbetsflödets LoRA"
     },
     "currentFile": "Aktuell fil: {{file}}",
+    "selectedFile": "Vald för kontroll: {{file}}",
     "selectExistingFile": "Välj en installerad fil",
     "file": "Befintlig modellfil",
     "testCandidate": "Testa inläsning av kandidat",
@@ -5846,6 +5862,8 @@
     "missingWorkflowNodesHint": "{{model}} kan inte köras förrän noderna är installerade. Installera dem och starta om ComfyUI.",
     "llamaCppPackageMissing": "llama.cpp (llama-cpp-python) är inte installerat i ComfyUI:s Python, så modellen kan inte köras. Använd Reparera GPU-körmiljö nedan för att installera det.",
     "missingNodeNames": "Noder som saknas: {{names}}",
-    "updateComfyUi": "Uppdatera ComfyUI"
+    "updateComfyUi": "Uppdatera ComfyUI",
+    "speedup": "Accelerations-LoRA",
+    "speedupChoices": "Accelerationsval"
   }
 }

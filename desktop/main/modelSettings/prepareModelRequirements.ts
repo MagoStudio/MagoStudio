@@ -7,7 +7,8 @@ export const prepareModelRequirements = async (
   requirements: {
     nodes: string[];
     files: Array<{ node: string; input: string; filename: string }>;
-  }
+  },
+  preserveSpeedup = false
 ) => {
   const graph: ComfyGraph = Object.fromEntries([
     ...requirements.files.map((file, index) => [
@@ -19,12 +20,19 @@ export const prepareModelRequirements = async (
       { class_type: node, inputs: {} }
     ])
   ]);
-  const prepared = await prepareModelGraph(endpoint, graph);
-  const files = requirements.files.map((file, index) => ({
-    ...file,
-    node: prepared[`file-${index}`].class_type,
-    filename: String(prepared[`file-${index}`].inputs[file.input])
-  }));
+  const prepared = await prepareModelGraph(endpoint, graph, preserveSpeedup);
+  const files = requirements.files.map((file, index) => {
+    const preparedLoader = prepared[`file-${index}`];
+    const input =
+      preparedLoader.class_type === "MiniMaxH3PDDAccApply"
+        ? "pdd_file"
+        : file.input;
+    return {
+      node: preparedLoader.class_type,
+      input,
+      filename: String(preparedLoader.inputs[input])
+    };
+  });
   const replacements = new Map(
     requirements.files.map((file, index) => [file.node, files[index].node])
   );

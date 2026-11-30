@@ -12,11 +12,13 @@ import { useShouldOfferComfyLaunch } from "./hooks/useShouldOfferComfyLaunch";
 export const LaunchComfyOrSetupMagoStudioButton = ({
   onSetup,
   onBeforeOpenComfyLaunch,
+  setupMessage,
   requiredLocalInstall,
   lockedRenderButton
 }: {
   onSetup?: () => void;
   onBeforeOpenComfyLaunch?: () => Promise<boolean>;
+  setupMessage?: string;
   requiredLocalInstall?: RequiredLocalInstall;
   lockedRenderButton?: React.ReactNode;
 }) => {
@@ -28,6 +30,7 @@ export const LaunchComfyOrSetupMagoStudioButton = ({
   if (!shouldOfferComfyLaunch)
     return (
       <SetupMagoStudioButton
+        setupMessage={setupMessage}
         onOpen={onSetup}
         requiredLocalInstall={requiredLocalInstall}
         lockedRenderButton={lockedRenderButton}

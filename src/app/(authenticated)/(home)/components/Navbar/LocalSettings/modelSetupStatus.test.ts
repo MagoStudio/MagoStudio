@@ -11,7 +11,7 @@ describe("model selector setup status", () => {
     });
     expect(modelSetupStatus(snapshot)).toBe(true);
   });
-  it.each(["main", "lora", "accelerator"])(
+  it.each(["main", "lora", "encoder", "audioVae", "videoVae"])(
     "marks missing required MiniMax %s red",
     async (role) => {
       const snapshot = await createModelSettingsFixture().api.inspect({

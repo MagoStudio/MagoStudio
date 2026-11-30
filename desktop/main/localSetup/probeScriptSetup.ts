@@ -1,16 +1,34 @@
 import path from "node:path";
 
-/* oxlint-disable eslint/no-magic-numbers -- 4 and 8 are the supported MiniMax step presets; graph dimensions are probe placeholders */
+/* oxlint-disable eslint/no-magic-numbers -- graph dimensions are probe placeholders */
 import type {
   ComfySettings,
   ScriptSetupRequirement,
   ScriptSetupStatus
 } from "../../shared/contracts";
+import { findFilenameIgnoringCase } from "../../shared/findFilenameIgnoringCase";
+import { pikaH3FlexTurboLoraUrl } from "../../shared/localModelManifest";
+import {
+  LEGACY_H3_SPEEDUP_DOWNLOADS,
+  MINIMAX_H3_SPEEDUPS,
+  MINIMAX_H3_SPEEDUP_IDS,
+  isDeprecatedH3Speedup
+} from "../../shared/minimaxH3Speedups";
+import {
+  MINIMAX_H3_DRAFT_STEPS,
+  MINIMAX_H3_HD_STEPS,
+  MINIMAX_H3_STEP_LORAS,
+  MINIMAX_H3_TURBO_STEPS,
+  type MiniMaxH3StepLoraSteps
+} from "../../shared/minimaxH3StepLoras";
 import { REQUIRED_COMFYUI_VERSION } from "../../shared/requiredComfyVersion";
 import { asRecord } from "../comfy/asRecord";
 import { ComfyClient } from "../comfy/ComfyClient";
 import { LTX_TILED_SAMPLER_CLASS } from "../imageRenders/comfyLtxUpscaleClient";
-import { readConfiguredTextModelPath } from "../modelSettings/modelRuntimeHooks";
+import {
+  readConfiguredTextModelPath,
+  readMiniMaxSpeedupBinding
+} from "../modelSettings/modelRuntimeHooks";
 import { prepareSetupModelFiles } from "../modelSettings/prepareSetupModelFiles";
 import {
   buildMiniMaxH3Graph,
@@ -29,20 +47,21 @@ const defaultSettings = {
 type SetupSettings = Pick<ComfySettings, "vlmBackend" | "scriptTextModel">;
 
 const CORE_URL = "https://github.com/Comfy-Org/ComfyUI";
-const PDD_URL = "https://github.com/Jalen-Brunson/ComfyUI-MiniMax-H3-PDD-Acc";
 const NODE_URLS: Record<string, string> = {
   [LTX_TILED_SAMPLER_CLASS]: "https://github.com/MagoStudio/ComfyUI-MagoNodes",
   UnetLoaderGGUF: "https://github.com/city96/ComfyUI-GGUF",
   MagoQwen3VLLoader: "https://github.com/MagoStudio/ComfyUI-MagoNodes",
   MagoQwen3VLCaption: "https://github.com/MagoStudio/ComfyUI-MagoNodes",
   SimpleQwenVLggufV2: "https://github.com/KLL535/ComfyUI_Simple_Qwen3-VL-gguf",
+  MiniMaxH3PDDAccApply:
+    "https://github.com/Jalen-Brunson/ComfyUI-MiniMax-H3-PDD-Acc",
   CrossViewWarp: "https://github.com/cseti007/ComfyUI-CrossViewWarp",
   MiniMaxChunkFeedForward: "https://github.com/kijai/ComfyUI-KJNodes",
-  VHS_LoadVideo: "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite",
-  MiniMaxH3PDDAccApply: PDD_URL
+  VHS_LoadVideo: "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite"
 };
 const MODEL_ROOT = "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main";
 export type ModelFile = {
+  inventoryFilename?: string;
   alternatives?: readonly string[];
   name: string;
   node: string;
@@ -51,6 +70,14 @@ export type ModelFile = {
   url?: string;
   sha256?: string;
 };
+const stepLoraFile = (steps: MiniMaxH3StepLoraSteps): ModelFile => ({
+  name: MINIMAX_H3_STEP_LORAS[steps].loraFile,
+  node: "LoraLoaderModelOnly",
+  input: "lora_name",
+  folder: "loras",
+  url: pikaH3FlexTurboLoraUrl(MINIMAX_H3_STEP_LORAS[steps].loraFile),
+  sha256: MINIMAX_H3_STEP_LORAS[steps].loraFileSha256
+});
 const modelFiles: ModelFile[] = [
   {
     name: files.videoUnet,
@@ -66,22 +93,14 @@ const modelFiles: ModelFile[] = [
   },
   { name: files.videoVae, node: "VAELoader", input: "vae_name", folder: "vae" },
   { name: files.audioVae, node: "VAELoader", input: "vae_name", folder: "vae" },
-  {
-    name: files.videoLora4,
-    node: "LoraLoaderModelOnly",
-    input: "lora_name",
-    folder: "loras"
-  }
+  stepLoraFile(MINIMAX_H3_HD_STEPS)
 ];
-const highQualityFile = {
-  name: files.videoPdd8,
-  node: "MiniMaxH3PDDAccApply",
-  input: "pdd_file",
-  folder: "pdd_acc",
-  url: `https://huggingface.co/alibaba-pai/MiniMax-H3-Acc-LoRAs/resolve/main/${files.videoPdd8}`
-};
+const optionalStepLoraFiles: ModelFile[] = [
+  stepLoraFile(MINIMAX_H3_DRAFT_STEPS),
+  stepLoraFile(MINIMAX_H3_TURBO_STEPS)
+];
 
-const nodeNames = (steps: 4 | 8) => [
+const nodeNames = () => [
   ...new Set([
     ...Object.values(
       buildMiniMaxH3Graph({
@@ -89,7 +108,7 @@ const nodeNames = (steps: 4 | 8) => [
         width: 512,
         height: 512,
         length: 124,
-        steps,
+        steps: MINIMAX_H3_HD_STEPS,
         noiseSeed: 0,
         referenceInputs: {}
       })
@@ -114,19 +133,13 @@ const choices = (node: Record<string, unknown>, name: string): string[] => {
   }
   return [];
 };
-const basename = (name: string) => name.split(/[\\/]/).at(-1)?.toLowerCase();
-
 export const evaluateScriptSetup = (
   info: Record<string, unknown>,
   settings: SetupSettings = defaultSettings,
   templates = {
     models: modelFiles,
-    nodes: nodeNames(4),
-    optional: optionalScriptSetups(settings),
-    highQualityFiles: [highQualityFile] as ModelFile[],
-    highQualityNodes: nodeNames(8).filter(
-      (name) => !nodeNames(4).includes(name)
-    )
+    nodes: nodeNames(),
+    optional: optionalScriptSetups(settings)
   }
 ): ScriptSetupStatus => {
   const nodeRequirement = (name: string): ScriptSetupRequirement => ({
@@ -150,10 +163,11 @@ export const evaluateScriptSetup = (
       status:
         !node || node.probeError
           ? "unknown"
-          : choices(node, file.input).some((name) =>
-                [file.name, ...(file.alternatives ?? [])].some(
-                  (wanted) => basename(name) === basename(wanted)
-                )
+          : [
+                file.inventoryFilename ?? file.name,
+                ...(file.alternatives ?? [])
+              ].some((wanted) =>
+                findFilenameIgnoringCase(choices(node, file.input), wanted)
               )
             ? "installed"
             : "missing"
@@ -173,10 +187,23 @@ export const evaluateScriptSetup = (
         ...group.files.map(modelRequirement)
       ]
     })),
-    highQuality: [
-      ...templates.highQualityNodes.map(nodeRequirement),
-      ...templates.highQualityFiles.map(modelRequirement)
+    legacySpeedups: [
+      nodeRequirement("MiniMaxH3PDDAccApply"),
+      ...MINIMAX_H3_SPEEDUP_IDS.filter(isDeprecatedH3Speedup).map((id) => {
+        const pdd = id === "pdd_acc_8_step";
+        const node = pdd ? "MiniMaxH3PDDAccApply" : "LoraLoaderModelOnly";
+        const filename = MINIMAX_H3_SPEEDUPS[id].filename;
+        const file = modelRequirement({
+          name: filename,
+          node,
+          input: pdd ? "pdd_file" : "lora_name",
+          ...LEGACY_H3_SPEEDUP_DOWNLOADS.get(filename),
+          folder: pdd ? "pdd_acc" : "loras"
+        });
+        return !info[node] ? { ...file, status: "missing" as const } : file;
+      })
     ],
+    optionalStepLoras: optionalStepLoraFiles.map(modelRequirement),
     vfxLoras: MINIMAX_H3_VFX_LORA_FILES.map(modelRequirement)
   };
 };
@@ -186,13 +213,8 @@ export const probeScriptSetup = async (
   settings: SetupSettings = defaultSettings
 ): Promise<ScriptSetupStatus> => {
   const client = new ComfyClient(endpoint);
-  const [core, high, optional] = await Promise.all([
-    prepareSetupModelFiles(endpoint, modelFiles, nodeNames(4)),
-    prepareSetupModelFiles(
-      endpoint,
-      [...modelFiles, highQualityFile],
-      nodeNames(8)
-    ),
+  const [core, optional] = await Promise.all([
+    prepareSetupModelFiles(endpoint, modelFiles, nodeNames()),
     Promise.all(
       optionalScriptSetups(settings).map(async (group) => ({
         ...group,
@@ -216,7 +238,7 @@ export const probeScriptSetup = async (
       sha256: undefined
     }));
   }
-  const names = [...new Set([...core.nodes, ...high.nodes])];
+  const names = core.nodes;
   const entries = await Promise.all(
     names.map(async (name) => {
       const info = await client.getJson(
@@ -227,12 +249,13 @@ export const probeScriptSetup = async (
   );
   const info: Record<string, unknown> = Object.fromEntries(entries);
   const optionalNames = [
-    ...new Set(
-      optional.flatMap((group) => [
+    ...new Set([
+      "MiniMaxH3PDDAccApply",
+      ...optional.flatMap((group) => [
         ...group.nodes,
         ...group.files.map((file) => file.node)
       ])
-    )
+    ])
   ].filter((name) => !names.includes(name) && name !== "scriptTextInventory");
   await Promise.all(
     optionalNames.map(async (name) => {
@@ -284,11 +307,7 @@ export const probeScriptSetup = async (
       evaluateScriptSetup(info, settings, {
         models: core.files,
         nodes: core.nodes,
-        optional,
-        highQualityFiles: high.files.slice(modelFiles.length),
-        highQualityNodes: high.nodes.filter(
-          (name) => !core.nodes.includes(name)
-        )
+        optional
       }),
       stats,
       REQUIRED_COMFYUI_VERSION
@@ -301,6 +320,32 @@ export const probeScriptSetup = async (
       (group) => group.id === "script-text"
     )!.requirements)
       if (requirement.folder) requirement.folder = path.dirname(customText);
+  }
+  const binding = await readMiniMaxSpeedupBinding(endpoint);
+  result.defaultSpeedup = binding?.preset ?? "pika_flex_8_step";
+  if (binding) {
+    const pdd = binding.preset === "pdd_acc_8_step";
+    const loader = asRecord(
+      info[pdd ? "MiniMaxH3PDDAccApply" : "LoraLoaderModelOnly"]
+    );
+    const available = loader
+      ? choices(loader, pdd ? "pdd_file" : "lora_name")
+      : [];
+    result.configuredSpeedup = {
+      filename: binding.filename,
+      ready:
+        !!findFilenameIgnoringCase(available, binding.filename) &&
+        result.nodes
+          .filter(
+            (item) =>
+              !pdd ||
+              !["BasicScheduler", "LoraLoaderModelOnly"].includes(item.name)
+          )
+          .every((item) => item.status === "installed") &&
+        result.models
+          .filter((item) => item.name !== MINIMAX_H3_STEP_LORAS[8].loraFile)
+          .every((item) => item.status === "installed")
+    };
   }
   return result;
 };

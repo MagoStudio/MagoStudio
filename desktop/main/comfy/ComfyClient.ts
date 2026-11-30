@@ -81,8 +81,15 @@ export class ComfyClient {
     return result;
   }
 
-  async submitGraph(graph: ComfyGraph): Promise<string> {
-    const preparedGraph = await prepareModelGraph(this.endpoint, graph);
+  async submitGraph(
+    graph: ComfyGraph,
+    preserveSpeedup = false
+  ): Promise<string> {
+    const preparedGraph = await prepareModelGraph(
+      this.endpoint,
+      graph,
+      preserveSpeedup
+    );
     let response: Record<string, unknown>;
     try {
       response = await this.json("/prompt", {

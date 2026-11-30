@@ -218,7 +218,10 @@ export interface ScriptSetupStatus {
   ready: boolean;
   nodes: ScriptSetupRequirement[];
   models: ScriptSetupRequirement[];
-  highQuality: ScriptSetupRequirement[];
+  configuredSpeedup?: { filename: string; ready: boolean };
+  defaultSpeedup?: import("./minimaxH3Speedups").MiniMaxH3Speedup;
+  legacySpeedups?: ScriptSetupRequirement[];
+  optionalStepLoras: ScriptSetupRequirement[];
   vfxLoras: ScriptSetupRequirement[];
   optional: {
     id: OptionalScriptSetupId;

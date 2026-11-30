@@ -10,10 +10,15 @@ import type {
   LocalScriptSheetsInput,
   LocalScriptShotsInput
 } from "../../shared/contracts";
+import {
+  MINIMAX_H3_SPEEDUPS,
+  savedSceneSpeedup
+} from "../../shared/minimaxH3Speedups";
 import type { RunCloudTextModel } from "../../shared/textModelRequest";
 import { ProjectRepository } from "../database/projectRepository";
 import { ScriptProjectSnapshotRepository } from "../database/scriptProjectSnapshotRepository";
 import { probeComfyRenderModel } from "../imageRenders/comfyModelValidation";
+import { readMiniMaxSpeedupBinding } from "../modelSettings/modelRuntimeHooks";
 import type { ShotVideoEvaluationInput } from "../vlm/videoMetrics";
 
 import {
@@ -38,7 +43,6 @@ import {
 import {
   ComfyScriptProjectClient,
   LocalH3Model,
-  LocalH3Steps,
   LocalH3TextEncoder,
   LOCAL_SCRIPT_TEXT_MODEL_FILES,
   resolveLocalScriptImageModel
@@ -201,9 +205,6 @@ const hasOwnSheetDescription = (key: JsonRecord, image: JsonRecord): boolean =>
   // project is backfilled before its next MiniMax render.
   (typeof image.description_source === "string" ||
     image.description !== key.seed_description);
-
-export const resolveLocalH3Steps = (value: unknown): LocalH3Steps =>
-  value === 3 || value === 4 || value === 8 ? value : 4;
 
 export const resolveLocalH3TextEncoder = (
   value: unknown
@@ -2435,9 +2436,6 @@ export class LocalScriptProjectService {
     control: RunControl
   ): Promise<void> {
     const planId = String(basePlan.id);
-    const localH3Steps = resolveLocalH3Steps(
-      input.videoSettings?.local_h3_steps
-    );
     const useLegacyH3Workflow =
       input.videoSettings?.local_h3_legacy_workflow === true;
     const localH3TextEncoder = resolveLocalH3TextEncoder(
@@ -2451,10 +2449,13 @@ export class LocalScriptProjectService {
     await this.snapshots.putPlan(input.projectId, planId, plan);
     let activeStep: JsonRecord | undefined;
     try {
-      const client = new ComfyScriptProjectClient(
-        await this.getComfyEndpoint(),
-        scriptTextModel
-      );
+      const endpoint = await this.getComfyEndpoint();
+      const saved = savedSceneSpeedup(input.videoSettings);
+      const binding = saved
+        ? undefined
+        : await readMiniMaxSpeedupBinding(endpoint);
+      const speedup = saved ?? binding?.preset ?? "pika_flex_8_step";
+      const client = new ComfyScriptProjectClient(endpoint, scriptTextModel);
       for (const target of [...targetShots].sort(
         (left, right) => Number(left.shot_index) - Number(right.shot_index)
       )) {
@@ -2958,7 +2959,9 @@ export class LocalScriptProjectService {
           {
             submitted: true,
             prompt: adaptedPrompt,
-            local_h3_steps: localH3Steps,
+            local_h3_speedup: speedup,
+            ...(binding && { local_h3_speedup_filename: binding.filename }),
+            local_h3_steps: MINIMAX_H3_SPEEDUPS[speedup].steps,
             local_h3_legacy_workflow: useLegacyH3Workflow,
             local_h3_text_encoder: localH3TextEncoder,
             local_h3_model: localH3Model
@@ -2984,7 +2987,8 @@ export class LocalScriptProjectService {
           width: input.outputSize?.[0],
           height: input.outputSize?.[1],
           durationSeconds,
-          steps: localH3Steps,
+          speedup,
+          speedupFilename: binding?.filename,
           useLegacyWorkflow: useLegacyH3Workflow,
           textEncoder: localH3TextEncoder,
           videoModel: localH3Model,

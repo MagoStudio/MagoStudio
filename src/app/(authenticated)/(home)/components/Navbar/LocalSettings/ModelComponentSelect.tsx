@@ -18,8 +18,10 @@ export const ModelComponentSelect = ({
   value,
   onChange,
   disabled,
-  components
+  components,
+  isMiniMax = false
 }: {
+  isMiniMax?: boolean;
   value: ModelComponent;
   onChange: (value: ModelComponent) => void;
   disabled: boolean;
@@ -29,7 +31,11 @@ export const ModelComponentSelect = ({
   const portalContainer = useModalPortalContainer();
   const label = (id: ModelComponent) => {
     const component = components.find((item) => item.role === id)!;
-    const name = t(`modelSettings.roles.${id}`);
+    const name = t(
+      isMiniMax && id === "lora"
+        ? "modelSettings.speedup"
+        : `modelSettings.roles.${id}`
+    );
     const ready = componentSetupStatus(component);
     return (
       <span className="flex items-center gap-2">
@@ -60,7 +66,11 @@ export const ModelComponentSelect = ({
           {(component) => (
             <ListBoxItem
               id={component.role}
-              textValue={t(`modelSettings.roles.${component.role}`)}
+              textValue={t(
+                isMiniMax && component.role === "lora"
+                  ? "modelSettings.speedup"
+                  : `modelSettings.roles.${component.role}`
+              )}
               className="cursor-pointer rounded px-3 py-2 outline-hidden data-focused:not-data-selected:bg-glyph-primary/5 data-selected:bg-element-primary"
             >
               {label(component.role)}

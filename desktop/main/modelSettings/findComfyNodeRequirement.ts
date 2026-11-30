@@ -10,7 +10,7 @@ const readSetupNodeCatalog = () => {
   const setup = addSetupDestinations(evaluateScriptSetup({}), null, null);
   setupNodeCatalog = [
     ...setup.nodes,
-    ...setup.highQuality,
+    ...(setup.legacySpeedups ?? []),
     ...setup.optional.flatMap((group) => group.requirements)
   ].filter(
     (requirement) =>

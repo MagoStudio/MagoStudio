@@ -204,7 +204,7 @@ try:
                 if request['baseLoader']=='UNETLoader': base_inputs['weight_dtype']='default'
                 inputs['model']=getattr(base(),base.FUNCTION)(**base_inputs)[0]
             loaded=getattr(cls(),cls.FUNCTION)(**inputs)
-            if request.get('role')=='lora' and not getattr(loaded[0],'patches',{}): raise ValueError('LoRA tensor keys did not match the selected base model')
+            if request.get('role')=='lora' and loader != 'MiniMaxH3PDDAccApply' and not getattr(loaded[0],'patches',{}): raise ValueError('LoRA tensor keys did not match the selected base model')
             if request.get('role')=='main':
                 config=getattr(getattr(loaded[0],'model',None),'model_config',None)
                 actual=type(config).__name__.lower()

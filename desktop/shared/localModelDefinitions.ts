@@ -1,3 +1,7 @@
+import {
+  MINIMAX_H3_HD_STEPS,
+  MINIMAX_H3_STEP_LORAS
+} from "./minimaxH3StepLoras";
 import type {
   LocalModelDefinition,
   ModelComponentDefinition
@@ -104,7 +108,7 @@ export const LOCAL_MODEL_DEFINITIONS: LocalModelDefinition[] = [
       {
         id: "int8",
         label: "INT8",
-        bundleIds: ["minimax-h3", "minimax-h3-high-quality"],
+        bundleIds: ["minimax-h3"],
         components: [
           component(
             "main",
@@ -139,23 +143,11 @@ export const LOCAL_MODEL_DEFINITIONS: LocalModelDefinition[] = [
             "vae_name"
           ),
           component(
-            "accelerator",
-            "MiniMax-H3-Ref2VA-Acc-8Step.safetensors",
-            "pdd_acc",
-            "MiniMaxH3PDDAccApply",
-            "pdd_file"
-          ),
-          component(
             "lora",
-            "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+            MINIMAX_H3_STEP_LORAS[MINIMAX_H3_HD_STEPS].loraFile,
             "loras",
             "LoraLoaderModelOnly",
-            "lora_name",
-            undefined,
-            [
-              "robert-taomate_h3_3step_comfy.safetensors",
-              "minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors"
-            ]
+            "lora_name"
           )
         ]
       }

@@ -1,7 +1,9 @@
 import path from "node:path";
 
+import { findFilenameIgnoringCase } from "../../shared/findFilenameIgnoringCase";
 import { LOCAL_MODEL_DEFINITIONS } from "../../shared/localModelDefinitions";
 import { asRecord } from "../comfy/asRecord";
+import { comboChoices } from "../comfy/comboChoices";
 import { normalizeComfyEndpoint } from "../comfy/normalizeComfyEndpoint";
 import { readConfiguredTextModelPath } from "../modelSettings/modelRuntimeHooks";
 import { prepareModelRequirements } from "../modelSettings/prepareModelRequirements";
@@ -13,7 +15,6 @@ const REQUEST_TIMEOUT_MS = 5_000;
 const NODE_PACK_NODES: Record<string, string[]> = {
   "comfyui-kjnodes": ["MiniMaxChunkFeedForward"],
   "comfyui-videohelpersuite": ["VHS_LoadVideo"],
-  "comfyui-minimax-h3-pdd-acc": ["MiniMaxH3PDDAccApply"],
   "comfyui-gguf": ["UnetLoaderGGUF"],
   "comfyui_simple_qwen3-vl-gguf": ["SimpleQwenVLggufV2"],
   "comfyui-crossviewwarp": ["CrossViewWarp"]
@@ -26,28 +27,11 @@ const MODEL_LOADERS: Record<string, [string, string]> = {
   vae: ["VAELoader", "vae_name"],
   latent_upscale_models: ["LatentUpscaleModelLoader", "model_name"],
   loras: ["LoraLoaderModelOnly", "lora_name"],
-  pdd_acc: ["MiniMaxH3PDDAccApply", "pdd_file"],
   geometry_estimation: ["LoadMoGeModel", "model_name"]
 };
 
 const basename = (name: string): string =>
   name.split(/[\\/]/).at(-1)!.toLowerCase();
-
-const comboChoices = (node: unknown, inputName: string): string[] => {
-  const input = asRecord(asRecord(node)?.input);
-  for (const group of ["required", "optional"]) {
-    const definition = asRecord(input?.[group])?.[inputName];
-    if (!Array.isArray(definition)) continue;
-    const options = Array.isArray(definition[0])
-      ? definition[0]
-      : asRecord(definition[1])?.options;
-    if (Array.isArray(options))
-      return options.filter(
-        (option): option is string => typeof option === "string"
-      );
-  }
-  return [];
-};
 
 export type RunningComfyAvailability = (
   item: ModelGroupItem,
@@ -69,14 +53,18 @@ export const readRunningComfyAvailability = async (
     for (const definition of LOCAL_MODEL_DEFINITIONS) {
       if (!definition.wizardGroup || definition.runtime !== "comfy") continue;
       for (const variant of definition.variants) {
-        const prepared = await prepareModelRequirements(normalized, {
-          nodes: [],
-          files: variant.components.map((component) => ({
-            node: component.loader,
-            input: component.input,
-            filename: component.filename
-          }))
-        });
+        const prepared = await prepareModelRequirements(
+          normalized,
+          {
+            nodes: [],
+            files: variant.components.map((component) => ({
+              node: component.loader,
+              input: component.input,
+              filename: component.filename
+            }))
+          },
+          true
+        );
         prepared.files.forEach((file, index) =>
           configuredFiles.set(
             `${definition.wizardGroup}:${variant.components[index].filename}`,
@@ -159,8 +147,9 @@ export const readRunningComfyAvailability = async (
         ? configuredFiles.get(`${groupId}:${item.name}`)
         : undefined;
       if (selected)
-        return comboChoices(nodes[selected.node], selected.input).some(
-          (name) => basename(name) === basename(selected.filename)
+        return !!findFilenameIgnoringCase(
+          comboChoices(nodes[selected.node], selected.input),
+          selected.filename
         );
       const loader =
         MODEL_LOADERS[path.basename(path.dirname(item.absolutePath))];

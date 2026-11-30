@@ -4,7 +4,8 @@ export const isScriptSetupStatusVerified = (setupStatus: ScriptSetupStatus) =>
   [
     ...setupStatus.nodes,
     ...setupStatus.models,
-    ...setupStatus.highQuality,
+    ...setupStatus.optionalStepLoras,
+    ...(setupStatus.legacySpeedups ?? []),
     ...setupStatus.vfxLoras,
     ...setupStatus.optional.flatMap((group) => group.requirements)
   ].every((requirement) => requirement.status !== "unknown");

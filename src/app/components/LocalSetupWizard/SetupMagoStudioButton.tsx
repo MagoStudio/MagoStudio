@@ -9,10 +9,12 @@ import type { RequiredLocalInstall } from "./requiredLocalInstall";
 
 export const SetupMagoStudioButton = ({
   onOpen,
+  setupMessage,
   requiredLocalInstall,
   lockedRenderButton
 }: {
   onOpen?: () => void;
+  setupMessage?: string;
   requiredLocalInstall?: RequiredLocalInstall;
   lockedRenderButton?: React.ReactNode;
 }) => {
@@ -26,11 +28,13 @@ export const SetupMagoStudioButton = ({
     else void resolveOpenRequest().then(openLocalSetupWizard);
   };
 
-  const setupMessage = t(
-    isUpdatingInstallation
-      ? "localSetup.updateInstallation.tooltip"
-      : "localSetup.setupMagoStudio.tooltip"
-  );
+  const message =
+    setupMessage ??
+    t(
+      isUpdatingInstallation
+        ? "localSetup.updateInstallation.tooltip"
+        : "localSetup.setupMagoStudio.tooltip"
+    );
   const setupActionLabel = t(
     isUpdatingInstallation
       ? "localSetup.updateInstallation.label"
@@ -41,7 +45,7 @@ export const SetupMagoStudioButton = ({
     return (
       <LocalSetupWarningTooltip
         placement="bottom"
-        message={setupMessage}
+        message={message}
         actionLabel={setupActionLabel}
         onAction={openSetup}
       >
@@ -53,7 +57,7 @@ export const SetupMagoStudioButton = ({
     <Tooltip
       isVisible
       placement="top"
-      textContent={setupMessage}
+      textContent={message}
       trigger={
         <MainButton fullWidth colorScheme="primary" onPress={openSetup}>
           {setupActionLabel}

@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultModelPreferences } from "../../shared/defaultModelPreferences";
+import { MINIMAX_H3_SPEEDUPS } from "../../shared/minimaxH3Speedups";
 import type { LibrarySettings } from "../librarySettings";
 
 const probe = vi.hoisted(() => vi.fn());
@@ -33,10 +34,12 @@ describe("ModelSettingsService", () => {
     root: string,
     store: ModelSettingsStore,
     service: ModelSettingsService;
+  let loaders: Record<string, unknown>;
   let offline = false;
   let isTextLoaderNodeInstalled = true;
   let isPreviewAnyNodeInstalled = true;
   let isUpscaleNodeInstalled = true;
+  let attentionOptions: string[] | undefined;
   const endpoint = "http://127.0.0.1:8188";
   beforeEach(async () => {
     directory = await mkdtemp(path.join(os.tmpdir(), "model-service-"));
@@ -64,10 +67,12 @@ describe("ModelSettingsService", () => {
       commit: "abc123",
       development: true
     });
+    loaders = {};
     offline = false;
     isTextLoaderNodeInstalled = true;
     isPreviewAnyNodeInstalled = true;
     isUpscaleNodeInstalled = true;
+    attentionOptions = undefined;
     readLlamaCppPackageInstalled.mockReset().mockResolvedValue(true);
     probe.mockReset().mockResolvedValue({
       status: "success",
@@ -108,6 +113,11 @@ describe("ModelSettingsService", () => {
                       ? { SimpleQwenVLggufV2: { input: { required: {} } } }
                       : {}),
                     PrimitiveStringMultiline: {},
+                    ...(attentionOptions && {
+                      ModelAttentionBackend: {
+                        input: { required: { attention: [attentionOptions] } }
+                      }
+                    }),
                     ...(isUpscaleNodeInstalled
                       ? { LtxTiledSamplerPatch: {} }
                       : {}),
@@ -115,7 +125,8 @@ describe("ModelSettingsService", () => {
                     CLIPLoader: {
                       input: { optional: { device: [["default", "cpu"]] } }
                     },
-                    VAEDecodeTiled: {}
+                    VAEDecodeTiled: {},
+                    ...loaders
                   }
                 : route === "/queue"
                   ? { queue_running: [], queue_pending: [] }
@@ -131,6 +142,177 @@ describe("ModelSettingsService", () => {
     vi.unstubAllGlobals();
     await rm(directory, { recursive: true, force: true });
   });
+  it.each([
+    {
+      options: ["pytorch attention", "comfy kitchen attention"],
+      expected: "comfy kitchen attention"
+    },
+    { options: ["pytorch attention"], expected: "pytorch attention" },
+    { options: undefined, expected: undefined }
+  ])(
+    "selects the supported MiniMax backend for $options",
+    async ({ options, expected }) => {
+      attentionOptions = options;
+      const graph = {
+        loader: {
+          class_type: "UNETLoader",
+          inputs: {
+            unet_name: "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+            weight_dtype: "default"
+          }
+        },
+        chunk: {
+          class_type: "MiniMaxChunkFeedForward",
+          inputs: { model: ["loader", 0], chunks: 4, seq_threshold: 4096 }
+        },
+        shift: {
+          class_type: "MiniMaxH3SigmaShift",
+          inputs: { model: ["chunk", 0] }
+        }
+      };
+      const prepared = await service.prepare(endpoint, graph);
+      if (!expected) {
+        expect(prepared).toEqual(graph);
+        return;
+      }
+      expect(prepared["shift-attention"]).toEqual({
+        class_type: "ModelAttentionBackend",
+        inputs: { model: ["chunk", 0], attention: expected }
+      });
+      expect(prepared.shift.inputs.model).toEqual(["shift-attention", 0]);
+      expect(prepared.chunk).toEqual(graph.chunk);
+    }
+  );
+  it("uses nested files across components and forwards the exact loader paths to ComfyUI", async () => {
+    const snapshot = await service.inspect({ model: "minimax" });
+    const graph: Record<
+      string,
+      { class_type: string; inputs: Record<string, string> }
+    > = {};
+    for (const component of snapshot.components) {
+      const { loader, input, category, role, filename } = component;
+      const subfolder = path.join(root, "models", category, "studio", "v1");
+      await mkdir(subfolder, { recursive: true });
+      await writeFile(path.join(subfolder, filename), "model");
+      const names = snapshot.components
+        .filter((other) => other.loader === loader && other.input === input)
+        .map((other) => "studio\\v1\\" + other.filename);
+      loaders[loader] = { input: { required: { [input]: [names] } } };
+      graph[role] = { class_type: loader, inputs: { [input]: filename } };
+    }
+    const nested = await service.inspect({ model: "minimax" });
+    const prepared = await service.prepare(endpoint, graph);
+    for (const component of nested.components) {
+      const installed = "studio\\v1\\" + component.filename;
+      expect(component).toMatchObject({
+        status: "installed",
+        selectedFile: installed,
+        recommendedFile: { filename: installed, isInstalled: true }
+      });
+      expect(
+        component.choices.filter(
+          (choice) =>
+            choice.filename.replaceAll("\\", "/") ===
+            installed.replaceAll("\\", "/")
+        )
+      ).toHaveLength(1);
+      expect(prepared[component.role].inputs[component.input]).toBe(installed);
+    }
+  });
+
+  it("routes a newly selected renamed accelerator through the PDD loader", async () => {
+    const filename = "custom/adapter.safetensors";
+    const file = path.join(root, "models", "pdd_acc", filename);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, "accelerator");
+    loaders.MiniMaxH3PDDAccApply = {
+      input: { required: { pdd_file: [[filename]] } }
+    };
+    const snapshot = await service.inspect({ model: "minimax" });
+    const component = snapshot.components.find((c) => c.role === "lora")!;
+    expect(
+      component.choices.find((choice) => choice.filename === filename)
+    ).toMatchObject({
+      loader: "MiniMaxH3PDDAccApply",
+      path: file,
+      isInstalled: true
+    });
+    await service.check({
+      model: "minimax",
+      action: "load",
+      role: "lora",
+      filename
+    });
+    expect(probe).toHaveBeenCalledWith(
+      "python",
+      expect.objectContaining({
+        loader: "MiniMaxH3PDDAccApply",
+        inputs: expect.objectContaining({ pdd_file: filename })
+      })
+    );
+    const preferences = defaultModelPreferences("int8");
+    preferences.bindings["int8:lora"] = filename;
+    await service.save({ model: "minimax", preferences, memoryPolicy: "auto" });
+    expect(await service.miniMaxSpeedupBinding(endpoint)).toEqual({
+      filename,
+      preset: "pdd_acc_8_step"
+    });
+  });
+
+  it.each(["pdd_acc_8_step", "minimax_turbo_4_step"] as const)(
+    "rejects a bad hash for nested %s",
+    async (preset) => {
+      const filename = "old/" + MINIMAX_H3_SPEEDUPS[preset].filename;
+      const file = path.join(
+        root,
+        "models",
+        preset === "pdd_acc_8_step" ? "pdd_acc" : "loras",
+        filename
+      );
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, "wrong bytes");
+      const result = await service.check({
+        model: "minimax",
+        action: "hash",
+        role: "lora",
+        filename
+      });
+      expect(result.status).toBe("mismatch");
+    }
+  );
+
+  it("retains a renamed accelerator's loader and path after migrating and saving", async () => {
+    const filename = "custom-pdd.safetensors";
+    const preferences = defaultModelPreferences("int8");
+    preferences.bindings["int8:accelerator"] = filename;
+    await mkdir(path.join(root, "models", "pdd_acc"));
+    const file = path.join(root, "models", "pdd_acc", filename);
+    await writeFile(file, "accelerator");
+    await store.update(endpoint, (current) => ({
+      ...current,
+      settings: { models: { minimax: preferences }, memoryPolicy: "auto" }
+    }));
+    const snapshot = await service.inspect({ model: "minimax", endpoint });
+    expect(
+      snapshot.components.find((component) => component.role === "lora")
+    ).toMatchObject({
+      selectedFile: filename,
+      path: file,
+      loader: "MiniMaxH3PDDAccApply",
+      input: "pdd_file"
+    });
+    await service.save({
+      model: "minimax",
+      endpoint,
+      preferences: snapshot.settings.models.minimax!,
+      memoryPolicy: "auto"
+    });
+    expect(await service.miniMaxSpeedupBinding(endpoint)).toEqual({
+      filename,
+      preset: "pdd_acc_8_step"
+    });
+  });
+
   it("resolves a validated custom text file even when the recommended file is absent", async () => {
     const snapshot = await service.inspect({ model: "text" });
     expect(snapshot.components[0].status).toBe("missing");
@@ -211,6 +393,7 @@ describe("ModelSettingsService", () => {
   it("refreshes the inventory once when ComfyUI comes online after an offline startup refresh", async () => {
     offline = true;
     await service.refresh(endpoint);
+    loaders = {};
     offline = false;
     const fetchMock = vi.mocked(fetch);
     const countObjectInfoRequests = () =>
@@ -256,16 +439,93 @@ describe("ModelSettingsService", () => {
     await service.recordFailure(endpoint, "CUDA out of memory", {
       text: { class_type: "SimpleQwenVLggufV2", inputs: {} }
     });
-    expect(
-      (await service.inspect({ model: "text" })).components[0].problem
-    ).toMatchObject({ status: "error", message: "CUDA out of memory" });
+    const snapshot = await service.inspect({ model: "text" });
+    expect(snapshot.modelProblem).toMatchObject({
+      status: "error",
+      message: "CUDA out of memory"
+    });
+    expect(snapshot.components[0].problem?.status).toBe("success");
     await store.recordProblem(endpoint, key, {
       status: "success",
       message: "Checked again"
     });
+    expect((await service.inspect({ model: "text" })).modelProblem).toBeNull();
+  });
+  it("keeps a failed speedup probe on its file and rechecks that binding in place", async () => {
+    const request = {
+      model: "minimax",
+      role: "lora",
+      action: "compatibility"
+    } as const;
+    const speedup = (await service.inspect(request)).components.find(
+      ({ role }) => role === "lora"
+    )!;
+    const folder = path.join(root, "models", speedup.category);
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(folder, speedup.selectedFile), "lora bytes");
+    probe.mockRejectedValueOnce(new Error("Probe timed out"));
+    expect((await service.check(request)).status).toBe("error");
+    const snapshot = await service.inspect(request);
+    expect(snapshot.modelProblem).toBeNull();
     expect(
-      (await service.inspect({ model: "text" })).components[0].problem
-    ).toMatchObject({ status: "success", message: "Checked again" });
+      snapshot.components
+        .filter(({ problem }) => problem?.status === "error")
+        .map(({ role }) => role)
+    ).toEqual(["lora"]);
+
+    // An older desktop would have duplicated a failed load under the model key.
+    await store.recordProblem(endpoint, "minimax", {
+      status: "error",
+      message: "Old load error",
+      details: { action: "load" }
+    });
+    expect((await service.check(request)).status).toBe("success");
+    const checked = await service.inspect(request);
+    expect(checked.modelProblem).toBeNull();
+    expect(
+      checked.components.every(
+        ({ problem }) => !problem || problem.status === "success"
+      )
+    ).toBe(true);
+  });
+  it("keeps a load failure with the old LoRA when switching speedups", async () => {
+    const request = { model: "minimax", role: "lora" } as const;
+    const initial = await service.inspect(request);
+    const lora = initial.components.find(({ role }) => role === "lora")!;
+    const folder = path.join(root, "models", lora.category);
+    const replacement = MINIMAX_H3_SPEEDUPS.pika_flex_2_step.filename;
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(folder, lora.selectedFile), "original");
+    await writeFile(path.join(folder, replacement), "replacement");
+    probe.mockResolvedValueOnce({ status: "mismatch", message: "Wrong LoRA" });
+    await service.check({ ...request, action: "load" });
+    await service.check({ ...request, action: "compatibility" });
+    const failed = await service.inspect(request);
+    expect(
+      failed.components.find(({ role }) => role === "lora")?.problem?.status
+    ).toBe("mismatch");
+    await service.check({
+      ...request,
+      action: "compatibility",
+      filename: replacement
+    });
+    const preferences = defaultModelPreferences(initial.variant);
+    preferences.bindings[`${initial.variant}:lora`] = replacement;
+    const saved = await service.save({
+      model: request.model,
+      preferences,
+      memoryPolicy: "auto"
+    });
+    expect(saved.modelProblem).toBeNull();
+    expect(saved.components.find(({ role }) => role === "lora")).toMatchObject({
+      selectedFile: replacement,
+      problem: { status: "success" }
+    });
+    expect(
+      saved.components
+        .filter(({ role }) => role !== "lora")
+        .every(({ problem }) => problem === null)
+    ).toBe(true);
   });
   it("does not let a successful runtime check clear an unresolved component error", async () => {
     const key = "text:qwen38-27b-q3:main:Qwen3.8-27B-UD-Q3_K_XL.gguf";
@@ -496,6 +756,7 @@ describe("ModelSettingsService", () => {
     expect(
       (await service.inspect({ model: "text" })).missingUpscaleNodes
     ).toEqual([]);
+    loaders = {};
     offline = false;
     isUpscaleNodeInstalled = true;
     expect(

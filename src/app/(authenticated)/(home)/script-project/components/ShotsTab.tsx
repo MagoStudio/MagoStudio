@@ -1,6 +1,6 @@
 import { LaunchComfyOrSetupMagoStudioButton } from "@app/components/ComfyLaunchDialog/LaunchComfyOrSetupMagoStudioButton";
 import { useConfirmLocalShotsSetupBeforeRender } from "@app/components/LocalSetupWizard/hooks/useConfirmLocalShotsSetupBeforeRender";
-import { useIsModelGroupInstalled } from "@app/components/LocalSetupWizard/hooks/useIsModelGroupInstalled";
+import { useLocalH3StepLoraInstallState } from "@app/components/LocalSetupWizard/hooks/useLocalH3StepLoraInstallState";
 import { useLocalShotsReady } from "@app/components/LocalSetupWizard/hooks/useLocalRenderReady";
 import { useLocalSheetModelInstallGate } from "@app/components/LocalSetupWizard/hooks/useLocalSheetModelInstallGate";
 import type { RequiredLocalInstall } from "@app/components/LocalSetupWizard/requiredLocalInstall";
@@ -9,7 +9,6 @@ import { Checkbox } from "@components/Checkbox";
 import { Text } from "@components/Text";
 import { useProject } from "@domains/project/useProject";
 import {
-  DEFAULT_LOCAL_H3_LEGACY_WORKFLOW,
   DEFAULT_LOCAL_H3_MODEL,
   DEFAULT_LOCAL_H3_TEXT_ENCODER,
   SKIP_REASON_DROPPED,
@@ -89,15 +88,14 @@ import { cn } from "@utils";
 import { Fragment, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { MINIMAX_H3_SPEEDUPS } from "../../../../../../desktop/shared/minimaxH3Speedups";
+
 import { AddShotDialog } from "./AddShotDialog";
 import { EarlierScriptVersionToggle } from "./EarlierScriptVersionToggle";
 import { GenerateRunButton } from "./GenerateRunButton";
 import { useAutoLinkSceneDialogueToVoices } from "./hooks/useAutoLinkSceneDialogueToVoices";
 import { useScenesLayout } from "./hooks/useScenesLayout";
-import {
-  LocalH3QualitySwitch,
-  resolveLocalH3QualitySteps
-} from "./LocalH3QualitySwitch";
+import { LocalH3StepsDropdown } from "./LocalH3StepsDropdown";
 import { NothingToGenerateReason } from "./NothingToGenerateReason";
 import { ProjectOutputSizeControls } from "./ProjectOutputSizeControls";
 import { ScenesLayoutSwitcher } from "./ScenesLayoutSwitcher";
@@ -154,26 +152,30 @@ export const ShotsTab: React.FC<Props> = ({
     setOutputSize,
     shotFrames,
     shotQualityRetries,
-    localH3Steps,
-    setLocalH3Steps,
+    localH3Speedup: savedSpeedup,
+    localH3LegacyWorkflow,
+    setLocalH3Speedup,
     isSavingOutputSize
   } = useProjectOutputSize(projectId);
-  const isMinimalModelGroupInstalled = useIsModelGroupInstalled({
-    modelGroupId: "minimal",
-    isModelGroupCheckNeeded: isLocalProject
-  });
-  const localReady = useLocalShotsReady(
-    isLocalProject,
-    resolveLocalH3QualitySteps(localH3Steps)
-  );
+  const localH3StepLoraInstallState =
+    useLocalH3StepLoraInstallState(isLocalProject);
+  const localH3Speedup =
+    savedSpeedup ?? localH3StepLoraInstallState.defaultSpeedup;
+  const configuredSpeedup = localH3StepLoraInstallState.configuredSpeedup;
+  const readinessSelection = savedSpeedup ?? "model_settings";
+  const usesConfiguredSpeedup = !savedSpeedup && !!configuredSpeedup;
+  const localH3Steps = MINIMAX_H3_SPEEDUPS[localH3Speedup].steps;
+  const localReady = useLocalShotsReady(isLocalProject, readinessSelection);
   const { confirmLocalShotsSetupBeforeRender, isConfirmingLocalShotsSetup } =
     useConfirmLocalShotsSetupBeforeRender();
-  // Quality (Slow 8 / Fast 4 steps) is the only H3 choice a local project
-  // shows; the rest render at their defaults, whatever an older build stored.
   const localH3VideoSettings = isLocalProject
     ? {
-        local_h3_steps: resolveLocalH3QualitySteps(localH3Steps),
-        local_h3_legacy_workflow: DEFAULT_LOCAL_H3_LEGACY_WORKFLOW,
+        ...(savedSpeedup && {
+          local_h3_speedup: savedSpeedup,
+          local_h3_steps: localH3Steps
+        }),
+        local_h3_legacy_workflow:
+          localH3LegacyWorkflow && localH3Speedup !== "pdd_acc_8_step",
         local_h3_text_encoder: DEFAULT_LOCAL_H3_TEXT_ENCODER,
         local_h3_model: DEFAULT_LOCAL_H3_MODEL
       }
@@ -573,8 +575,6 @@ export const ShotsTab: React.FC<Props> = ({
     (shot) => !shot.dropped
   );
 
-  const isLocalShotRenderLocked = !isMinimalModelGroupInstalled || !localReady;
-
   const trackRunOrExplainRefusal = (result: ShotGenerateResult) => {
     if (result.plan_id) {
       onRunStarted(
@@ -593,9 +593,7 @@ export const ShotsTab: React.FC<Props> = ({
   const generateStaleShotsOnceSetupIsConfirmed = async () => {
     const isLocalSetupConfirmed =
       !isLocalProject ||
-      (await confirmLocalShotsSetupBeforeRender(
-        resolveLocalH3QualitySteps(localH3Steps)
-      ));
+      (await confirmLocalShotsSetupBeforeRender(readinessSelection));
     if (!isLocalSetupConfirmed) return;
     generateShots(
       {
@@ -630,7 +628,7 @@ export const ShotsTab: React.FC<Props> = ({
         isSavingOutputSize ||
         isRunActive ||
         hasOutOfBoundsStaleShot ||
-        isLocalShotRenderLocked
+        !localReady
       }
       isPending={
         isGeneratingShots || isConfirmingLocalShotsSetup || isRunActive
@@ -816,12 +814,18 @@ export const ShotsTab: React.FC<Props> = ({
               />
             )}
             {isLocalProject && (
-              <LocalH3QualitySwitch
-                steps={localH3Steps}
+              <LocalH3StepsDropdown
+                steps={
+                  usesConfiguredSpeedup ? "model_settings" : localH3Speedup
+                }
+                configuredFilename={configuredSpeedup?.filename}
                 isDisabled={
                   isGeneratingShots || isRunActive || isSavingOutputSize
                 }
-                onChange={setLocalH3Steps}
+                isStepLoraInstalled={
+                  localH3StepLoraInstallState.isStepLoraInstalled
+                }
+                onChange={setLocalH3Speedup}
               />
             )}
             {!isLocalProject && (
@@ -855,13 +859,11 @@ export const ShotsTab: React.FC<Props> = ({
               }
               testId="script-project-generate-shots"
             />
-            {!isMinimalModelGroupInstalled ? (
-              <SetupMagoStudioButton
-                requiredLocalInstall={MINIMAL_MODEL_GROUP_INSTALL}
-                lockedRenderButton={generateShotsButton}
-              />
-            ) : !localReady ? (
+            {!localReady ? (
               <LaunchComfyOrSetupMagoStudioButton
+                setupMessage={t(
+                  "localSetup.localRenderBlocked.setupUnfinished"
+                )}
                 requiredLocalInstall={MINIMAL_MODEL_GROUP_INSTALL}
                 lockedRenderButton={generateShotsButton}
               />

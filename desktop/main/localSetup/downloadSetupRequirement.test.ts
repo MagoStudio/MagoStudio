@@ -5,9 +5,14 @@ import path from "node:path";
 import type { BrowserWindow } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  MINIMAX_H3_SPEEDUPS,
+  MINIMAX_H3_SPEEDUP_IDS
+} from "../../shared/minimaxH3Speedups";
 import { LOCAL_SCRIPT_MODEL_FILES } from "../scriptProjects/comfyScriptProjectClient";
 
 import { downloadSetupRequirement } from "./downloadSetupRequirement";
+import { resolveSetupRequirements } from "./resolveSetupRequirements";
 const { picker } = vi.hoisted(() => ({ picker: vi.fn() }));
 vi.mock("electron", () => ({ dialog: { showOpenDialog: picker } }));
 const settings = {
@@ -42,6 +47,39 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 describe("requirement downloads", () => {
+  it("resolves the optional PDD loader to its pinned node archive", async () => {
+    const [node] = await resolveSetupRequirements(settings, [
+      "MiniMaxH3PDDAccApply"
+    ]);
+    expect(node).toMatchObject({
+      installKind: "node",
+      downloadUrl: expect.stringContaining(
+        "/archive/311a65dd53832d8a5f8177a9d5fb923c09e35a90.zip"
+      ),
+      downloadSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+      folder: path.join(directory, "custom_nodes")
+    });
+  });
+  it.each(MINIMAX_H3_SPEEDUP_IDS)(
+    "resolves the download for %s to its ComfyUI model folder",
+    async (preset) => {
+      const { filename } = MINIMAX_H3_SPEEDUPS[preset];
+      const [requirement] = await resolveSetupRequirements(settings, [
+        filename
+      ]);
+      expect(requirement).toMatchObject({
+        name: filename,
+        installKind: "model",
+        folder: path.join(
+          directory,
+          "models",
+          preset === "pdd_acc_8_step" ? "pdd_acc" : "loras"
+        ),
+        downloadUrl: expect.stringContaining(filename),
+        downloadSha256: expect.stringMatching(/^[a-f0-9]{64}$/)
+      });
+    }
+  );
   it("defaults the picker to the discovered folder and writes the model", async () => {
     expect(await downloadSetupRequirement(window, settings, filename)).toEqual({
       outcome: "saved",
