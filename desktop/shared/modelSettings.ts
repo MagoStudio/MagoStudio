@@ -52,6 +52,7 @@ export interface TextLoadSettings {
 export interface ModelPreferences {
   variant: string;
   bindings: Record<string, string>;
+  miniMaxPddFilename?: string;
   encoderDevice: "default" | "cpu";
   tiledDecode: boolean;
   text: TextLoadSettings;
@@ -73,6 +74,8 @@ export interface ModelFileCheckSummary {
   checkedAt: string;
 }
 export interface ModelFileChoice {
+  loader?: string;
+  isInstalled?: boolean;
   filename: string;
   path: string | null;
   hasPassedModelCheck: boolean;
@@ -93,6 +96,7 @@ export interface RecommendedModelFile {
 export interface ModelSettingsSnapshot {
   endpoint: string;
   settings: EndpointModelSettings;
+  modelProblem: ModelOperationResult | null;
   setupTextVariant: string;
   model: LocalModelType;
   variant: string;

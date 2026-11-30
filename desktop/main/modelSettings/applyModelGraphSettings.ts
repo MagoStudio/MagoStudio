@@ -1,7 +1,16 @@
 import { defaultModelPreferences } from "../../shared/defaultModelPreferences";
+import {
+  findFilenameIgnoringCase,
+  modelBasename
+} from "../../shared/findFilenameIgnoringCase";
 import { LOCAL_MODEL_DEFINITIONS } from "../../shared/localModelDefinitions";
-import type { EndpointModelSettings } from "../../shared/modelSettings";
+import { configuredMiniMaxSpeedup } from "../../shared/minimaxH3Speedups";
+import type {
+  EndpointModelSettings,
+  ModelComponentDefinition
+} from "../../shared/modelSettings";
 import { resolveModelVariant } from "../../shared/resolveModelVariant";
+import { applyMiniMaxH3Speedup } from "../comfy/applyMiniMaxH3Speedup";
 import { asRecord } from "../comfy/asRecord";
 import type { ComfyGraph } from "../comfy/comfyGraph";
 
@@ -11,6 +20,16 @@ const GGML_TYPE_Q8_0 = 8;
 const LLAMA_FLASH_ATTN_TYPE_ENABLED = 1;
 const DEFAULT_RESPONSE_BUDGET = 1024;
 
+export const matchesWorkflowModel = (
+  component: ModelComponentDefinition,
+  value: unknown
+) =>
+  typeof value === "string" &&
+  !!findFilenameIgnoringCase(
+    [component.filename, ...(component.workflowFilenames ?? [])],
+    modelBasename(value)
+  );
+
 export const applyModelGraphSettings = (
   graph: ComfyGraph,
   settings: EndpointModelSettings,
@@ -18,13 +37,31 @@ export const applyModelGraphSettings = (
   textLayers: number,
   textPath?: string,
   capabilities?: {
+    miniMaxAttentionBackend?: string;
     encoderCpu: boolean;
     tiledDecode: boolean;
     tiledDecodeInputs?: Record<string, unknown>;
-  }
+  },
+  preserveSpeedup = false
 ): ComfyGraph => {
   const result = structuredClone(graph);
   const nodes = Object.values(result);
+  // Every local H3 sampler consumes the shifted model, including legacy KSampler.
+  // The ComfyUI selector falls back to PyTorch if its INT8 backend is unavailable.
+  if (capabilities?.miniMaxAttentionBackend) {
+    for (const [id, node] of Object.entries(result)) {
+      if (node.class_type !== "MiniMaxH3SigmaShift") continue;
+      const model = node.inputs.model;
+      if (!Array.isArray(model)) continue;
+      const backendId = `${id}-attention`;
+      if (result[backendId]) continue;
+      result[backendId] = {
+        class_type: "ModelAttentionBackend",
+        inputs: { model, attention: capabilities.miniMaxAttentionBackend }
+      };
+      node.inputs.model = [backendId, 0];
+    }
+  }
   for (const definition of LOCAL_MODEL_DEFINITIONS) {
     if (definition.runtime === "llama") continue;
     const original = definition.variants.find((variant) =>
@@ -32,10 +69,7 @@ export const applyModelGraphSettings = (
         (component) =>
           component.role === "main" &&
           nodes.some((node) =>
-            [
-              component.filename,
-              ...(component.workflowFilenames ?? [])
-            ].includes(String(node.inputs[component.input]))
+            matchesWorkflowModel(component, node.inputs[component.input])
           )
       )
     );
@@ -53,9 +87,7 @@ export const applyModelGraphSettings = (
       const source = original.components.find(
         (component) =>
           node.class_type === component.loader &&
-          [component.filename, ...(component.workflowFilenames ?? [])].includes(
-            String(node.inputs[component.input])
-          )
+          matchesWorkflowModel(component, node.inputs[component.input])
       );
       if (!source) continue;
       const replacement = selected.components.find(
@@ -66,6 +98,25 @@ export const applyModelGraphSettings = (
         (selected.id === original.id
           ? String(node.inputs[source.input])
           : replacement.filename);
+      if (definition.id === "minimax" && replacement.role === "lora") {
+        if (preserveSpeedup) continue;
+        const speedup = configuredMiniMaxSpeedup(
+          filename,
+          preferences.miniMaxPddFilename
+        );
+        if (
+          result["2"] === node &&
+          result["13"]?.class_type === "SamplerCustomAdvanced"
+        ) {
+          applyMiniMaxH3Speedup(result, speedup, filename);
+          continue;
+        }
+        if (speedup === "pdd_acc_8_step") {
+          node.class_type = "MiniMaxH3PDDAccApply";
+          node.inputs = { pdd_file: filename };
+          continue;
+        }
+      }
       node.inputs[replacement.input] = filename;
       if (replacement.role === "main") {
         const gguf = filename.toLowerCase().endsWith(".gguf");

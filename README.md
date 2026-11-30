@@ -99,7 +99,7 @@ render in Mago Cloud. Local rendering is optional (step 3).
      opens for you. You can sign in later.
 
 3. Run **Set up local rendering**. On Windows the setup wizard installs ComfyUI, node
-   packs and models for you (NVIDIA GPU, 8 GB VRAM minimum, about 63 GB free disk).
+   packs and models for you (NVIDIA GPU, 8 GB VRAM minimum, about 72 GB free disk).
    On macOS and Linux, point Mago Studio at your own ComfyUI.
 
 > [!TIP]
@@ -127,20 +127,21 @@ memory policy, restart ComfyUI to apply it, then look for
 It installs the **Minimal** group, which is everything Mago Studio needs to render with
 MiniMax H3 and caption your Shots:
 
-- **MiniMax H3**, the main video model, with a 4-step turbo LoRA for faster renders.
-- **MiniMax H3 high quality**, an 8-step LoRA for higher-quality renders.
+- **MiniMax H3**, the main video model, with Pika Flex 2-step draft, 4-step turbo and 8-step HD.
 - **MiniMax H3 VFX LoRAs** for VFX edit, head swap, character swap and style transfer.
 - **Qwen3-VL 4B**, which writes captions for your images and video.
 
 The MiniMax H3 files fall under the
 [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE).
 
+Scenes also lists the older speedups as deprecated.
+
 Script writing and reference images use Mago Cloud when you're signed in. To use them
 offline, add the optional **Local LLM** and image model groups later from
 **Update installation**.
 
 **Using your own ComfyUI?** You'll need ComfyUI v0.34.0 or later, three node packs
-(KJNodes, VideoHelperSuite and MiniMax-H3-PDD-Acc) and about 54 GB of models. Choose
+(KJNodes and VideoHelperSuite) and about 59 GB of models. Choose
 **I already have ComfyUI** and enter its address (default `http://127.0.0.1:8188`).
 The wizard lists any missing nodes and models.
 

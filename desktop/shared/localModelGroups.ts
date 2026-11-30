@@ -52,17 +52,13 @@ const LOCAL_MODEL_GROUP_DEFINITIONS = [
         repositoryUrl:
           "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite",
         customNodesFolderName: "comfyui-videohelpersuite"
-      },
-      {
-        repositoryUrl:
-          "https://github.com/Jalen-Brunson/ComfyUI-MiniMax-H3-PDD-Acc",
-        customNodesFolderName: "ComfyUI-MiniMax-H3-PDD-Acc"
       }
     ],
     bundleIds: [
       "qwen-vl",
       "minimax-h3",
-      "minimax-h3-high-quality",
+      "minimax-h3-draft-lora",
+      "minimax-h3-turbo-lora",
       MINIMAX_H3_VFX_LORA_BUNDLE_ID
     ]
   },

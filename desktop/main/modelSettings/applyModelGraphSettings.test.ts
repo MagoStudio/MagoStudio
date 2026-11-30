@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultModelPreferences } from "../../shared/defaultModelPreferences";
+import { MINIMAX_H3_SPEEDUPS } from "../../shared/minimaxH3Speedups";
 import type { EndpointModelSettings } from "../../shared/modelSettings";
 import type { ComfyGraph } from "../comfy/comfyGraph";
+import { buildMiniMaxH3Graph } from "../scriptProjects/comfyScriptProjectClient";
 
 import { applyModelGraphSettings } from "./applyModelGraphSettings";
 
@@ -268,6 +270,70 @@ describe("applyModelGraphSettings", () => {
       }
     });
   });
+  it("uses PDD from Model Settings unless Scenes selected its own speedup", () => {
+    const graph = buildMiniMaxH3Graph({
+      prompt: "",
+      steps: 8,
+      width: 512,
+      height: 512,
+      length: 49,
+      noiseSeed: 0,
+      referenceInputs: {}
+    });
+    const minimax = defaultModelPreferences("int8");
+    minimax.miniMaxPddFilename = "custom-accelerator.safetensors";
+    minimax.bindings["int8:lora"] = minimax.miniMaxPddFilename;
+    const settings: EndpointModelSettings = {
+      memoryPolicy: "auto",
+      models: { minimax }
+    };
+    const configured = applyModelGraphSettings(
+      graph,
+      settings,
+      "qwen38-27b-q3",
+      0
+    );
+    expect(configured["2"].class_type).toBe("MiniMaxH3PDDAccApply");
+    expect(configured["2"].inputs.pdd_file).toBe(minimax.miniMaxPddFilename);
+    expect(configured["13"].inputs.sigmas).toEqual(["2", 1]);
+    const explicit = applyModelGraphSettings(
+      graph,
+      settings,
+      "qwen38-27b-q3",
+      0,
+      undefined,
+      undefined,
+      true
+    );
+    expect(explicit["2"].inputs.lora_name).toBe(
+      MINIMAX_H3_SPEEDUPS.pika_flex_8_step.filename
+    );
+    expect(explicit["13"].inputs.sigmas).toEqual(["12", 0]);
+  });
+
+  it("preserves a previously bound full-size two-step draft file", () => {
+    const graph = buildMiniMaxH3Graph({
+      prompt: "",
+      steps: 8,
+      width: 512,
+      height: 512,
+      length: 49,
+      noiseSeed: 0,
+      referenceInputs: {}
+    });
+    const minimax = defaultModelPreferences("int8");
+    const filename = "old/pika_h3_flex_turbo_2step_draft_ref2va.safetensors";
+    minimax.bindings["int8:lora"] = filename;
+    const prepared = applyModelGraphSettings(
+      graph,
+      { memoryPolicy: "auto", models: { minimax } },
+      "qwen38-27b-q3",
+      0
+    );
+    expect(prepared["2"].inputs.lora_name).toBe(filename);
+    expect(prepared["12"].inputs.steps).toBe(2);
+  });
+
   it("applies MiniMax overrides to Singularity/Heretic workflows without replacing their defaults implicitly", () => {
     const graph: ComfyGraph = {
       main: {
@@ -288,7 +354,7 @@ describe("applyModelGraphSettings", () => {
       },
       lora: {
         class_type: "LoraLoaderModelOnly",
-        inputs: { lora_name: "robert-taomate_h3_3step_comfy.safetensors" }
+        inputs: { lora_name: "pika_h3_flex_turbo_8step_hd_ref2va.safetensors" }
       }
     };
     const settings: EndpointModelSettings = {

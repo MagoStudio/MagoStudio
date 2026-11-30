@@ -1,9 +1,17 @@
+import type { MiniMaxH3Speedup } from "../../shared/minimaxH3Speedups";
 import type { ComfyGraph } from "../comfy/comfyGraph";
 
 type ModelRuntimeHooks = {
-  prepare: (endpoint: string, graph: ComfyGraph) => Promise<ComfyGraph>;
+  prepare: (
+    endpoint: string,
+    graph: ComfyGraph,
+    preserveSpeedup?: boolean
+  ) => Promise<ComfyGraph>;
   observe: (endpoint: string, stats: Record<string, unknown>) => Promise<void>;
   refreshHostIfLastSeenOffline: (endpoint: string) => Promise<void>;
+  miniMaxSpeedupBinding?: (
+    endpoint: string
+  ) => Promise<{ filename: string; preset: MiniMaxH3Speedup } | undefined>;
   memoryPolicy: (endpoint: string) => Promise<"auto" | "low-vram">;
   textModelPath: (endpoint: string) => Promise<string | null>;
   allowsCpuTextInstall: () => Promise<boolean>;
@@ -19,9 +27,12 @@ export const configureModelRuntimeHooks = (value: ModelRuntimeHooks | null) => {
 };
 export const prepareModelGraph = (
   endpoint: string,
-  graph: ComfyGraph
+  graph: ComfyGraph,
+  preserveSpeedup = false
 ): Promise<ComfyGraph> =>
-  hooks ? hooks.prepare(endpoint, graph) : Promise.resolve(graph);
+  hooks
+    ? hooks.prepare(endpoint, graph, preserveSpeedup)
+    : Promise.resolve(graph);
 export const observeModelHost = (
   endpoint: string,
   stats: Record<string, unknown>
@@ -31,6 +42,8 @@ export const refreshModelHostIfLastSeenOffline = (
   endpoint: string
 ): Promise<void> =>
   hooks ? hooks.refreshHostIfLastSeenOffline(endpoint) : Promise.resolve();
+export const readMiniMaxSpeedupBinding = (endpoint: string) =>
+  hooks?.miniMaxSpeedupBinding?.(endpoint);
 export const readModelMemoryPolicy = (
   endpoint: string
 ): Promise<"auto" | "low-vram"> =>

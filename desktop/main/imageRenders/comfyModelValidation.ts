@@ -2,6 +2,15 @@ import type {
   LocalImageModelName,
   LocalVideoModelName
 } from "../../shared/contracts";
+import { findFilenameIgnoringCase } from "../../shared/findFilenameIgnoringCase";
+import {
+  timelineSpeedup,
+  MINIMAX_H3_SPEEDUPS
+} from "../../shared/minimaxH3Speedups";
+import {
+  MINIMAX_H3_STEP_LORAS,
+  resolveMiniMaxH3QualitySteps
+} from "../../shared/minimaxH3StepLoras";
 import {
   isMiniMaxH3VfxEditedFrameProvided,
   resolveMiniMaxH3VfxLora,
@@ -17,11 +26,7 @@ import {
   ltxUpscaleLoraFile,
   type LtxUpscaleFactor
 } from "./comfyLtxUpscaleClient";
-import {
-  isMiniMaxH3PddAcceleratorQuality,
-  MINIMAX_H3_LOCAL_MODEL_FILES,
-  resolveMiniMaxH3Quality
-} from "./comfyMiniMaxH3Client";
+import { MINIMAX_H3_LOCAL_MODEL_FILES } from "./comfyMiniMaxH3Client";
 import { qwenImageEditSetupConfig } from "./comfyQwenClient";
 import {
   MAGO_ANIMATE_MODEL_FILES,
@@ -241,9 +246,10 @@ const requirementsFor = (
   }
 
   if (model === "minimax_h3_local") {
-    const usesPddAccelerator = isMiniMaxH3PddAcceleratorQuality(
-      resolveMiniMaxH3Quality(settings.h3_quality)
-    );
+    const speedup = timelineSpeedup(settings.h3_quality);
+    const pdd = speedup === "pdd_acc_8_step";
+    const stepLora =
+      MINIMAX_H3_STEP_LORAS[resolveMiniMaxH3QualitySteps(settings.h3_quality)];
     const vfxLora = resolveMiniMaxH3VfxLora(
       resolveMiniMaxH3VfxMode(settings.vfx_mode),
       isMiniMaxH3VfxEditedFrameProvided(settings)
@@ -265,8 +271,12 @@ const requirementsFor = (
         "SaveVideo",
         "LoadImage",
         "VHS_LoadVideo",
-        ...(usesPddAccelerator ? [] : ["BasicScheduler"]),
-        ...(vfxLora ? ["LoraLoaderModelOnly"] : []),
+        ...(pdd
+          ? [
+              "MiniMaxH3PDDAccApply",
+              ...(vfxLora ? ["LoraLoaderModelOnly"] : [])
+            ]
+          : ["BasicScheduler", "LoraLoaderModelOnly"]),
         ...(isSourceClipGuided ? ["MiniMaxH3AddGuide"] : []),
         ...(isSourceClipWarped
           ? [
@@ -298,17 +308,11 @@ const requirementsFor = (
           "vae_name",
           MINIMAX_H3_LOCAL_MODEL_FILES.audioVae
         ),
-        usesPddAccelerator
-          ? loaderFile(
-              "MiniMaxH3PDDAccApply",
-              "pdd_file",
-              MINIMAX_H3_LOCAL_MODEL_FILES.pddAccelerator
-            )
-          : loaderFile(
-              "LoraLoaderModelOnly",
-              "lora_name",
-              MINIMAX_H3_LOCAL_MODEL_FILES.fourStepLora
-            ),
+        loaderFile(
+          pdd ? "MiniMaxH3PDDAccApply" : "LoraLoaderModelOnly",
+          pdd ? "pdd_file" : "lora_name",
+          speedup ? MINIMAX_H3_SPEEDUPS[speedup].filename : stepLora.loraFile
+        ),
         ...(vfxLora
           ? [loaderFile("LoraLoaderModelOnly", "lora_name", vfxLora.loraFile)]
           : []),
@@ -403,9 +407,6 @@ const comboValues = (
   return [];
 };
 
-const basename = (value: string): string =>
-  value.split(/[\\/]/).at(-1)?.toLowerCase() ?? value.toLowerCase();
-
 export const isComfyRenderModelName = (
   value: unknown
 ): value is ComfyRenderModelName =>
@@ -421,7 +422,8 @@ export const probeComfyRenderModel = async (
   try {
     const requirements = await prepareModelRequirements(
       normalized,
-      requirementsFor(model, settings)
+      requirementsFor(model, settings),
+      model === "minimax_h3_local" && !!timelineSpeedup(settings.h3_quality)
     );
     const nodeNames = [
       ...new Set([
@@ -453,9 +455,9 @@ export const probeComfyRenderModel = async (
       .filter((requirement) => {
         const node = nodes.get(requirement.node);
         if (!node) return false;
-        const wanted = basename(requirement.filename);
-        return !comboValues(node, requirement.input).some(
-          (available) => basename(available) === wanted
+        return !findFilenameIgnoringCase(
+          comboValues(node, requirement.input),
+          requirement.filename
         );
       })
       .map((requirement) => requirement.filename)

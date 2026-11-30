@@ -1,14 +1,16 @@
 import {
+  savedSceneSpeedup,
+  type MiniMaxH3Speedup
+} from "../../../desktop/shared/minimaxH3Speedups";
+
+import {
   DEFAULT_LOCAL_H3_LEGACY_WORKFLOW,
   DEFAULT_LOCAL_H3_MODEL,
-  DEFAULT_LOCAL_H3_STEPS,
   DEFAULT_LOCAL_H3_TEXT_ENCODER,
   DEFAULT_SHOT_DURATION_SECONDS,
   DEFAULT_SHOT_RETRIES,
-  LOCAL_H3_STEP_OPTIONS,
   LOCAL_H3_MODEL_OPTIONS,
   LOCAL_H3_TEXT_ENCODER_OPTIONS,
-  LocalH3Steps,
   LocalH3Model,
   LocalH3TextEncoder
 } from "./constants";
@@ -37,12 +39,6 @@ export const useProjectOutputSize = (projectId: string | undefined) => {
   const shotQualityRetries =
     project?.settings?.shot_quality_retries ?? DEFAULT_SHOT_RETRIES;
 
-  const storedLocalH3Steps = project?.settings?.local_h3_steps;
-  const localH3Steps: LocalH3Steps = LOCAL_H3_STEP_OPTIONS.includes(
-    storedLocalH3Steps as LocalH3Steps
-  )
-    ? (storedLocalH3Steps as LocalH3Steps)
-    : DEFAULT_LOCAL_H3_STEPS;
   const localH3LegacyWorkflow =
     project?.settings?.local_h3_legacy_workflow ??
     DEFAULT_LOCAL_H3_LEGACY_WORKFLOW;
@@ -70,9 +66,9 @@ export const useProjectOutputSize = (projectId: string | undefined) => {
     shotQualityRetries,
     setShotQualityRetries: (nextRetries: number) =>
       saveProjectSettingsPatch({ shot_quality_retries: nextRetries }),
-    localH3Steps,
-    setLocalH3Steps: (nextSteps: LocalH3Steps) =>
-      saveProjectSettingsPatch({ local_h3_steps: nextSteps }),
+    localH3Speedup: savedSceneSpeedup(project?.settings),
+    setLocalH3Speedup: (speedup: MiniMaxH3Speedup | "model_settings") =>
+      saveProjectSettingsPatch({ local_h3_speedup: speedup }),
     localH3LegacyWorkflow,
     setLocalH3LegacyWorkflow: (enabled: boolean) =>
       saveProjectSettingsPatch({ local_h3_legacy_workflow: enabled }),

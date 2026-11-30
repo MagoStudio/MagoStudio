@@ -7,6 +7,8 @@ import { createElement, type ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MINIMAX_H3_STEP_LORAS } from "../../../../../desktop/shared/minimaxH3StepLoras";
+
 import { useConfirmLocalShotsSetupBeforeRender } from "./useConfirmLocalShotsSetupBeforeRender";
 
 const scriptSetupStatus = vi.fn();
@@ -40,7 +42,13 @@ const renderConfirmation = () => {
 
 describe("useConfirmLocalShotsSetupBeforeRender", () => {
   it("probes ComfyUI without the cache and confirms a ready setup", async () => {
-    scriptSetupStatus.mockResolvedValue({ ready: true, highQuality: [] });
+    scriptSetupStatus.mockResolvedValue({
+      ready: true,
+      models: [],
+      optionalStepLoras: [
+        { name: MINIMAX_H3_STEP_LORAS[4].loraFile, status: "installed" }
+      ]
+    });
     const { result, readToastMessages } = renderConfirmation();
 
     let isConfirmed = false;
@@ -54,7 +62,13 @@ describe("useConfirmLocalShotsSetupBeforeRender", () => {
   });
 
   it("explains why the render did not start when the setup is incomplete", async () => {
-    scriptSetupStatus.mockResolvedValue({ ready: false, highQuality: [] });
+    scriptSetupStatus.mockResolvedValue({
+      ready: false,
+      models: [],
+      optionalStepLoras: [
+        { name: MINIMAX_H3_STEP_LORAS[4].loraFile, status: "installed" }
+      ]
+    });
     const { result, readToastMessages } = renderConfirmation();
 
     let isConfirmed = true;
@@ -93,7 +107,13 @@ describe("useConfirmLocalShotsSetupBeforeRender", () => {
     await waitFor(() =>
       expect(result.current.isConfirmingLocalShotsSetup).toBe(true)
     );
-    pendingSetupStatus.resolve({ ready: true, highQuality: [] });
+    pendingSetupStatus.resolve({
+      ready: true,
+      models: [],
+      optionalStepLoras: [
+        { name: MINIMAX_H3_STEP_LORAS[4].loraFile, status: "installed" }
+      ]
+    });
     await act(async () => {
       await confirmation;
     });

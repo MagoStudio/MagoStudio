@@ -22,6 +22,7 @@ export const modelSettingsRequestSchema = z.object({
 });
 export const modelPreferencesSchema = z.object({
   variant: z.string().min(1).max(MAX_VARIANT_ID_LENGTH),
+  miniMaxPddFilename: filename.optional(),
   bindings: z.record(z.string().max(MAX_BINDING_KEY_LENGTH), filename),
   encoderDevice: z.enum(["default", "cpu"]),
   tiledDecode: z.boolean(),

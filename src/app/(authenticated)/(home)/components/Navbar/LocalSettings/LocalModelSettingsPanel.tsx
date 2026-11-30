@@ -91,7 +91,10 @@ export const LocalModelSettingsPanel = ({
     : [];
   const selectedCandidate =
     findFilenameIgnoringCase(selectableFilenames, requestedCandidate) ?? "";
-  const isCandidateInstalled = installedFilenames.includes(selectedCandidate);
+  const pickedFile = component?.choices.find(
+    (choice) => choice.filename === selectedCandidate
+  );
+  const isCandidateInstalled = !!pickedFile && pickedFile.isInstalled !== false;
   const recommendedFilename = component?.recommendedFile.filename ?? "";
   const filenameInUse = component ? resolveModelFileInUse(component) : "";
   const showOperation = (
@@ -287,13 +290,11 @@ export const LocalModelSettingsPanel = ({
       return;
     }
     const isFileInstalled = component.choices.some(
-      (choice) => choice.filename === filename
+      (choice) => choice.filename === filename && choice.isInstalled !== false
     );
     if (isFileInstalled) void adoptFileOnceCompatible(filename);
   };
-  const pickedFileMissingNodes =
-    component?.choices.find((choice) => choice.filename === selectedCandidate)
-      ?.missingNodes ?? [];
+  const pickedFileMissingNodes = pickedFile?.missingNodes ?? [];
   const missingWorkflowNodes =
     snapshot?.missingWorkflowNodes.filter(
       (node) =>
@@ -332,16 +333,12 @@ export const LocalModelSettingsPanel = ({
   const main =
     snapshot?.components.find((item) => item.role === "main") ??
     snapshot?.components[0];
-  const selectedFile =
-    main?.choices.find((item) => item.filename === main.selectedFile) ??
-    main?.choices.find(
-      (item) => item.filename.toLowerCase() === main.selectedFile.toLowerCase()
-    );
-  const activeFilename = selectedFile?.filename ?? main?.selectedFile;
-  const mainStatusKey =
-    main?.status === "missing"
+  const mainFilename = main && resolveModelFileInUse(main);
+  const mainFile = main?.choices.find((item) => item.filename === mainFilename);
+  const fileStatusKey =
+    component?.status === "missing"
       ? "modelSettings.notInstalled"
-      : main?.status === "installed"
+      : component?.status === "installed"
         ? "modelSettings.installedOnly"
         : "modelSettings.unverifiedFile";
   return (
@@ -375,6 +372,11 @@ export const LocalModelSettingsPanel = ({
       )}
       {snapshot && (
         <>
+          {snapshot.modelProblem && (
+            <Text variant="xs" color="glyph-warning">
+              {snapshot.modelProblem.message}
+            </Text>
+          )}
           {(snapshot.components.some(
             (component) => component.status === "missing"
           ) ||
@@ -412,17 +414,22 @@ export const LocalModelSettingsPanel = ({
               }
             />
           )}
-          {main && (
+          {component && (
             <div className="flex flex-col gap-1">
               <Text variant="sm" className="break-all">
-                {t("modelSettings.currentFile", { file: activeFilename })}
+                {t("modelSettings.currentFile", { file: filenameInUse })}
               </Text>
               <Text variant="xs" color="glyph-secondary">
                 {definition.variants.find(
                   (item) => item.id === snapshot.variant
                 )?.label ?? t("modelSettings.workflowDefault")}{" "}
-                · {t(mainStatusKey)}
+                · {t(fileStatusKey)}
               </Text>
+              {selectedCandidate && selectedCandidate !== filenameInUse && (
+                <Text variant="sm" className="break-all">
+                  {t("modelSettings.selectedFile", { file: selectedCandidate })}
+                </Text>
+              )}
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -432,24 +439,24 @@ export const LocalModelSettingsPanel = ({
                 busy ||
                 !snapshot.available ||
                 !snapshot.python ||
-                main?.status !== "installed"
+                !isCandidateInstalled
               }
               onPress={() => {
-                if (main)
+                if (component)
                   void check(
                     "checkFormat",
                     "compatibility",
-                    activeFilename,
-                    main.role
+                    selectedCandidate,
+                    component.role
                   );
               }}
             >
               {t("modelSettings.checkFormat")}
             </MainButton>
-            {selectedFile?.formatCheckOutcome && (
+            {pickedFile && (
               <ModelFileCheckStatus
                 kind="format"
-                outcome={selectedFile.formatCheckOutcome}
+                outcome={pickedFile.formatCheckOutcome}
               />
             )}
           </div>
@@ -503,8 +510,13 @@ export const LocalModelSettingsPanel = ({
                   onCandidate={selectFileAndUseItOnceCompatible}
                   onLoad={() => void testCandidateLoadAndUseItOncePassed()}
                   onHash={() => void check("hash", "hash", selectedCandidate)}
-                  onRecommendedFileDownloaded={() =>
-                    void refreshModelSettings(queryClient)
+                  onFileDownloaded={() =>
+                    void Promise.all([
+                      refreshModelSettings(queryClient),
+                      queryClient.invalidateQueries({
+                        queryKey: ["local-script-setup"]
+                      })
+                    ])
                   }
                 />
               </div>
@@ -512,7 +524,7 @@ export const LocalModelSettingsPanel = ({
           )}
           <ModelLoadEditor
             definition={definition}
-            loadTestOutcome={selectedFile?.loadTestOutcome}
+            loadTestOutcome={mainFile?.loadTestOutcome}
             snapshot={snapshot}
             preferences={preferences}
             memoryPolicy={memory}
@@ -524,18 +536,9 @@ export const LocalModelSettingsPanel = ({
             onCheck={() => void check("runtime", "runtime")}
             onRepair={() => void check("repair", "repair")}
             onLoad={() =>
-              void check("testLoad", "load", activeFilename, main?.role)
+              void check("testLoad", "load", mainFilename, main?.role)
             }
           />
-          {snapshot.missingUpscaleNodes.length > 0 && (
-            <MissingModelNodes
-              endpoint={endpoint}
-              heading={t("modelSettings.missingUpscaleNodesHeading")}
-              hint={t("modelSettings.missingUpscaleNodesHint")}
-              missingNodes={snapshot.missingUpscaleNodes}
-              onComfyRestarted={() => void refreshModelSettings(queryClient)}
-            />
-          )}
         </>
       )}
     </div>

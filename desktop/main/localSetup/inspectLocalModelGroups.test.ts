@@ -6,6 +6,10 @@ const filesOnDisk = vi.hoisted(
   () => new Map<string, { isDirectory: boolean; size: number }>()
 );
 vi.mock("node:fs/promises", () => ({
+  readdir: async (directory: string) =>
+    [...filesOnDisk.keys()]
+      .filter((file) => file.startsWith(directory + path.sep))
+      .map((file) => path.relative(directory, file)),
   stat: async (absolutePath: string) => {
     const entry = filesOnDisk.get(absolutePath);
     if (!entry) throw Object.assign(new Error("missing"), { code: "ENOENT" });
@@ -19,6 +23,7 @@ vi.mock("node:fs/promises", () => ({
 
 import type { LocalModelGroupId } from "../../shared/localModelGroups";
 
+import previousMinimal from "./fixtures/minimal-0.21.2.json";
 import { inspectLocalModelGroups } from "./inspectLocalModelGroups";
 import { listModelGroupItems } from "./listModelGroupItems";
 import { resolveStarterEnginePaths } from "./resolveStarterEnginePaths";
@@ -74,6 +79,60 @@ describe("inspectLocalModelGroups", () => {
       "minimal",
       expect.arrayContaining([expect.stringMatching(/^[a-f0-9]{64}$/)])
     );
+  });
+
+  it("updates a previous Minimal install with just the three Pika files", async () => {
+    const items = listModelGroupItems({
+      groupId: "minimal",
+      selectedModelGroupVariants: {},
+      localModelsRoot: LOCAL_MODELS_ROOT
+    });
+    for (const item of previousMinimal)
+      filesOnDisk.set(path.join(LOCAL_MODELS_ROOT, item.path), {
+        isDirectory: item.size === null,
+        size: item.size ?? 0
+      });
+    const newFiles = items.filter((item) =>
+      item.name.startsWith("pika_h3_flex_")
+    );
+    expect(newFiles).toHaveLength(3);
+    const { groups } = await inspectLocalModelGroups(
+      settingsWith({ minimal: previousMinimal.map((item) => item.sha256) })
+    );
+    expect(groups.find((group) => group.groupId === "minimal")).toMatchObject({
+      state: "partial",
+      missingItems: newFiles
+    });
+    putGroupOnDisk("minimal");
+    const updated = await inspectLocalModelGroups(
+      settingsWith({ minimal: items.map((item) => item.sha256) })
+    );
+    expect(
+      updated.groups.find((group) => group.groupId === "minimal")
+    ).toMatchObject({ state: "installed", missingItems: [] });
+    for (const item of previousMinimal)
+      expect(filesOnDisk.has(path.join(LOCAL_MODELS_ROOT, item.path))).toBe(
+        true
+      );
+  });
+
+  it("recognizes models moved to subfolders in an offline installation", async () => {
+    putGroupOnDisk("minimal");
+    const models = [...filesOnDisk].filter(
+      ([file, info]) => !info.isDirectory && file.endsWith(".safetensors")
+    );
+    for (const [file, info] of models) {
+      filesOnDisk.delete(file);
+      filesOnDisk.set(
+        path.join(path.dirname(file), "archive", "v1", path.basename(file)),
+        info
+      );
+    }
+    const { groups } = await inspectLocalModelGroups(settingsWith({}));
+    expect(groups.find((group) => group.groupId === "minimal")).toMatchObject({
+      state: "installed",
+      missingItems: []
+    });
   });
 
   it("checks only the Local LLM variant saved in Settings", async () => {

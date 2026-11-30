@@ -255,6 +255,8 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
       ? displayedCheck.setup
       : null;
   const isComfyConnectedAtEndpoint = !debugMissing && result !== null;
+  const visibleOptionalGroups =
+    result?.optional.filter((group) => group.id !== "ltx-upscale-nodes") ?? [];
   return (
     <div className="flex max-h-[70vh] flex-col gap-4">
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto scrollbar-custom">
@@ -378,10 +380,10 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
                 title="ComfyUI and node packs (including optional features)"
                 items={[
                   ...result.nodes,
-                  ...result.highQuality.filter(
-                    (item) => item.installKind !== "model"
+                  ...(result.legacySpeedups ?? []).filter(
+                    (item) => item.installKind === "node"
                   ),
-                  ...result.optional.flatMap((group) =>
+                  ...visibleOptionalGroups.flatMap((group) =>
                     group.requirements.filter(
                       (item) => item.installKind !== "model"
                     )
@@ -405,14 +407,16 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
                   startDownloadOnceLicensesAccepted
                 }
                 debugMissing={debugMissing}
-                title="Optional: 8-step slow rendering"
-                items={result.highQuality.filter(
-                  (item) => item.installKind === "model"
-                )}
+                title={t("localSetup.existingComfy.speedups.title")}
+                items={[
+                  ...result.optionalStepLoras,
+                  ...(result.legacySpeedups ?? []).filter(
+                    (item) => item.installKind === "model"
+                  )
+                ]}
               />
               <Text variant="xs" color="glyph-secondary">
-                Use Fast rendering with the minimum setup. Slow rendering also
-                needs the 8-step accelerator above.
+                {t("localSetup.existingComfy.speedups.description")}
               </Text>
               <details
                 key={`vfx-loras-${String(debugMissing)}`}
@@ -457,7 +461,7 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
                     text checks use the models selected in Settings. Installed
                     models are not automatically enabled.
                   </Text>
-                  {result.optional.map((group) => (
+                  {visibleOptionalGroups.map((group) => (
                     <Requirements
                       onNodePackInstalled={markComfyRestartNeeded}
                       onModelSaved={recheckSetupAfterModelSaved}

@@ -21,7 +21,7 @@ const setupStatusWith = (
   ready: true,
   nodes: [],
   models: [],
-  highQuality: [],
+  optionalStepLoras: [],
   optional: [],
   vfxLoras: [],
   ...overrides

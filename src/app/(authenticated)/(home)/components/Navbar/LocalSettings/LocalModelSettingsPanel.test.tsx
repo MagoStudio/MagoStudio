@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModelSettingsFixture } from "@/stories/fixtures/createModelSettingsFixture";
 
 import { LOCAL_MODEL_LICENSES } from "../../../../../../../desktop/shared/localModelLicenses";
+import { MINIMAX_H3_SPEEDUPS } from "../../../../../../../desktop/shared/minimaxH3Speedups";
 
 import { LocalModelSettingsPanel } from "./LocalModelSettingsPanel";
 
@@ -83,7 +84,7 @@ describe("LocalModelSettingsPanel", () => {
     await user.click(screen.getByRole("button", { name: /Component/ }));
     const ready = await screen.findByRole("option", { name: /^Video VAE/ });
     const missing = screen.getByRole("option", { name: /^Audio VAE/ });
-    const failed = screen.getByRole("option", { name: /^Workflow LoRA/ });
+    const failed = screen.getByRole("option", { name: /^Speedup LoRA/ });
     expect(
       within(ready).getByLabelText(
         i18n.t("localSettings.statusMark.ready", { label: "Video VAE" })
@@ -91,7 +92,7 @@ describe("LocalModelSettingsPanel", () => {
     ).toBeInTheDocument();
     for (const [option, label] of [
       [missing, "Audio VAE"],
-      [failed, "Workflow LoRA"]
+      [failed, "Speedup LoRA"]
     ] as const) {
       expect(
         within(option).getByLabelText(
@@ -363,6 +364,93 @@ describe("LocalModelSettingsPanel", () => {
       within(formatButton.parentElement!).getByText("Model format check passed")
     ).toBeVisible();
   });
+  it("rechecks the speedup LoRA in use without reselecting its file", async () => {
+    const check = vi.spyOn(fixture.api, "check");
+    const save = vi.spyOn(fixture.api, "save");
+    const snapshot = await fixture.api.inspect({ model: "minimax" });
+    const speedup = snapshot.components.find(({ role }) => role === "lora")!;
+    mount();
+    await screen.findByLabelText("Model variant");
+    await selectModel("MiniMax H3");
+    await userEvent.click(screen.getByRole("button", { name: /Component/ }));
+    await userEvent.click(
+      await screen.findByRole("option", { name: /^Speedup LoRA/ })
+    );
+    expect(
+      screen.getByText(`Current file: ${speedup.selectedFile}`)
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Check model format" })
+    );
+    expect(await screen.findByText("Model format check passed")).toBeVisible();
+    expect(check).toHaveBeenCalledExactlyOnceWith({
+      endpoint: snapshot.endpoint,
+      model: "minimax",
+      role: "lora",
+      action: "compatibility",
+      filename: speedup.selectedFile
+    });
+    expect(save).not.toHaveBeenCalled();
+  });
+  it("marks an installed PDD preset and targets it when its format check is inconclusive", async () => {
+    const pdd = MINIMAX_H3_SPEEDUPS.pdd_acc_8_step.filename;
+    const inspect = fixture.api.inspect;
+    vi.spyOn(fixture.api, "inspect").mockImplementation(async (request) => {
+      const snapshot = await inspect(request);
+      if (request.model === "minimax") {
+        const lora = snapshot.components.find((item) => item.role === "lora")!;
+        lora.choices.push({
+          ...lora.choices[0]!,
+          filename: pdd,
+          isInstalled: true,
+          hasPassedModelCheck: false,
+          formatCheckOutcome: "inconclusive"
+        });
+      }
+      return snapshot;
+    });
+    const check = vi.spyOn(fixture.api, "check").mockResolvedValue({
+      status: "unknown",
+      message: "Test this candidate with the selected base model."
+    });
+    const save = vi.spyOn(fixture.api, "save");
+    mount();
+    await screen.findByLabelText("Model variant");
+    await selectModel("MiniMax H3");
+    await userEvent.click(screen.getByRole("button", { name: /Component/ }));
+    await userEvent.click(
+      await screen.findByRole("option", { name: /^Speedup LoRA/ })
+    );
+    const list = await openFileList();
+    const option = within(list).getByRole("option", {
+      name: /PDD Accelerator/
+    });
+    expect(
+      within(option).getByLabelText(
+        i18n.t("localSettings.statusMark.ready", {
+          label: i18n.t("modelSettings.fileInstalled", { file: pdd })
+        })
+      )
+    ).toBeVisible();
+    await userEvent.click(option);
+    await screen.findByText(
+      "Test this candidate with the selected base model."
+    );
+    expect(screen.getByText(`Selected for checking: ${pdd}`)).toBeVisible();
+    expect(screen.getByText("Model format check inconclusive")).toBeVisible();
+    check.mockClear();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Check model format" })
+    );
+    expect(check).toHaveBeenCalledExactlyOnceWith({
+      endpoint: "http://127.0.0.1:8188",
+      action: "compatibility",
+      model: "minimax",
+      role: "lora",
+      filename: pdd
+    });
+    expect(save).not.toHaveBeenCalled();
+  });
   const mockMissingRecommendedFileDownload = () => {
     let isRecommendedFileDownloaded = false;
     const inspect = fixture.api.inspect;
@@ -445,6 +533,54 @@ describe("LocalModelSettingsPanel", () => {
     expect(
       screen.getByText("Current file: custom-main.gguf")
     ).toBeInTheDocument();
+  });
+  it("downloads the missing Pika 4-step choice while the installed 8-step file stays active", async () => {
+    const filename = MINIMAX_H3_SPEEDUPS.pika_flex_4_step.filename;
+    const hdFilename = MINIMAX_H3_SPEEDUPS.pika_flex_8_step.filename;
+    let installed = false;
+    const downloadRequirement = vi.fn(async () => {
+      installed = true;
+      return { outcome: "saved", savedTo: filename };
+    });
+    Object.assign(window.mago, {
+      localSetup: {
+        downloadRequirement,
+        acceptedModelLicenseRepos: async () =>
+          LOCAL_MODEL_LICENSES.map((license) => license.huggingFaceRepo)
+      }
+    });
+    const inspect = fixture.api.inspect;
+    vi.spyOn(fixture.api, "inspect").mockImplementation(async (request) => {
+      const snapshot = await inspect(request);
+      if (request.model === "minimax") {
+        const lora = snapshot.components.find((item) => item.role === "lora")!;
+        lora.choices.push({
+          ...lora.choices[0]!,
+          filename,
+          isInstalled: installed,
+          path: installed ? filename : null,
+          sourceUrl: `https://example.test/${filename}`
+        });
+      }
+      return snapshot;
+    });
+    mount();
+    await screen.findByLabelText("Model variant");
+    await selectModel("MiniMax H3");
+    await userEvent.click(screen.getByRole("button", { name: /Component/ }));
+    await userEvent.click(
+      await screen.findByRole("option", { name: /^Speedup LoRA/ })
+    );
+    expect(
+      screen.queryByRole("button", { name: "Download..." })
+    ).not.toBeInTheDocument();
+    await selectFile(i18n.t("script_project.h3_speedups.pika_flex_4_step"));
+    await downloadRecommendedFile();
+    expect(downloadRequirement).toHaveBeenCalledExactlyOnceWith(filename, {
+      endpoint: "http://127.0.0.1:8188",
+      replaceExistingNodePackIn: undefined
+    });
+    expect(screen.getByText(`Current file: ${hdFilename}`)).toBeVisible();
   });
   it("reverts without a check when the recommended file is installed with different casing", async () => {
     const lowercaseRecommendedFilename = "qwen3.8-27b-ud-q3_k_xl.gguf";
@@ -603,7 +739,7 @@ describe("LocalModelSettingsPanel", () => {
       )
     );
   });
-  it("offers the wizard installer and restart for missing MagoNodes, with file selection before load settings", async () => {
+  it("keeps LTX upscaling warnings out of Model Settings", async () => {
     const inspect = fixture.api.inspect;
     vi.spyOn(fixture.api, "inspect").mockImplementation(async (request) => ({
       ...(await inspect(request)),
@@ -617,37 +753,9 @@ describe("LocalModelSettingsPanel", () => {
         }
       ]
     }));
-    const downloadRequirement = vi.fn(async () => ({
-      outcome: "saved",
-      savedTo: "D:/ComfyUI/custom_nodes/ComfyUI-MagoNodes"
-    }));
-    Object.defineProperty(window, "mago", {
-      configurable: true,
-      value: {
-        models: fixture.api,
-        localSetup: { downloadRequirement },
-        comfy: {
-          restartStatus: async () => ({
-            restartMethod: "manager",
-            runningOrQueuedRenderCount: 0
-          })
-        }
-      }
-    });
     mount();
-    const card = await screen.findByTestId("missing-model-nodes");
-    expect(card).toHaveTextContent("LtxTiledSamplerPatch");
-    await userEvent.click(
-      within(card).getByRole("button", { name: "Download and install..." })
-    );
-    expect(
-      await within(card).findByRole("button", { name: "Restart ComfyUI" })
-    ).toBeVisible();
-    expect(downloadRequirement).toHaveBeenCalledWith("LtxTiledSamplerPatch", {
-      endpoint: "http://127.0.0.1:8188",
-      replaceExistingNodePackIn: undefined
-    });
-    const files = screen.getByText("Change file or variant");
+    const files = await screen.findByText("Change file or variant");
+    expect(screen.queryByText(/LtxTiledSamplerPatch/)).not.toBeInTheDocument();
     expect(
       files.compareDocumentPosition(screen.getByText("Load settings")) &
         Node.DOCUMENT_POSITION_FOLLOWING

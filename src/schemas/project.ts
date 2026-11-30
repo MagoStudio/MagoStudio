@@ -7,10 +7,6 @@ import {
 } from "@/schemas/scriptProject";
 import { ShotSchema } from "@/schemas/shot";
 
-const LOCAL_H3_FAST_STEPS = 3;
-const LOCAL_H3_BASELINE_STEPS = 4;
-const LOCAL_H3_QUALITY_STEPS = 8;
-
 const FolderItemSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -71,13 +67,12 @@ export const ProjectSchema = z.object({
     output_size: z.array(z.number()).optional(),
     shot_frames: z.number().optional(),
     shot_quality_retries: z.number().optional(),
+    local_h3_speedup: z.string().optional(),
     local_h3_steps: z
-      .union([
-        z.literal(LOCAL_H3_FAST_STEPS),
-        z.literal(LOCAL_H3_BASELINE_STEPS),
-        z.literal(LOCAL_H3_QUALITY_STEPS)
-      ])
-      .optional(),
+      .union([z.number(), z.string().regex(/^\d+$/)])
+      .pipe(z.coerce.number<string | number>().int().positive())
+      .optional()
+      .catch(undefined),
     local_h3_legacy_workflow: z.boolean().optional(),
     local_h3_text_encoder: z.enum(["heretic", "vanilla"]).optional(),
     // Keep projects written by builds with newer H3 workflows readable. The

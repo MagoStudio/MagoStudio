@@ -19,7 +19,7 @@ const videoVae = missingModel("minimax_h3_video_vae_fp16.safetensors");
 const audioVae = missingModel("minimax_h3_audio_vae_fp32.safetensors");
 const everyRestrictiveRepo = [
   "Comfy-Org/MiniMax-H3",
-  "alibaba-pai/MiniMax-H3-Acc-LoRAs",
+  "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
   "Alissonerdx/Minimax-H3-ComfyUI",
   "akatz-ai/MiniMax-H3-Character-Swap-LoRA",
   "Cseti/MiniMax-H3_Ref2VA-LoRA-CrossView-Warp_v1",
@@ -45,7 +45,7 @@ const installBridge = (models: (typeof videoVae)[]) =>
           ready: false,
           nodes: [],
           models,
-          highQuality: [],
+          optionalStepLoras: [],
           optional: [],
           vfxLoras: []
         })
@@ -123,6 +123,30 @@ const unavailableAt = (requestedEndpoint: string) => ({
 });
 
 describe("ComfyUI connection check", () => {
+  it("omits the unused LTX workflow from setup requirements", async () => {
+    Object.assign(window.mago.comfy, {
+      scriptSetupStatus: async () => ({
+        ready: false,
+        nodes: [],
+        models: [videoVae],
+        optionalStepLoras: [],
+        vfxLoras: [],
+        optional: [
+          {
+            id: "ltx-upscale-nodes",
+            title: "LTX video upscaling",
+            requirements: [
+              { ...outdatedNodePack, name: "LtxTiledSamplerPatch" }
+            ]
+          }
+        ]
+      })
+    });
+    const screen = await openMissingModelList();
+    expect(screen.queryByText(/LtxTiledSamplerPatch/i)).toBeNull();
+    expect(screen.queryByText(/LTX video upscaling/i)).toBeNull();
+  });
+
   it("checks the saved URL on open without saving it, and hides the save button until connected", async () => {
     const save = vi.fn();
     Object.assign(window.mago.comfy, {
@@ -151,7 +175,7 @@ describe("ComfyUI connection check", () => {
         ready: true,
         nodes: [],
         models: [],
-        highQuality: [],
+        optionalStepLoras: [],
         optional: [],
         vfxLoras: []
       })
@@ -315,7 +339,7 @@ describe("model license notice on a ComfyUI model download", () => {
         ready: false,
         nodes: [],
         models: [videoVae, audioVae],
-        highQuality: [],
+        optionalStepLoras: [],
         optional: [],
         vfxLoras: []
       })
@@ -333,7 +357,7 @@ describe("model license notice on a ComfyUI model download", () => {
       ready: false,
       nodes: [],
       models: [{ ...videoVae, status: "installed" }, audioVae],
-      highQuality: [],
+      optionalStepLoras: [],
       optional: [],
       vfxLoras: []
     });
@@ -351,7 +375,7 @@ describe("model license notice on a ComfyUI model download", () => {
       ready: false,
       nodes: [],
       models: [videoVae],
-      highQuality: [],
+      optionalStepLoras: [],
       optional: [],
       vfxLoras: []
     }));
@@ -379,7 +403,11 @@ describe("model license notice on a ComfyUI model download", () => {
     fireEvent.click(screen.getByRole("button", { name: /Download\.\.\./ }));
 
     await screen.findByText("Model licenses");
-    expect(screen.getByText("MiniMax H3 8-step LoRA")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Pika H3 Flex Turbo LoRAs (2 step draft, 4 step turbo, 8 step HD)"
+      )
+    ).toBeInTheDocument();
     expect(screen.queryByText("MiniMax H3")).not.toBeInTheDocument();
     expect(downloadRequirement).not.toHaveBeenCalled();
   });
@@ -435,7 +463,7 @@ describe("updating an installed node pack from the ComfyUI dialog", () => {
         ready: false,
         nodes: [outdatedNodePack],
         models: [],
-        highQuality: [],
+        optionalStepLoras: [],
         optional: [],
         vfxLoras: []
       })

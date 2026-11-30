@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultModelPreferences } from "../../shared/defaultModelPreferences";
 import { LOCAL_MODEL_DEFINITIONS } from "../../shared/localModelDefinitions";
+import { MINIMAX_H3_SPEEDUPS } from "../../shared/minimaxH3Speedups";
 import type { EndpointModelSettings } from "../../shared/modelSettings";
 import { probeComfyRenderModel } from "../imageRenders/comfyModelValidation";
 import { listModelGroupItems } from "../localSetup/listModelGroupItems";
@@ -16,25 +17,31 @@ import { configureModelRuntimeHooks } from "./modelRuntimeHooks";
 describe("configured model readiness", () => {
   let settings: EndpointModelSettings;
   let files: string[];
+  let binding:
+    | { filename: string; preset: "pdd_acc_8_step" | "pika_flex_8_step" }
+    | undefined;
   let customText: string | null;
   const endpoint = "http://127.0.0.1:8188";
   beforeEach(() => {
     settings = { models: {}, memoryPolicy: "auto" };
     customText = null;
+    binding = undefined;
     files = LOCAL_MODEL_DEFINITIONS.flatMap((definition) =>
       definition.variants.flatMap((variant) =>
         variant.components.map((component) => component.filename)
       )
     );
     configureModelRuntimeHooks({
-      prepare: async (_endpoint, graph) =>
+      miniMaxSpeedupBinding: async () => binding,
+      prepare: async (_endpoint, graph, preserveSpeedup) =>
         applyModelGraphSettings(
           graph,
           settings,
           "qwen38-27b-q3",
           0,
           undefined,
-          { encoderCpu: true, tiledDecode: true }
+          { encoderCpu: true, tiledDecode: true },
+          preserveSpeedup
         ),
       observe: async () => {},
       refreshHostIfLastSeenOffline: async () => {},
@@ -100,6 +107,57 @@ describe("configured model readiness", () => {
         .mocked(fetch)
         .mock.calls.some(
           ([url]) => typeof url === "string" && url.endsWith("/UnetLoaderGGUF")
+        )
+    ).toBe(false);
+  });
+  it.each(["pdd_acc_8_step", "pika_flex_8_step"] as const)(
+    "checks the exact inherited %s file without requiring Pika HD",
+    async (preset) => {
+      binding = { filename: "custom/speedup.safetensors", preset };
+      files = files.filter(
+        (name) => name !== MINIMAX_H3_SPEEDUPS.pika_flex_8_step.filename
+      );
+      files.push("other/speedup.safetensors");
+      expect((await probeScriptSetup(endpoint)).configuredSpeedup?.ready).toBe(
+        false
+      );
+      files.push(binding.filename);
+      expect((await probeScriptSetup(endpoint)).configuredSpeedup).toEqual({
+        filename: binding.filename,
+        ready: true
+      });
+    }
+  );
+  it("checks the PDD file and loader only when PDD is selected", async () => {
+    const pdd = MINIMAX_H3_SPEEDUPS.pdd_acc_8_step.filename;
+    const preferences = defaultModelPreferences("int8");
+    preferences.bindings["int8:lora"] = pdd;
+    settings.models.minimax = preferences;
+    const missing = await probeComfyRenderModel(endpoint, "minimax_h3_local");
+    expect(missing.missingModels).toContain(pdd);
+    files.push(pdd);
+    expect(
+      (await probeComfyRenderModel(endpoint, "minimax_h3_local")).ready
+    ).toBe(true);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([url]) =>
+            typeof url === "string" && url.endsWith("/MiniMaxH3PDDAccApply")
+        )
+    ).toBe(true);
+    delete preferences.bindings["int8:lora"];
+    vi.mocked(fetch).mockClear();
+    expect(
+      (await probeComfyRenderModel(endpoint, "minimax_h3_local")).ready
+    ).toBe(true);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([url]) =>
+            typeof url === "string" && url.endsWith("/MiniMaxH3PDDAccApply")
         )
     ).toBe(false);
   });

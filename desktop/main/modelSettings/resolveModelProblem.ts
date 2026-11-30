@@ -1,13 +1,20 @@
 import type { ModelOperationResult } from "../../shared/modelSettings";
 
 export const resolveModelProblem = (
-  component?: ModelOperationResult,
-  model?: ModelOperationResult
+  model: ModelOperationResult | undefined,
+  mainFile: ModelOperationResult | null | undefined
 ): ModelOperationResult | null => {
-  if (!component) return model ?? null;
-  if (!model || !["error", "mismatch", "unsupported"].includes(model.status))
-    return component;
+  // Older builds also copied file load results into the model-wide slot.
+  if (
+    !model ||
+    model.details?.action === "load" ||
+    !["error", "mismatch", "unsupported"].includes(model.status)
+  )
+    return null;
   const recordedAt = (result: ModelOperationResult) =>
     Date.parse(String(result.details?.recordedAt)) || 0;
-  return recordedAt(model) >= recordedAt(component) ? model : component;
+  return mainFile?.status === "success" &&
+    recordedAt(mainFile) > recordedAt(model)
+    ? null
+    : model;
 };

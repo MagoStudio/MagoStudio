@@ -3,6 +3,23 @@ import { describe, expect, it } from "vitest";
 import { buildMiniMaxH3RenderRequest } from "./buildMiniMaxH3RenderRequest";
 
 describe("buildMiniMaxH3RenderRequest", () => {
+  it.each([
+    ["hd", "pika_flex_8_step", 8],
+    ["turbo", "pika_flex_4_step", 4],
+    ["draft", "pika_flex_2_step", 2],
+    ["high", "pdd_acc_8_step", 8],
+    ["medium", "minimax_turbo_4_step", 4]
+  ])("restores the saved %s preset", (quality, speedup, steps) => {
+    expect(
+      buildMiniMaxH3RenderRequest({
+        settings: { h3_quality: quality },
+        durationSeconds: 5,
+        referenceImagePaths: [],
+        sourceVideoPath: "source.mp4",
+        doesSourceVideoHaveAudio: false
+      })
+    ).toMatchObject({ speedup, steps });
+  });
   it("reads the panel settings into a render request", () => {
     expect(
       buildMiniMaxH3RenderRequest({
@@ -10,7 +27,7 @@ describe("buildMiniMaxH3RenderRequest", () => {
           prompt: "add fire",
           width: 720,
           height: 1280,
-          h3_quality: "medium",
+          h3_quality: "turbo",
           use_video_audio: false,
           seed: 9,
           vfx_mode: "vfx_edit",
@@ -27,7 +44,8 @@ describe("buildMiniMaxH3RenderRequest", () => {
       width: 720,
       height: 1280,
       durationSeconds: 5,
-      quality: "medium",
+      steps: 4,
+      speedup: "pika_flex_4_step",
       referenceImagePaths: ["edited.png"],
       referenceVideoPath: "source.mp4",
       useReferenceVideoAudio: false,

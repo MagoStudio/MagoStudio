@@ -2,6 +2,8 @@ import { useToast } from "@store/useToast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
+import { type MiniMaxH3Speedup } from "../../../../../desktop/shared/minimaxH3Speedups";
+import type { MiniMaxH3StepLoraSteps } from "../../../../../desktop/shared/minimaxH3StepLoras";
 import { isLocalShotsSetupReady } from "../utils/isLocalShotsSetupReady";
 
 export const useConfirmLocalShotsSetupBeforeRender = () => {
@@ -9,7 +11,9 @@ export const useConfirmLocalShotsSetupBeforeRender = () => {
   const queryClient = useQueryClient();
   const { showErrorToast } = useToast();
   const confirmation = useMutation({
-    mutationFn: async (steps: number) =>
+    mutationFn: async (
+      steps: MiniMaxH3StepLoraSteps | MiniMaxH3Speedup | "model_settings"
+    ) =>
       isLocalShotsSetupReady(
         await window.mago.comfy.scriptSetupStatus({ forceRefresh: true }),
         steps
@@ -24,7 +28,9 @@ export const useConfirmLocalShotsSetupBeforeRender = () => {
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: ["local-script-setup"] })
   });
-  const confirmLocalShotsSetupBeforeRender = async (steps: number) => {
+  const confirmLocalShotsSetupBeforeRender = async (
+    steps: MiniMaxH3StepLoraSteps | MiniMaxH3Speedup | "model_settings"
+  ) => {
     try {
       return await confirmation.mutateAsync(steps);
     } catch {

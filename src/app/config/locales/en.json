@@ -7,6 +7,10 @@
     "existingComfy": {
       "title": "Using your own ComfyUI",
       "checking": "Checking ComfyUI and setup…",
+      "speedups": {
+        "title": "Optional speedup LoRAs",
+        "description": "For an existing ComfyUI installation, 8-step HD is enough to render. Add 2-step Draft or 4-step Turbo for faster renders."
+      },
       "vfxLoras": {
         "title": "Optional: MiniMax H3 VFX LoRAs",
         "description": "VFX edit, Head swap, Character swap and Style transfer each load their own LoRA. Download every missing one into one folder in a single step.",
@@ -72,7 +76,7 @@
       "groups": {
         "minimal": {
           "name": "Minimal",
-          "description": "ComfyUI, MiniMax H3 video, its high-quality and VFX LoRAs, and Qwen3-VL captioning."
+          "description": "ComfyUI, MiniMax H3 video with all three Pika Flex speedups and VFX LoRAs, and Qwen3-VL captioning."
         },
         "local-llm": {
           "name": "Local LLM",
@@ -3224,16 +3228,13 @@
       "label": "Flux 2 Klein 9B Q8 (Local)"
     },
     "local_h3_steps_input": {
-      "label": "Local H3 render preset"
-    },
-    "local_h3_steps_3": {
-      "label": "H3 · 3 steps"
+      "label": "MiniMax H3 speed"
     },
     "local_h3_steps_4": {
-      "label": "H3 · 4 steps"
+      "label": "4 step turbo"
     },
     "local_h3_steps_8": {
-      "label": "H3 · 8 steps"
+      "label": "8 step HD"
     },
     "local_h3_legacy_workflow_toggle": {
       "label": "Legacy KSampler"
@@ -3695,6 +3696,20 @@
       "label": "Panels",
       "value_one": "{{count}} panel",
       "value_other": "{{count}} panels"
+    },
+    "local_h3_steps_2": {
+      "label": "2 step draft"
+    },
+    "local_h3_steps_not_installed": {
+      "label": "Not installed"
+    },
+    "h3_speedups": {
+      "model_settings": "Model Settings · {{filename}}",
+      "pika_flex_2_step": "Pika Flex Lite R32 · 2 steps",
+      "pika_flex_4_step": "Pika Flex · 4 steps",
+      "pika_flex_8_step": "Pika Flex · 8 steps",
+      "minimax_turbo_4_step": "MiniMax Turbo · 4 steps (deprecated)",
+      "pdd_acc_8_step": "PDD Accelerator · 8 steps (deprecated)"
     }
   },
   "bulk_rendering": {
@@ -5763,6 +5778,7 @@
       "lora": "Workflow LoRA"
     },
     "currentFile": "Current file: {{file}}",
+    "selectedFile": "Selected for checking: {{file}}",
     "selectExistingFile": "Select an installed file",
     "file": "Existing model file",
     "testCandidate": "Test candidate load",
@@ -5842,6 +5858,8 @@
     "missingWorkflowNodesHint": "{{model}} cannot run until these nodes are installed. Install them and restart ComfyUI.",
     "llamaCppPackageMissing": "llama.cpp (llama-cpp-python) is not installed in ComfyUI's Python, so this model cannot run. Use Repair GPU runtime below to install it.",
     "missingNodeNames": "Missing nodes: {{names}}",
-    "updateComfyUi": "Update ComfyUI"
+    "updateComfyUi": "Update ComfyUI",
+    "speedup": "Speedup LoRA",
+    "speedupChoices": "Speedup choices"
   }
 }

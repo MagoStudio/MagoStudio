@@ -12,6 +12,10 @@ import { Popover } from "react-aria-components/Popover";
 import { Select, SelectValue } from "react-aria-components/Select";
 import { useTranslation } from "react-i18next";
 
+import {
+  findMiniMaxH3Speedup,
+  isDeprecatedH3Speedup
+} from "../../../../../../../desktop/shared/minimaxH3Speedups";
 import type {
   ModelFileChoice,
   RecommendedModelFile
@@ -44,39 +48,45 @@ export const ModelFileSelect = ({
     choices,
     recommendedFile
   );
-  const areFileNodesMissing = (filename: string) =>
-    choices.some(
-      (choice) => choice.filename === filename && choice.missingNodes.length > 0
-    );
-  const isLocalFileChecked = (filename: string) =>
-    localFiles.some(
-      (file) => file.filename === filename && file.hasPassedModelCheck
-    );
   const renderFileLabel = (filename: string) => {
+    const speedup = findMiniMaxH3Speedup(filename);
+    const file = choices.find((choice) => choice.filename === filename);
     const isRecommendedFile = filename === recommendedFile.filename;
-    const isRecommendedFileInstalled =
-      isRecommendedFile && recommendedFile.isInstalled;
-    const isRecommendedFileMissing =
-      isRecommendedFile && !recommendedFile.isInstalled;
+    const installed = isRecommendedFile
+      ? recommendedFile.isInstalled
+      : file?.isInstalled;
+    const showInstalledMark =
+      (isRecommendedFile || !!speedup) && installed === true;
     const hasGreenCheck =
-      (isRecommendedFileInstalled || isLocalFileChecked(filename)) &&
-      !areFileNodesMissing(filename);
+      (showInstalledMark || file?.hasPassedModelCheck) &&
+      installed !== false &&
+      !file?.missingNodes.length &&
+      file?.loadTestOutcome !== "failed" &&
+      file?.formatCheckOutcome !== "failed";
+    const checkLabel = hasGreenCheck
+      ? t(
+          showInstalledMark
+            ? "modelSettings.fileInstalled"
+            : "modelSettings.filePassedCheck",
+          { file: filename }
+        )
+      : undefined;
     return (
-      <span className="flex min-w-0 items-center gap-2">
-        {hasGreenCheck && (
-          <SettingsStatusMark
-            ready
-            label={
-              isRecommendedFile
-                ? t("modelSettings.fileInstalled", { file: filename })
-                : t("modelSettings.filePassedCheck", { file: filename })
-            }
-          />
-        )}
-        <Text component="span" variant="sm" className="min-w-0 break-all">
-          {filename}
+      <span className="flex min-w-0 items-center gap-2" title={checkLabel}>
+        {checkLabel && <SettingsStatusMark ready label={checkLabel} />}
+        <Text
+          component="span"
+          variant="sm"
+          color={
+            speedup && isDeprecatedH3Speedup(speedup)
+              ? "glyph-secondary"
+              : "glyph-primary"
+          }
+          className="min-w-0 break-all"
+        >
+          {speedup ? t(`script_project.h3_speedups.${speedup}`) : filename}
         </Text>
-        {isRecommendedFileMissing && (
+        {installed === false && (
           <Text component="span" variant="2xs" color="glyph-warning">
             {t("modelSettings.notInstalled")}
           </Text>
@@ -127,7 +137,11 @@ export const ModelFileSelect = ({
             <ListBoxSection>
               <Header className={sectionHeaderClassName}>
                 <Text variant="2xs" color="glyph-tertiary">
-                  {t("modelSettings.localFilesSection")}
+                  {t(
+                    findMiniMaxH3Speedup(recommendedFile.filename)
+                      ? "modelSettings.speedupChoices"
+                      : "modelSettings.localFilesSection"
+                  )}
                 </Text>
               </Header>
               {localFiles.map((file) => (

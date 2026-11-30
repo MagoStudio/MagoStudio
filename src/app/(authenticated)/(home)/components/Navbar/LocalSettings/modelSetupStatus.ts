@@ -16,6 +16,7 @@ export const modelSetupStatus = (
   snapshot?: ModelSettingsSnapshot
 ): boolean | null => {
   if (!snapshot) return null;
+  if (snapshot.modelProblem) return false;
   if (
     snapshot.components.some(
       ({ problem }) =>

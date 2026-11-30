@@ -5,9 +5,18 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 import { defaultModelPreferences } from "../../shared/defaultModelPreferences";
-import { findFilenameIgnoringCase } from "../../shared/findFilenameIgnoringCase";
+import {
+  findFilenameIgnoringCase,
+  modelBasename
+} from "../../shared/findFilenameIgnoringCase";
 import { LOCAL_MODEL_DEFINITIONS } from "../../shared/localModelDefinitions";
 import { LOCAL_MODEL_BUNDLES } from "../../shared/localModelManifest";
+import {
+  LEGACY_H3_SPEEDUP_DOWNLOADS,
+  MINIMAX_H3_SPEEDUPS,
+  findMiniMaxH3Speedup,
+  configuredMiniMaxSpeedup
+} from "../../shared/minimaxH3Speedups";
 import type {
   EndpointModelSettings,
   ModelCheckRequest,
@@ -20,6 +29,7 @@ import type {
 } from "../../shared/modelSettings";
 import { resolveModelVariant } from "../../shared/resolveModelVariant";
 import { asRecord } from "../comfy/asRecord";
+import { comboChoices } from "../comfy/comboChoices";
 import { ComfyClient } from "../comfy/ComfyClient";
 import type { ComfyGraph } from "../comfy/comfyGraph";
 import { normalizeComfyEndpoint } from "../comfy/normalizeComfyEndpoint";
@@ -31,7 +41,10 @@ import { probeHardware } from "../localSetup/probeHardware";
 import { inferSetupFolders } from "../localSetup/setupDestinations";
 import { resolveAppFolder } from "../resolveAppFolder";
 
-import { applyModelGraphSettings } from "./applyModelGraphSettings";
+import {
+  applyModelGraphSettings,
+  matchesWorkflowModel
+} from "./applyModelGraphSettings";
 import { findComfyNodeRequirement } from "./findComfyNodeRequirement";
 import { findNewestRecordedResult } from "./findNewestRecordedResult";
 import { listModelTypeWorkflowNodes } from "./listModelTypeWorkflowNodes";
@@ -63,13 +76,22 @@ const aliases: Record<string, string[]> = {
 };
 const sameComputer = (endpoint: string) =>
   ["localhost", "127.0.0.1", "[::1]"].includes(new URL(endpoint).hostname);
+const modelExtension = /\.(safetensors|gguf|ckpt|pth|pt|bin|onnx)$/i;
 const manifests = LOCAL_MODEL_BUNDLES.flatMap((bundle) => bundle.files);
 const findManifestFileByFilename = (filename: string) =>
   manifests.find(
     (model) =>
       model.targetPath.split("/").pop()?.toLowerCase() ===
-      filename.toLowerCase()
+      modelBasename(filename).toLowerCase()
   );
+const modelFileMetadata = (filename: string) => {
+  const preset = findMiniMaxH3Speedup(filename);
+  return (
+    findManifestFileByFilename(filename) ??
+    (preset &&
+      LEGACY_H3_SPEEDUP_DOWNLOADS.get(MINIMAX_H3_SPEEDUPS[preset].filename))
+  );
+};
 const operationKey = (
   model: string,
   variant: string,
@@ -169,13 +191,14 @@ export class ModelSettingsService {
       const prior = await this.store.endpoint(endpoint);
       const categories = { ...prior.host?.categories, ...folders.categories };
       const files: Record<string, string[]> = {};
-      for (const category of new Set(
-        LOCAL_MODEL_DEFINITIONS.flatMap((model) =>
+      for (const category of new Set([
+        "pdd_acc",
+        ...LOCAL_MODEL_DEFINITIONS.flatMap((model) =>
           model.variants.flatMap((variant) =>
             variant.components.map((component) => component.category)
           )
         )
-      )) {
+      ])) {
         const advertised = await client
           .getJson(`/models/${encodeURIComponent(category)}`)
           .catch(() => null);
@@ -184,15 +207,21 @@ export class ModelSettingsService {
               (value): value is string => typeof value === "string"
             )
           : [];
-        if (sameComputer(endpoint))
-          for (const root of (aliases[category] ?? [category]).flatMap(
-            (key) => categories[key] ?? []
-          ))
+        if (sameComputer(endpoint)) {
+          const roots = new Set(
+            (aliases[category] ?? [category]).flatMap(
+              (key) => categories[key] ?? []
+            )
+          );
+          if (folders.root)
+            roots.add(path.join(folders.root, "models", category));
+          for (const root of roots)
             names.push(
               ...(await readdir(root, { recursive: true }).catch(() => []))
                 .filter((name) => /\.(gguf|safetensors)$/i.test(name))
                 .map((name) => name.replaceAll("\\", "/"))
             );
+        }
         files[category] = [...new Set(names)].slice(0, MAX_INVENTORY_FILES);
       }
       await this.store.update(endpoint, (current) => ({
@@ -221,28 +250,49 @@ export class ModelSettingsService {
   }
 
   private async preferences(endpoint: string): Promise<EndpointModelSettings> {
-    return (
-      (await this.store.endpoint(endpoint)).settings ?? {
-        models: {},
-        memoryPolicy: "auto"
+    const saved: EndpointModelSettings = (await this.store.endpoint(endpoint))
+      .settings ?? { models: {}, memoryPolicy: "auto" };
+    const minimax = saved.models.minimax;
+    if (!minimax?.bindings["int8:accelerator"]) return saved;
+    const { "int8:accelerator": accelerator, ...bindings } = minimax.bindings;
+    return {
+      ...saved,
+      models: {
+        ...saved.models,
+        minimax: {
+          ...minimax,
+          miniMaxPddFilename: accelerator,
+          bindings: { "int8:lora": accelerator, ...bindings }
+        }
       }
-    );
+    };
   }
 
   private async filePath(
     endpoint: string,
     component: ModelComponentDefinition,
-    filename: string
+    filename: string,
+    pddFilename?: string,
+    cachedHost?: CachedModelHost,
+    resolveInventory = true
   ): Promise<string | null> {
     if (!sameComputer(endpoint)) return null;
-    const host = (await this.store.endpoint(endpoint)).host;
-    const roots = (aliases[component.category] ?? [component.category]).flatMap(
+    const host = cachedHost ?? (await this.store.endpoint(endpoint)).host;
+    const category =
+      component.role === "lora" &&
+      configuredMiniMaxSpeedup(filename, pddFilename) === "pdd_acc_8_step"
+        ? "pdd_acc"
+        : component.category;
+    const roots = (aliases[category] ?? [category]).flatMap(
       (category) => host?.categories[category] ?? []
     );
-    if (host?.root)
-      roots.push(path.join(host.root, "models", component.category));
+    if (host?.root) roots.push(path.join(host.root, "models", category));
+    const relativeName =
+      (resolveInventory &&
+        findFilenameIgnoringCase(host?.files[category] ?? [], filename)) ||
+      filename;
     for (const root of roots) {
-      const candidate = path.resolve(root, filename);
+      const candidate = path.resolve(root, relativeName.replaceAll("\\", "/"));
       const relative = path.relative(path.resolve(root), candidate);
       if (relative.startsWith("..") || path.isAbsolute(relative)) continue;
       if ((await stat(candidate).catch(() => null))?.isFile()) return candidate;
@@ -256,6 +306,10 @@ export class ModelSettingsService {
     const device =
       asRecord(inputs?.optional)?.device ?? asRecord(inputs?.required)?.device;
     const tiled = asRecord(asRecord(objects.VAEDecodeTiled)?.input);
+    const attentionOptions = comboChoices(
+      objects.ModelAttentionBackend,
+      "attention"
+    );
     const tiledDecodeInputs: Record<string, unknown> = {};
     for (const [key, value] of Object.entries({
       ...asRecord(tiled?.required),
@@ -267,6 +321,10 @@ export class ModelSettingsService {
         tiledDecodeInputs[key] = options.default;
     }
     return {
+      miniMaxAttentionBackend: [
+        "comfy kitchen attention",
+        "pytorch attention"
+      ].find((backend) => attentionOptions.includes(backend)),
       encoderCpu:
         Array.isArray(device) &&
         Array.isArray(device[0]) &&
@@ -298,54 +356,97 @@ export class ModelSettingsService {
     );
     const components = await Promise.all(
       variant.components.map(async (component) => {
-        const selectedFile =
-          preferences.bindings[`${variant.id}:${component.role}`] ??
-          component.filename;
+        const host = this.hosts.get(endpoint);
+        const isSpeedup =
+          definition.id === "minimax" && component.role === "lora";
+        const ordinaryFiles = [
+          ...comboChoices(host?.objects[component.loader], component.input),
+          ...(stored.host?.files[component.category] ?? [])
+        ];
+        const pddFiles = isSpeedup
+          ? [
+              ...comboChoices(host?.objects.MiniMaxH3PDDAccApply, "pdd_file"),
+              ...(stored.host?.files.pdd_acc ?? [])
+            ]
+          : [];
+        const normalizePath = (name: string) => name.replaceAll("\\", "/");
+        const ordinaryNames = new Set(ordinaryFiles.map(normalizePath));
+        const pddOnly = new Set(
+          pddFiles.map(normalizePath).filter((name) => !ordinaryNames.has(name))
+        );
         const loaderForFile = (filename: string) =>
           selectComfyLoaderForModelFile({
             component,
             filename,
+            pddFilename:
+              pddOnly.has(normalizePath(filename)) &&
+              !findMiniMaxH3Speedup(filename)
+                ? filename
+                : preferences.miniMaxPddFilename,
             runtime: definition.runtime
           });
-        const host = this.hosts.get(endpoint);
+        const wantedFile =
+          preferences.bindings[`${variant.id}:${component.role}`] ??
+          component.filename;
+        const wantedLoader = loaderForFile(wantedFile);
+        const availableFiles = isSpeedup
+          ? [
+              ...ordinaryFiles.filter(
+                (name) => loaderForFile(name) !== "MiniMaxH3PDDAccApply"
+              ),
+              ...pddFiles.filter(
+                (name) => loaderForFile(name) === "MiniMaxH3PDDAccApply"
+              )
+            ]
+          : [
+              ...comboChoices(host?.objects[wantedLoader], component.input),
+              ...ordinaryFiles
+            ];
+        // Keep the loader's spelling when the filesystem advertises the same path.
+        const byPath = new Map<string, string>();
+        for (const name of availableFiles) {
+          const key = normalizePath(name);
+          if (!byPath.has(key)) byPath.set(key, name);
+        }
+        const filenames = [...byPath.values()];
+        const selectedFile =
+          findFilenameIgnoringCase(filenames, wantedFile) ?? wantedFile;
+        const loader = loaderForFile(selectedFile);
+        const input =
+          loader === "MiniMaxH3PDDAccApply" ? "pdd_file" : component.input;
         const missingNodesForFile = (filename: string) => {
           const fileLoader = loaderForFile(filename);
-          const isLoaderMissingOnHost =
-            !!host?.available && !host.objects[fileLoader];
-          return isLoaderMissingOnHost
+          return host?.available && !host.objects[fileLoader]
             ? [findComfyNodeRequirement(fileLoader)]
             : [];
         };
-        const loader = loaderForFile(selectedFile);
-        const node = asRecord(host?.objects[loader]);
-        const inputs = asRecord(node?.input);
-        const spec =
-          asRecord(inputs?.required)?.[component.input] ??
-          asRecord(inputs?.optional)?.[component.input];
-        const advertised =
-          Array.isArray(spec) && Array.isArray(spec[0])
-            ? spec[0].filter(
-                (value): value is string => typeof value === "string"
+        const installedFiles = new Set(filenames);
+        const installedSpeedups = new Set(filenames.map(findMiniMaxH3Speedup));
+        const knownSpeedupFiles = isSpeedup
+          ? Object.values(MINIMAX_H3_SPEEDUPS)
+              .map((preset) => preset.filename)
+              .filter(
+                (filename) =>
+                  !installedSpeedups.has(findMiniMaxH3Speedup(filename))
               )
-            : [];
-        const filenames = [
-          ...new Set([
-            ...(stored.host?.files[component.category] ?? []),
-            ...advertised
-          ])
-        ];
+          : [];
         const modelFilePattern =
           definition.runtime === "llama"
             ? /\.gguf$/i
             : /\.(gguf|safetensors)$/i;
         const choices = await Promise.all(
-          filenames
+          [...filenames, ...knownSpeedupFiles]
             .filter((filename) => modelFilePattern.test(filename))
             .map(async (filename) => {
               const choicePath = await this.filePath(
                 endpoint,
                 component,
-                filename
+                filename,
+                loaderForFile(filename) === "MiniMaxH3PDDAccApply"
+                  ? filename
+                  : undefined,
+                stored.host,
+                false
               );
               const choiceOperationKey = operationKey(
                 request.model,
@@ -372,7 +473,7 @@ export class ModelSettingsService {
                 choicePath && (hasRecordedFileCheck || storedChoiceHash)
                   ? await stat(choicePath).catch(() => null)
                   : null;
-              const choiceManifestEntry = findManifestFileByFilename(filename);
+              const choiceManifestEntry = modelFileMetadata(filename);
               const currentFile = choiceInfo
                 ? { size: choiceInfo.size, modified: choiceInfo.mtimeMs }
                 : null;
@@ -385,6 +486,8 @@ export class ModelSettingsService {
                 filename.toLowerCase() === component.filename.toLowerCase();
               return {
                 filename,
+                loader: loaderForFile(filename),
+                isInstalled: !!choicePath || installedFiles.has(filename),
                 path: choicePath,
                 sourceUrl:
                   choiceManifestEntry?.url ??
@@ -416,7 +519,9 @@ export class ModelSettingsService {
             })
         );
         const installedRecommendedFilename = findFilenameIgnoringCase(
-          choices.map((choice) => choice.filename),
+          choices
+            .filter((choice) => choice.isInstalled)
+            .map((choice) => choice.filename),
           component.filename
         );
         const recommendedManifestEntry = findManifestFileByFilename(
@@ -430,18 +535,42 @@ export class ModelSettingsService {
           sourceUrl:
             recommendedManifestEntry?.url ?? component.downloadUrl ?? null
         };
-        const file = await this.filePath(endpoint, component, selectedFile);
-        const expected = findManifestFileByFilename(selectedFile);
+        const file = await this.filePath(
+          endpoint,
+          component,
+          selectedFile,
+          loader === "MiniMaxH3PDDAccApply" ? selectedFile : undefined
+        );
+        const expected = modelFileMetadata(selectedFile);
         const selectedFileOperationKey = operationKey(
           request.model,
           variant.id,
           component.role,
-          selectedFile
+          findFilenameIgnoringCase(filenames, selectedFile) ?? selectedFile
         );
         const info = file ? await stat(file) : null;
         const hash = file ? stored.hashes?.[file] : null;
+        const currentFile = info
+          ? { size: info.size, modified: info.mtimeMs }
+          : null;
+        const latestLoad =
+          stored.problems?.[loadTestKey(selectedFileOperationKey)];
+        const latestFileResult = findNewestRecordedResult(
+          [
+            stored.problems?.[selectedFileOperationKey],
+            stored.formatChecks?.[selectedFileOperationKey],
+            stored.problems?.[hashKey(selectedFileOperationKey)]
+          ].filter(
+            (result) =>
+              result?.details?.action !== "runtime" &&
+              result?.details?.action !== "repair" &&
+              (result?.details?.modified === undefined ||
+                wasRecordedForCurrentFile(result, currentFile))
+          )
+        );
         return {
           ...component,
+          input,
           loader,
           selectedFile,
           choices,
@@ -465,13 +594,12 @@ export class ModelSettingsService {
             : file || filenames.includes(selectedFile)
               ? ("installed" as const)
               : ("missing" as const),
-          problem: resolveModelProblem(
-            findNewestRecordedResult([
-              stored.problems?.[selectedFileOperationKey],
-              stored.problems?.[hashKey(selectedFileOperationKey)]
-            ]),
-            stored.problems?.[request.model]
-          )
+          problem:
+            latestLoad &&
+            latestLoad.status !== "success" &&
+            wasRecordedForCurrentFile(latestLoad, currentFile)
+              ? latestLoad
+              : (latestFileResult ?? null)
         };
       })
     );
@@ -528,6 +656,10 @@ export class ModelSettingsService {
     return {
       endpoint,
       settings,
+      modelProblem: resolveModelProblem(
+        stored.problems?.[request.model],
+        components.find(({ role }) => role === "main")?.problem
+      ),
       setupTextVariant,
       model: request.model,
       variant: variant.id,
@@ -582,9 +714,16 @@ export class ModelSettingsService {
         "Change the memory policy on the ComfyUI host before selecting it here"
       );
     const stored = await this.store.endpoint(snapshot.endpoint);
-    for (const [key, filename] of Object.entries(
-      request.preferences.bindings
-    )) {
+    const preferences = { ...request.preferences };
+    const speedupFile = preferences.bindings["int8:lora"];
+    if (request.model === "minimax" && speedupFile) {
+      const choice = snapshot.components
+        .find((component) => component.role === "lora")
+        ?.choices.find((choice) => choice.filename === speedupFile);
+      if (choice?.loader === "MiniMaxH3PDDAccApply")
+        preferences.miniMaxPddFilename = speedupFile;
+    }
+    for (const [key, filename] of Object.entries(preferences.bindings)) {
       const [variantId, role] = key.split(":");
       const component = definition.variants
         .find((variant) => variant.id === variantId)
@@ -610,7 +749,12 @@ export class ModelSettingsService {
         throw new Error(
           "Check the candidate model or successfully load it before selecting this file"
         );
-      const file = await this.filePath(snapshot.endpoint, component, filename);
+      const file = await this.filePath(
+        snapshot.endpoint,
+        component,
+        filename,
+        preferences.miniMaxPddFilename
+      );
       const current = file ? await stat(file) : null;
       const checkStatus = current
         ? readModelFileCheckStatus({
@@ -633,7 +777,7 @@ export class ModelSettingsService {
       settings: {
         models: {
           ...current.settings?.models,
-          [request.model]: request.preferences
+          [request.model]: preferences
         },
         memoryPolicy: request.memoryPolicy
       }
@@ -647,26 +791,39 @@ export class ModelSettingsService {
       throw new Error("A model check is already running for this ComfyUI host");
     this.operations.add(endpoint);
     let fileUnderTest: { operationKey: string; path: string } | undefined;
+    const isRuntimeCheck =
+      request.action === "runtime" || request.action === "repair";
     try {
       const snapshot = await this.inspect(request);
       const component = snapshot.components.find(
         (component) => component.role === (request.role ?? "main")
       );
       if (!component) throw new Error("Unknown component for this variant");
-      const filename = request.filename ?? component.selectedFile;
+      const requestedFilename = request.filename ?? component.selectedFile;
+      const filename =
+        findFilenameIgnoringCase(
+          component.choices.map((choice) => choice.filename),
+          requestedFilename
+        ) ?? requestedFilename;
       const candidate = component.choices.find(
         (choice) => choice.filename === filename
       );
       const file =
         filename === component.selectedFile ? component.path : candidate?.path;
+      const fileOperationKey = operationKey(
+        request.model,
+        snapshot.variant,
+        component.role,
+        filename
+      );
       const beforeProbe = file ? await stat(file).catch(() => null) : null;
       let result: ModelOperationResult;
-      let wasLoadTestStoppedByHeaderCheck = false;
       if (request.action === "hash") {
         if (!file)
           throw new Error(
             "Hashing requires a local model file on the connected ComfyUI host"
           );
+        fileUnderTest = { operationKey: hashKey(fileOperationKey), path: file };
         const before = await stat(file),
           sha256 = await hashFile(file),
           after = await stat(file);
@@ -679,8 +836,7 @@ export class ModelSettingsService {
             [file]: { size: after.size, modified: after.mtimeMs, sha256 }
           }
         }));
-        const expectedSha256OfHashedFile =
-          findManifestFileByFilename(filename)?.sha256;
+        const expectedSha256OfHashedFile = modelFileMetadata(filename)?.sha256;
         result = {
           status:
             expectedSha256OfHashedFile && sha256 !== expectedSha256OfHashedFile
@@ -755,21 +911,11 @@ export class ModelSettingsService {
           const reference = await this.filePath(
             endpoint,
             component,
-            component.filename
+            component.recommendedFile.filename
           );
-          const markFileUnderTest = () => {
-            fileUnderTest = {
-              operationKey: operationKey(
-                request.model,
-                snapshot.variant,
-                component.role,
-                filename
-              ),
-              path: file
-            };
-          };
+          if (request.action === "load") await this.assertIdle(endpoint);
+          fileUnderTest = { operationKey: fileOperationKey, path: file };
           if (request.action === "compatibility") {
-            markFileUnderTest();
             result = await runModelProbe(
               snapshot.python,
               {
@@ -782,8 +928,6 @@ export class ModelSettingsService {
               HEADER_PROBE_TIMEOUT_MS
             );
           } else {
-            await this.assertIdle(endpoint);
-            markFileUnderTest();
             const header = await runModelProbe(
               snapshot.python,
               {
@@ -799,7 +943,6 @@ export class ModelSettingsService {
               header.status === "mismatch" || header.status === "error";
             if (isHeaderIncompatible) {
               result = header;
-              wasLoadTestStoppedByHeaderCheck = true;
             } else {
               await new ComfyClient(endpoint).request("/free", {
                 method: "POST",
@@ -814,11 +957,14 @@ export class ModelSettingsService {
                 snapshot.settings.models[request.model] ??
                 defaultModelPreferences(definition.defaultVariant);
               const runtime = definition.runtime;
-              const loader = selectComfyLoaderForModelFile({
-                component,
-                filename,
-                runtime
-              });
+              const loader =
+                candidate?.loader ??
+                selectComfyLoaderForModelFile({
+                  component,
+                  filename,
+                  pddFilename: preferences.miniMaxPddFilename,
+                  runtime
+                });
               if (
                 runtime === "comfy" &&
                 !this.hosts.get(endpoint)?.objects[loader]
@@ -848,7 +994,20 @@ export class ModelSettingsService {
                 memoryPolicy: snapshot.settings.memoryPolicy,
                 baseInputs: { [main.input]: main.selectedFile },
                 inputs: {
-                  [component.input]: filename,
+                  [loader === "MiniMaxH3PDDAccApply"
+                    ? "pdd_file"
+                    : component.role === "lora"
+                      ? "lora_name"
+                      : component.input]: filename,
+                  ...(loader === "MiniMaxH3PDDAccApply"
+                    ? {
+                        nfe: "8",
+                        lora_strength: 1,
+                        head_strength: 1,
+                        on_off_grid: "error",
+                        partition_check: "warn"
+                      }
+                    : {}),
                   ...(component.clipType
                     ? {
                         type: component.clipType,
@@ -890,17 +1049,9 @@ export class ModelSettingsService {
             : {})
         }
       };
-      const fileOperationKey = operationKey(
-        request.model,
-        snapshot.variant,
-        component.role,
-        filename
-      );
       await this.store.recordProblem(
         endpoint,
-        request.action === "hash"
-          ? hashKey(fileOperationKey)
-          : fileOperationKey,
+        fileUnderTest?.operationKey ?? request.model,
         result
       );
       if (request.action === "load")
@@ -909,19 +1060,14 @@ export class ModelSettingsService {
           loadTestKey(fileOperationKey),
           result
         );
-      const isModelLevelResult =
-        request.action !== "compatibility" &&
-        request.action !== "hash" &&
-        !wasLoadTestStoppedByHeaderCheck;
-      if (isModelLevelResult)
-        await this.store.recordProblem(endpoint, request.model, result);
       return result;
     } catch (error) {
       const result: ModelOperationResult = {
         status: "error",
         message: error instanceof Error ? error.message : String(error)
       };
-      await this.store.recordProblem(endpoint, request.model, result);
+      if (isRuntimeCheck)
+        await this.store.recordProblem(endpoint, request.model, result);
       if (fileUnderTest)
         await this.recordFailedFileCheck(
           endpoint,
@@ -1007,7 +1153,11 @@ export class ModelSettingsService {
     return Math.max(0, layersThatFit);
   }
 
-  async prepare(endpoint: string, graph: ComfyGraph): Promise<ComfyGraph> {
+  async prepare(
+    endpoint: string,
+    graph: ComfyGraph,
+    preserveSpeedup = false
+  ): Promise<ComfyGraph> {
     const known = Object.values(graph).some(
       (node) =>
         node.class_type === "SimpleQwenVLggufV2" ||
@@ -1016,20 +1166,27 @@ export class ModelSettingsService {
             variant.components.some(
               (component) =>
                 component.role === "main" &&
-                [
-                  component.filename,
-                  ...(component.workflowFilenames ?? [])
-                ].includes(String(node.inputs[component.input]))
+                matchesWorkflowModel(component, node.inputs[component.input])
             )
           )
         )
     );
-    if (!known) return graph;
+    if (
+      !known &&
+      !Object.values(graph).some((node) =>
+        Object.values(node.inputs).some(
+          (value) => typeof value === "string" && modelExtension.test(value)
+        )
+      )
+    )
+      return graph;
     if (
       Date.now() - (this.hosts.get(endpoint)?.checked ?? 0) >
       HOST_REFRESH_INTERVAL_MS
     )
       await this.refresh(endpoint);
+    if (!known)
+      return this.resolveGraphModelFiles(endpoint, structuredClone(graph));
     const preferences = await this.preferences(endpoint),
       setup = await this.settings.getSetupScriptTextModel();
     const text = LOCAL_MODEL_DEFINITIONS[0],
@@ -1048,7 +1205,7 @@ export class ModelSettingsService {
       throw new Error(
         "The custom text model file is unavailable on this ComfyUI host"
       );
-    return applyModelGraphSettings(
+    const prepared = applyModelGraphSettings(
       graph,
       preferences,
       setup,
@@ -1060,8 +1217,41 @@ export class ModelSettingsService {
           ?.bytes ?? 0
       ),
       textPath ?? undefined,
-      this.capabilities(endpoint)
+      this.capabilities(endpoint),
+      preserveSpeedup
     );
+    return this.resolveGraphModelFiles(endpoint, prepared);
+  }
+
+  private resolveGraphModelFiles(
+    endpoint: string,
+    graph: ComfyGraph
+  ): ComfyGraph {
+    const objects = this.hosts.get(endpoint)?.objects;
+    if (!objects) return graph;
+    for (const node of Object.values(graph)) {
+      for (const [input, value] of Object.entries(node.inputs)) {
+        if (typeof value !== "string" || !modelExtension.test(value)) continue;
+        const advertised = comboChoices(objects[node.class_type], input);
+        const filename = findFilenameIgnoringCase(advertised, value);
+        if (filename) node.inputs[input] = filename;
+      }
+    }
+    return graph;
+  }
+
+  async miniMaxSpeedupBinding(endpoint: string) {
+    const preferences = (await this.preferences(endpoint)).models.minimax;
+    const filename = preferences?.bindings["int8:lora"];
+    return filename
+      ? {
+          filename,
+          preset: configuredMiniMaxSpeedup(
+            filename,
+            preferences?.miniMaxPddFilename
+          )
+        }
+      : undefined;
   }
 
   async textModelPath(endpoint: string): Promise<string | null> {
@@ -1115,7 +1305,9 @@ export class ModelSettingsService {
         definition.id === "text"
           ? node.class_type === "SimpleQwenVLggufV2"
           : typeof node.inputs.unet_name === "string" &&
-            names.has(node.inputs.unet_name)
+            [...names].some((name) =>
+              findFilenameIgnoringCase([String(node.inputs.unet_name)], name)
+            )
       );
       if (involved)
         await this.store.recordProblem(endpoint, definition.id, {

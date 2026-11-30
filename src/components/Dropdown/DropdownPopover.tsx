@@ -47,7 +47,7 @@ export const DropdownPopover = <T extends DropdownItem>({
         shouldFocusWrap
         items={items}
       >
-        {({ label, key, badge }) => (
+        {({ label, key, badge, muted }) => (
           <ListBoxItem
             key={key}
             textValue={label}
@@ -70,7 +70,10 @@ export const DropdownPopover = <T extends DropdownItem>({
                   </SelectionIndicator>
                 </div>
                 <div className="overflow-hidden pr-2 py-1 line-clamp-2">
-                  <Text color="glyph-primary" variant="sm">
+                  <Text
+                    color={muted ? "glyph-secondary" : "glyph-primary"}
+                    variant="sm"
+                  >
                     {label}
                   </Text>
                 </div>

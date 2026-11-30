@@ -388,8 +388,8 @@ void app
       }
     );
     configureModelRuntimeHooks({
-      prepare: (endpoint, graph) =>
-        modelSettingsService.prepare(endpoint, graph),
+      prepare: (endpoint, graph, preserveSpeedup) =>
+        modelSettingsService.prepare(endpoint, graph, preserveSpeedup),
       observe: (endpoint, stats) =>
         modelSettingsService.observe(endpoint, stats),
       refreshHostIfLastSeenOffline: (endpoint) =>
@@ -397,6 +397,8 @@ void app
       memoryPolicy: async (endpoint) =>
         (await modelSettingsService.store.endpoint(endpoint)).settings
           ?.memoryPolicy ?? "auto",
+      miniMaxSpeedupBinding: (endpoint) =>
+        modelSettingsService.miniMaxSpeedupBinding(endpoint),
       textModelPath: (endpoint) => modelSettingsService.textModelPath(endpoint),
       allowsCpuTextInstall: async () => {
         const endpoint = await librarySettings.getComfyEndpoint();

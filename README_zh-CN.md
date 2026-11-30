@@ -84,7 +84,7 @@ Mago Studio 支持 Windows、macOS 和 Linux。使用应用或在 Mago Cloud 中
    - **登录你的 Mago 账号**，即可同时使用 Mago Cloud 模型和本地模型。
    - **点击 Skip**（跳过），无需账号即可离线使用你自己的 GPU 工作。安装向导会自动打开。你之后可以再登录。
 
-3. 运行 **Set up local rendering**（设置本地渲染）。在 Windows 上，安装向导会为你安装 ComfyUI、自定义节点和模型（需要 NVIDIA GPU、至少 8 GB 显存、约 63 GB 可用磁盘空间）。在 macOS 和 Linux 上，请将 Mago Studio 连接到你自己的 ComfyUI。
+3. 运行 **Set up local rendering**（设置本地渲染）。在 Windows 上，安装向导会为你安装 ComfyUI、自定义节点和模型（需要 NVIDIA GPU、至少 8 GB 显存、约 72 GB 可用磁盘空间）。在 macOS 和 Linux 上，请将 Mago Studio 连接到你自己的 ComfyUI。
 
 > [!TIP]
 > **我们推荐使用安装向导安装的便携版 ComfyUI。** 它自带正确的 ComfyUI 版本，自定义节点也已经配置好。连接已有的 ComfyUI 可能会因节点不匹配或 Python 版本不一致而出现问题。
@@ -101,16 +101,17 @@ Mago Studio 支持 Windows、macOS 和 Linux。使用应用或在 Mago Cloud 中
 
 它会安装 **Minimal**（最小）组，其中包含 Mago Studio 使用 MiniMax H3 渲染和为镜头生成描述所需的全部内容：
 
-- **MiniMax H3**，主视频模型，附带一个 4 步加速 LoRA，渲染更快。
-- **MiniMax H3 高质量版**，一个 8 步 LoRA，渲染质量更高。
+- **MiniMax H3**，主视频模型，附带 Pika Flex 的 2 步草稿、4 步加速和 8 步 HD 模型。
 - **MiniMax H3 VFX LoRA**，用于特效编辑、换头、角色替换和风格迁移。
 - **Qwen3-VL 4B**，为你的图片和视频生成描述。
 
 MiniMax H3 相关文件遵循 [MiniMax H3 社区许可证](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)。
 
+场景下拉菜单也保留旧版加速模型，并标明“已弃用”。
+
 登录后，剧本写作和参考图会使用 Mago Cloud。如需离线使用，之后可以在 **Update installation**（更新安装）中添加可选的 **Local LLM**（本地大语言模型）组和图像模型组。
 
-**使用你自己的 ComfyUI？** 你需要 ComfyUI v0.34.0 或更高版本、三个自定义节点（KJNodes、VideoHelperSuite 和 MiniMax-H3-PDD-Acc），以及约 54 GB 的模型。选择 **I already have ComfyUI**（我已经安装了 ComfyUI）并输入它的地址（默认为 `http://127.0.0.1:8188`）。安装向导会列出所有缺失的节点和模型。
+**使用你自己的 ComfyUI？** 你需要 ComfyUI v0.34.0 或更高版本、两个自定义节点（KJNodes 和 VideoHelperSuite），以及约 59 GB 的模型。选择 **I already have ComfyUI**（我已经安装了 ComfyUI）并输入它的地址（默认为 `http://127.0.0.1:8188`）。安装向导会列出所有缺失的节点和模型。
 
 ## 从源码运行
 

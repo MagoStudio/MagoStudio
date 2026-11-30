@@ -78,6 +78,7 @@ export const createModelSettingsFixture = ({
       model,
       endpoint,
       settings: structuredClone(settings),
+      modelProblem: null,
       setupTextVariant,
       variant: variant.id,
       available: true,

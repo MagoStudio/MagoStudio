@@ -11,14 +11,15 @@ describe("postGenerateProjectShots (local project)", () => {
   });
 
   it.each([
-    [undefined, 4],
-    [3, 3],
-    [4, 4],
-    [8, 8],
-    [12, 4]
+    [undefined, undefined, undefined],
+    [2, 2, "pika_flex_2_step"],
+    [3, 4, "minimax_turbo_4_step"],
+    [4, 4, "minimax_turbo_4_step"],
+    [8, 8, "pdd_acc_8_step"],
+    [12, 8, "pika_flex_8_step"]
   ])(
     "normalizes the requested H3 preset %s to %i steps",
-    async (value, expected) => {
+    async (value, expected, speedup) => {
       const generateShots = vi.fn().mockResolvedValue({
         would_run: [],
         would_run_keys: [],
@@ -58,7 +59,10 @@ describe("postGenerateProjectShots (local project)", () => {
         expect.objectContaining({
           videoSettings: {
             frame_range: [0, 72],
-            local_h3_steps: expected,
+            ...(speedup && {
+              local_h3_speedup: speedup,
+              local_h3_steps: expected
+            }),
             local_h3_legacy_workflow: false,
             local_h3_text_encoder: "vanilla",
             local_h3_model: "base"
@@ -109,6 +113,7 @@ describe("postGenerateProjectShots (local project)", () => {
     expect(generateShots).toHaveBeenCalledWith(
       expect.objectContaining({
         videoSettings: expect.objectContaining({
+          local_h3_speedup: "pdd_acc_8_step",
           local_h3_steps: 8,
           local_h3_legacy_workflow: true,
           local_h3_text_encoder: "vanilla",

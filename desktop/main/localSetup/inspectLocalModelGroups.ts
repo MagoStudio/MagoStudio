@@ -1,5 +1,7 @@
-import { stat } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
+import path from "node:path";
 
+import { modelBasename } from "../../shared/findFilenameIgnoringCase";
 import {
   LOCAL_MODEL_GROUP_IDS,
   type LocalModelGroupId,
@@ -24,13 +26,25 @@ export type InspectedModelGroup = {
 };
 
 export const isModelGroupItemOnDisk = async (
-  item: ModelGroupItem
+  item: ModelGroupItem,
+  directoryListings = new Map<string, Promise<string[]>>()
 ): Promise<boolean> => {
   const info = await stat(item.absolutePath).catch(() => null);
-  if (!info) return false;
-  return item.kind === "node-pack"
-    ? info.isDirectory()
-    : info.isFile() && info.size === item.bytes;
+  if (item.kind === "node-pack") return info?.isDirectory() ?? false;
+  if (info?.isFile() && info.size === item.bytes) return true;
+  const directory = path.dirname(item.absolutePath);
+  let listing = directoryListings.get(directory);
+  if (!listing) {
+    listing = readdir(directory, { recursive: true }).catch(() => []);
+    directoryListings.set(directory, listing);
+  }
+  for (const entry of await listing) {
+    if (modelBasename(entry).toLowerCase() !== item.name.toLowerCase())
+      continue;
+    const nested = await stat(path.join(directory, entry)).catch(() => null);
+    if (nested?.isFile() && nested.size === item.bytes) return true;
+  }
+  return false;
 };
 
 export const inspectLocalModelGroups = async (
@@ -61,6 +75,7 @@ export const inspectLocalModelGroups = async (
   const runningAvailability = settings.getComfyEndpoint
     ? await readRunningComfyAvailability(await settings.getComfyEndpoint())
     : null;
+  const directoryListings = new Map<string, Promise<string[]>>();
   const groups = await Promise.all(
     LOCAL_MODEL_GROUP_IDS.map(async (groupId) => {
       const items = listModelGroupItems({
@@ -75,7 +90,8 @@ export const inspectLocalModelGroups = async (
         }
       else if (isGetStartedInstall)
         for (const item of items)
-          if (await isModelGroupItemOnDisk(item)) presentItems.add(item);
+          if (await isModelGroupItemOnDisk(item, directoryListings))
+            presentItems.add(item);
       const resolved = resolveModelGroupInstallState({
         items,
         recordedItemSha256s: runningAvailability
