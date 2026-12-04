@@ -1,6 +1,8 @@
 import { AssetDownloadIndicator } from "@components/AssetDownloadIndicator";
 import { useResolvedQueueStatus } from "@domains/queue/useResolvedQueueStatus";
+import type { InputTrackFrameBounds } from "@domains/renders/types";
 import { useShotMaxFrames } from "@domains/shot/useShotMaxFrames";
+import { useTimelineTrackWidthPx } from "@home/components/TimelineList/hooks/useTimelineTrackWidthPx";
 import { useMediaBunnyFilmstrip } from "@hooks/preview/useMediaBunnyFilmstrip";
 import { AssetStatus } from "@schemas/asset";
 import { Clip } from "@schemas/clip";
@@ -12,7 +14,7 @@ import { ClipSkeleton } from "../ClipSkeleton";
 
 type Props = {
   clip: Clip;
-  timelineOffset: number;
+  bounds: InputTrackFrameBounds;
   isUploadedVideoInputTrack: boolean;
   isRender: boolean;
   selected: boolean;
@@ -22,13 +24,14 @@ type Props = {
 export const ClipPreview: React.FC<Props> = React.memo(
   ({
     clip,
-    timelineOffset,
+    bounds,
     isUploadedVideoInputTrack,
     isRender,
     selected,
     trackId
   }) => {
     const shotMaxFrames = useShotMaxFrames();
+    const timelineTrackWidthPx = useTimelineTrackWidthPx();
 
     const { status: resolvedStatus } = useResolvedQueueStatus({
       trackId,
@@ -37,9 +40,6 @@ export const ClipPreview: React.FC<Props> = React.memo(
 
     const status = isRender ? resolvedStatus : clip.asset.data?.queue_status;
 
-    const trackClipOffset = timelineOffset;
-    const trackClipDuration = clip.asset.data?.duration || 0;
-
     const { ref, isIntersecting: rawIsIntersecting } = useIntersectionObserver({
       rootMargin: "100px"
     });
@@ -47,13 +47,17 @@ export const ClipPreview: React.FC<Props> = React.memo(
     const isIntersecting = rawIsIntersecting;
 
     const { clipWidth, clipOffset } = getClipPositionAndSize(
-      trackClipOffset,
-      trackClipDuration,
-      shotMaxFrames
+      bounds.firstFrame,
+      bounds.endFrameExclusive - bounds.firstFrame - 1,
+      shotMaxFrames,
+      timelineTrackWidthPx
     );
 
     const TRACK_BORDER_WIDTH = 20;
-    const filmstripWidth = clipWidth - TRACK_BORDER_WIDTH;
+    const filmstripWidth = Math.max(
+      0,
+      Math.ceil(clipWidth) - TRACK_BORDER_WIDTH
+    );
 
     const { data: filmstripUrl, isLoading: isFilmstripLoading } =
       useMediaBunnyFilmstrip({

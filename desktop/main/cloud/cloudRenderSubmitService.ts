@@ -46,7 +46,7 @@ import { toRenderCropClipFields } from "./toRenderCropClipFields";
 
 export interface CloudRenderRegistration {
   outputTrackId: string;
-  sourceAssetId: string;
+  sourceAssetId?: string;
   model: string;
   frameRange: [number, number];
   fps: number;
@@ -62,7 +62,7 @@ export interface CloudRenderRegistration {
 export interface CloudImageRenderRegistration {
   projectId: string;
   shotId: string;
-  sourceAssetId: string;
+  sourceAssetId?: string;
   model: string;
   /** The frame of the source the still was generated from. */
   frame: number;
@@ -181,18 +181,28 @@ export class CloudRenderSubmitService {
       .limit(1);
     if (!outputTrack) throw new Error("The output track could not be found");
 
-    const [sourceAsset] = await database
-      .select()
-      .from(assets)
-      .where(eq(assets.id, input.sourceAssetId))
-      .limit(1);
-    if (!sourceAsset) throw new Error("The source asset could not be found");
-    const estimatedOutputDimensions = isLocalImageToVideoModelName(input.model)
-      ? estimateImageToVideoOutputDimensions(
-          resolveImageToVideoResolution(input.model, input.settings.resolution),
-          sourceAsset
-        )
-      : { width: sourceAsset.width, height: sourceAsset.height };
+    const [sourceAsset] = input.sourceAssetId
+      ? await database
+          .select()
+          .from(assets)
+          .where(eq(assets.id, input.sourceAssetId))
+          .limit(1)
+      : [];
+    if (input.sourceAssetId && !sourceAsset)
+      throw new Error("The source asset could not be found");
+    const estimatedOutputDimensions =
+      sourceAsset && isLocalImageToVideoModelName(input.model)
+        ? estimateImageToVideoOutputDimensions(
+            resolveImageToVideoResolution(
+              input.model,
+              input.settings.resolution
+            ),
+            sourceAsset
+          )
+        : {
+            width: sourceAsset?.width ?? null,
+            height: sourceAsset?.height ?? null
+          };
 
     const jobId = randomUUID();
     const assetId = randomUUID();
@@ -311,7 +321,23 @@ export class CloudRenderSubmitService {
       renderOutputPath(jobId, IMAGE_OUTPUT_EXTENSION)
     );
 
-    await this.manager.transaction(async (transaction) => {
+    return this.manager.transaction(async (transaction) => {
+      const [existingJob] = await transaction
+        .select({
+          jobId: cloudRenderJobs.id,
+          assetId: cloudRenderJobs.assetId,
+          clipId: cloudRenderJobs.clipId
+        })
+        .from(cloudRenderJobs)
+        .where(
+          and(
+            eq(cloudRenderJobs.projectId, input.projectId),
+            eq(cloudRenderJobs.shotId, input.shotId),
+            eq(cloudRenderJobs.cloudClipId, input.cloudClipId)
+          )
+        )
+        .limit(1);
+      if (existingJob) return existingJob;
       const [shot] = await transaction
         .select()
         .from(shots)
@@ -406,9 +432,8 @@ export class CloudRenderSubmitService {
         .update(projects)
         .set({ updatedAt: now })
         .where(eq(projects.id, input.projectId));
+      return { jobId, assetId, clipId };
     });
-
-    return { jobId, assetId, clipId };
   }
 
   /**

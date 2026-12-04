@@ -1,17 +1,13 @@
 import { ProjectState } from "@schemas/scriptProject";
 
-import {
-  DEFAULT_SHEET_RENDER_MODEL,
-  SHEET_RENDER_MODELS,
-  SheetRenderModel
-} from "../constants";
+import { DEFAULT_SHEET_RENDER_MODEL, SheetRenderModel } from "../constants";
 
 import { estimateSheetImageCredits } from "./estimateSheetImageCredits";
+import { readStoredSheetRenderModel } from "./isSheetRenderModel";
 import { readOutputSize } from "./readOutputSize";
 
 const readSheetRenderModel = (value: unknown): SheetRenderModel =>
-  SHEET_RENDER_MODELS.find((renderModel) => renderModel === value) ??
-  DEFAULT_SHEET_RENDER_MODEL;
+  readStoredSheetRenderModel(value) ?? DEFAULT_SHEET_RENDER_MODEL;
 
 export const estimateRenderedImageCredits = (
   projectState: ProjectState | undefined

@@ -26,10 +26,7 @@ export const getEffectiveLimits = (
       }
     : isFrameBasedModelLimits(modelLimits)
       ? { minFrames: modelLimits.minFrames, maxFrames: modelLimits.maxFrames }
-      : {
-          minSeconds: modelLimits.minSeconds,
-          maxSeconds: modelLimits.maxSeconds
-        };
+      : modelLimits;
 
   if (maxFramesOverride != null && !isTimeBasedDurationLimits(baseLimits)) {
     return {
@@ -45,7 +42,7 @@ export const getEffectiveLimits = (
   if (isTimeBasedDurationLimits(baseLimits)) {
     const planMaxSeconds = planMaxFrameRange / fps;
     return {
-      minSeconds: baseLimits.minSeconds,
+      ...baseLimits,
       maxSeconds: Math.min(baseLimits.maxSeconds, planMaxSeconds)
     };
   }
@@ -65,6 +62,7 @@ export const getMinFrames = (
   engine?: VideoEngine
 ): number => {
   if (isTimeBasedDurationLimits(limits)) {
+    if (limits.wholeSecondsOnly) return Math.ceil(limits.minSeconds * fps);
     const buffer = isKlingModel(engine)
       ? KLING_MIN_FRAME_BUFFER
       : DEFAULT_MIN_FRAME_BUFFER;
@@ -78,6 +76,8 @@ export const getMaxFrames = (
   fps: number
 ): number => {
   if (isTimeBasedDurationLimits(limits)) {
+    if (limits.wholeSecondsOnly)
+      return Math.ceil(Math.floor(limits.maxSeconds) * fps);
     return Math.floor(limits.maxSeconds * fps);
   }
   return limits.maxFrames;

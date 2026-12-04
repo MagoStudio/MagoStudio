@@ -15,7 +15,7 @@ export const PaymentHint: React.FC = () => {
         variant="xs"
         whiteSpace="pre-line"
       >
-        {t("hints.privacy_notice")}
+        {t("hints.pricing_promotional_notice")}
       </Text>
     </div>
   );

@@ -20,7 +20,7 @@ const buildGroup = (overrides: Partial<SheetGroup>): SheetGroup =>
     ...overrides
   }) as unknown as SheetGroup;
 
-const noTags = { characters: [], environments: [], props: [] };
+const noTags = { characters: [], environments: [], props: [], crowds: [] };
 
 describe("buildDraftShotReferenceChips", () => {
   it("shows the Asset's effective image", () => {

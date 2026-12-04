@@ -1,4 +1,5 @@
-"use client";
+import { useIsTeamMember } from "@hooks/userLocalStorage/useIsTeamMember";
+("use client");
 
 import { ControlLabel } from "@components/ControlLabel";
 import { Dropdown } from "@components/Dropdown";
@@ -7,13 +8,11 @@ import {
   TwoLevelsDropdown,
   TwoLevelsDropdownCategory
 } from "@components/TwoLevelsDropdown";
-import { useRelaxedBadgeLabel } from "@domains/payment/useRelaxedBadgeLabel";
 import { isVideoModelAvailableForMode } from "@domains/renders/utils/isVideoModelAvailableForMode";
 import { resolveVideoPromptOnModelSwitch } from "@domains/renders/utils/resolveVideoPromptOnModelSwitch";
 import { useShotMaxFrames } from "@domains/shot/useShotMaxFrames";
 import { useFpsForShot } from "@domains/videoPlayer/useFpsForShot";
 import { useTool } from "@hooks/tool/useTool";
-import { useIsTeamMember } from "@hooks/userLocalStorage";
 import { RENDER_MODELS } from "@models/video/constants";
 import {
   MODEL_CATEGORY_ORDER,
@@ -59,7 +58,6 @@ export const ModelSelector: React.FC = () => {
   const { showToast } = useToast();
   const shotMaxFrames = useShotMaxFrames();
   const { fps } = useFpsForShot();
-  const relaxedBadgeLabel = useRelaxedBadgeLabel();
 
   const { renderSettingsValuesAtom, selectedModelAtom, updateValueAtom } =
     useRenderSettingsAtoms();
@@ -164,16 +162,11 @@ export const ModelSelector: React.FC = () => {
     (category) => ({
       key: category.key,
       label: t(`renderSettings.model_categories.${category.key}.label`),
-      items: category.models.map((model) => {
-        const isRelaxedEligible =
-          model.modeAvailability?.isRelaxedModeAvailable !== false;
-        return {
-          key: model.name,
-          label: model.displayName,
-          description: model.description,
-          badge: isRelaxedEligible ? relaxedBadgeLabel : undefined
-        };
-      })
+      items: category.models.map((model) => ({
+        key: model.name,
+        label: model.displayName,
+        description: model.description
+      }))
     })
   );
 

@@ -17,6 +17,9 @@ export const resolveSidebarActiveProjectType = ({
   if (pathname.startsWith(ROUTES.SCRIPT_PROJECT)) {
     return "script_to_shots";
   }
+  if (pathname.startsWith(ROUTES.IMAGE_PROJECT)) {
+    return "image";
+  }
   if (
     pathname.startsWith(ROUTES.PROJECT) ||
     pathname.startsWith(ROUTES.PROJECT_TIMELINE)

@@ -16,14 +16,27 @@ const shotWithOnlyRenderTracks = (id: string) => ({
 
 const projectWith = (
   timelines: unknown[],
-  settings: Record<string, unknown> = {}
+  settings: Record<string, unknown> = {},
+  type: Project["type"] = "timeline"
 ) =>
-  ({ timelines, settings }) as unknown as Pick<
+  ({ timelines, settings, type }) as unknown as Pick<
     Project,
-    "timelines" | "settings"
+    "timelines" | "settings" | "type"
   >;
 
 describe("collectUnnavigableShotIds", () => {
+  it("leaves every Shot of a Text to Video Project navigable, though it holds renders and no Image Track", () => {
+    expect(
+      collectUnnavigableShotIds(
+        projectWith(
+          [shotWithOnlyRenderTracks("video-shot")],
+          {},
+          "text_to_video"
+        )
+      )
+    ).toEqual([]);
+  });
+
   it("counts a Render Track that has no clips yet, so a just-submitted render still marks the shot", () => {
     expect(
       collectUnnavigableShotIds(

@@ -39,7 +39,7 @@ export interface LocalProjectListItem {
   timeline_count: number;
   preview_url: string | null;
   origin?: "local" | "cloud";
-  type?: "timeline" | "script_to_shots";
+  type?: "timeline" | "script_to_shots" | "image" | "text_to_video";
 }
 
 export interface LocalVideoImport {
@@ -70,7 +70,11 @@ export interface LocalImageImport {
 }
 
 export const LOCAL_IMAGE_MODEL_NAMES = [
+  "qwen_image_2512_local",
+  "flux2_klein_4b_q8_local",
+  "flux2_klein_9b_q8_local",
   "gpt_image_2",
+  "gpt_image_2_6",
   "seedream_5_pro",
   "qwen",
   "nanobanana_pro",
@@ -101,7 +105,7 @@ export type LocalVideoModelName = (typeof LOCAL_VIDEO_MODEL_NAMES)[number];
 export interface LocalImageRenderInput {
   projectId: string;
   shotId: string;
-  sourceAssetId: string;
+  sourceAssetId?: string;
   frame: number;
   name: string;
   model: LocalImageModelName;
@@ -464,6 +468,7 @@ export interface LocalSequentialShotConfig {
 export interface LocalScriptCutExportInput {
   projectId: string;
   isDryRun: boolean;
+  soundtrack?: { assetId: string; url: string; gainDb: number };
 }
 
 export type LocalAsset = Record<string, unknown> & {
@@ -473,7 +478,11 @@ export type LocalAsset = Record<string, unknown> & {
   data: Record<string, unknown>;
 };
 
-export type CloudLinkKind = "project" | "timeline" | "asset";
+export type CloudLinkKind =
+  | "project"
+  | "timeline"
+  | "asset"
+  | "image-render-submission";
 
 export interface CloudLink {
   kind: CloudLinkKind;
@@ -787,7 +796,7 @@ export interface MagoDesktopApi {
        */
       register: (input: {
         outputTrackId: string;
-        sourceAssetId: string;
+        sourceAssetId?: string;
         model: string;
         frameRange: [number, number];
         fps: number;
@@ -808,7 +817,7 @@ export interface MagoDesktopApi {
       registerImage: (input: {
         projectId: string;
         shotId: string;
-        sourceAssetId: string;
+        sourceAssetId?: string;
         model: string;
         frame: number;
         name: string;

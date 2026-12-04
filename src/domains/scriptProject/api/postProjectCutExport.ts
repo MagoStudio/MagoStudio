@@ -9,6 +9,7 @@ import { backendApiClient } from "@/lib/backend-api-client";
 export type ExportProjectCutRequest = {
   projectId: string;
   isDryRun: boolean;
+  soundtrack?: { gainDb: number };
 };
 
 const CONFLICT_STATUS = 409;
@@ -18,12 +19,15 @@ const CONFLICT_STATUS = 409;
  * error throws. */
 export const postProjectCutExport = async ({
   projectId,
-  isDryRun
+  isDryRun,
+  soundtrack
 }: ExportProjectCutRequest): Promise<CutExportDispatch> => {
   try {
     const response = await backendApiClient.post(
       `/projects/${projectId}/cut/export`,
-      { dry_run: isDryRun }
+      soundtrack
+        ? { dry_run: isDryRun, soundtrack: true, gain_db: soundtrack.gainDb }
+        : { dry_run: isDryRun }
     );
     return CutExportDispatchSchema.parse(response.data);
   } catch (error) {

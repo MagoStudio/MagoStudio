@@ -115,7 +115,12 @@ const isLinkedCloudTimelineInCloudProject = async (
 
 export const ensureCloudProject = (
   api: CloudApi,
-  input: { localProjectId: string; name: string; description?: string }
+  input: {
+    localProjectId: string;
+    name: string;
+    description?: string;
+    projectType?: "text_to_video" | "image";
+  }
 ): Promise<string> => {
   const resolutionInFlight = cloudProjectResolutionsInFlight.get(
     input.localProjectId
@@ -131,7 +136,12 @@ export const ensureCloudProject = (
 
 const linkOrCreateCloudProject = async (
   api: CloudApi,
-  input: { localProjectId: string; name: string; description?: string }
+  input: {
+    localProjectId: string;
+    name: string;
+    description?: string;
+    projectType?: "text_to_video" | "image";
+  }
 ): Promise<string> => {
   const existing = await bridge().cloud.links.get(
     "project",
@@ -147,6 +157,7 @@ const linkOrCreateCloudProject = async (
   const created = await api.post<CreatedProject>("/projects", {
     name: input.name,
     description: input.description ?? "",
+    ...(input.projectType ? { type: input.projectType } : {}),
     settings: toCloudMirrorProjectSettings(input.localProjectId)
   });
   if (!created?.id) throw new Error("Cloud Mago did not return a project id");

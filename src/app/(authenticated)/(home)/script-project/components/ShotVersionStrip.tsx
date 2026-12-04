@@ -21,6 +21,7 @@ import { RenderMetricsBadge } from "./RenderMetricsBadge";
 import { ShotVersionDownloadButton } from "./ShotVersionDownloadButton";
 import { ShotVersionMoreMenu } from "./ShotVersionMoreMenu";
 import { ShotVideoPreview } from "./ShotVideoPreview";
+import { VersionNewTag } from "./VersionNewTag";
 
 const hoverOnlyClassName =
   "invisible opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-data-[video-playing]:invisible";
@@ -145,14 +146,9 @@ export const ShotVersionStrip: React.FC<Props> = ({
                       className="static h-auto gap-1 px-1 py-0 text-2xs"
                     />
                     {isNew && (
-                      <Text
-                        variant="2xs"
-                        className="pointer-events-none rounded bg-element-warning px-1"
-                        color="glyph-invert-main"
-                        data-testid={`shot-card-version-new-${version.asset_id}`}
-                      >
-                        {t("script_project.version_new_badge.label")}
-                      </Text>
+                      <VersionNewTag
+                        testId={`shot-card-version-new-${version.asset_id}`}
+                      />
                     )}
                   </div>
                   <div

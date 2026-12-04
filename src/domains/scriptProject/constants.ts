@@ -1,5 +1,6 @@
 import { RenderMode } from "@hooks/types";
 import { VideoEngine } from "@models/video/types";
+import { Project } from "@schemas/project";
 import {
   MAX_SEQUENTIAL_KEY_FRAMES,
   MIN_SEQUENTIAL_KEY_FRAMES,
@@ -14,16 +15,15 @@ import {
   MINIMAX_H3_STEP_LORA_STEPS,
   type MiniMaxH3StepLoraSteps
 } from "../../../desktop/shared/minimaxH3StepLoras";
+import type { SheetRenderModel } from "../../../desktop/shared/sheetRenderModels";
 
-export const SHEET_RENDER_MODELS = [
-  "seedream_5_pro_t2i",
-  "gpt_image_2_t2i",
-  "nanobanana_2_t2i"
-] as const;
+export {
+  SHEET_RENDER_MODELS,
+  type SheetRenderModel
+} from "../../../desktop/shared/sheetRenderModels";
 
-export type SheetRenderModel = (typeof SHEET_RENDER_MODELS)[number];
-
-export const DEFAULT_SHEET_RENDER_MODEL: SheetRenderModel = "gpt_image_2_t2i";
+/** For a project that saved no model, or saved the retired GPT Image 2. */
+export const DEFAULT_SHEET_RENDER_MODEL: SheetRenderModel = "gpt_image_2_6_t2i";
 
 /** Desktop-only sheet models. Kept outside SHEET_RENDER_MODELS so the vanilla
  * cloud build never offers a local ComfyUI model to web users. */
@@ -57,39 +57,119 @@ export const SCRIPT_PROJECT_RENDER_MODE = RenderMode.CREDITS;
 
 export const SCRIPT_TO_SHOTS_PROJECT_TYPE: ProjectType = "script_to_shots";
 
+export const TIMELINE_PROJECT_TYPE: ProjectType = "timeline";
+
+export const TEXT_TO_VIDEO_PROJECT_TYPE: ProjectType = "text_to_video";
+
 export const MINIMAX_H3_MAX_SHOT_RENDER_ENGINE = "minimax_h3_max";
+
+export const RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE = "runmux_seedance_2_5";
+
+export const RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE =
+  "runmux_ark_seedance_2_5";
+
+export const RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE =
+  "runmux_seedance_2_5_flash";
+
+export const RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE =
+  "runmux_ark_seedance_2_5_flash";
 
 export const SHOT_RENDER_ENGINES = [
   VideoEngine.minimax_reference,
   MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
-  VideoEngine.seedance_2_5
+  VideoEngine.seedance_2_5,
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
 ] as const;
 
 export type ShotRenderEngine = (typeof SHOT_RENDER_ENGINES)[number];
 
+export const TEXT_TO_VIDEO_PROJECT_ENGINES = [
+  RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  MINIMAX_H3_MAX_SHOT_RENDER_ENGINE
+] as const;
+
 export const SELECTABLE_SHOT_RENDER_ENGINES = [
   MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
-  VideoEngine.seedance_2_5
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
 ] as const satisfies readonly ShotRenderEngine[];
 
 export type SelectableShotRenderEngine =
   (typeof SELECTABLE_SHOT_RENDER_ENGINES)[number];
 
+export const RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINES: ReadonlySet<ShotRenderEngine> =
+  new Set([
+    RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+    RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
+  ]);
+
+export const RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINES: ReadonlySet<ShotRenderEngine> =
+  new Set([
+    RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+    RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+    ...RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINES
+  ]);
+
+export const TEAM_ONLY_SHOT_RENDER_ENGINES: ReadonlySet<ShotRenderEngine> =
+  new Set([
+    RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+    RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
+  ]);
+
+export const NON_TEAM_REPLACEMENT_BY_TEAM_ONLY_SHOT_RENDER_ENGINE = {
+  [RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE]:
+    RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  [RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE]:
+    RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
+} as const;
+
+export const SEEDANCE_2_5_SHOT_RENDER_ENGINES: ReadonlySet<ShotRenderEngine> =
+  new Set([
+    VideoEngine.seedance_2_5,
+    ...RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINES
+  ]);
+
 export const UNRECORDED_RENDER_SHOT_RENDER_ENGINE: ShotRenderEngine =
   VideoEngine.minimax_reference;
 
 export const NEW_PROJECT_SHOT_RENDER_ENGINE: SelectableShotRenderEngine =
-  MINIMAX_H3_MAX_SHOT_RENDER_ENGINE;
+  RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE;
 
-export const SHOT_RENDER_SPEED_LABEL_KEY_BY_ENGINE: Record<
+export const FAL_SEEDANCE_2_5_REPLACEMENT_SHOT_RENDER_ENGINE: SelectableShotRenderEngine =
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE;
+
+export const PROJECT_SETTINGS_ENFORCED_FOR_NON_TEAM_MEMBERS = {
+  safe_mode: true
+} as const satisfies Partial<Project["settings"]>;
+
+export const PROJECT_SETTING_KEYS_UNSAFE_PLAN_SUBSCRIBERS_MAY_OPT_OUT_OF: ReadonlySet<
+  keyof typeof PROJECT_SETTINGS_ENFORCED_FOR_NON_TEAM_MEMBERS
+> = new Set(["safe_mode"]);
+
+export const SHOT_RENDER_ENGINE_LABEL_KEY_BY_ENGINE: Record<
   ShotRenderEngine,
   string
 > = {
   [VideoEngine.minimax_reference]:
-    "script_project.shot_render_speed_slow.label",
+    "script_project.shot_render_engine_minimax_reference.label",
   [MINIMAX_H3_MAX_SHOT_RENDER_ENGINE]:
-    "script_project.shot_render_speed_fast.label",
-  [VideoEngine.seedance_2_5]: "script_project.shot_render_seedance_2_5.label"
+    "script_project.shot_render_engine_minimax_h3_max.label",
+  [VideoEngine.seedance_2_5]:
+    "script_project.shot_render_engine_seedance_2_5.label",
+  [RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE]:
+    "script_project.shot_render_engine_runmux_seedance_2_5.label",
+  [RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE]:
+    "script_project.shot_render_engine_runmux_ark_seedance_2_5.label",
+  [RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE]:
+    "script_project.shot_render_engine_runmux_seedance_2_5_flash.label",
+  [RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE]:
+    "script_project.shot_render_engine_runmux_ark_seedance_2_5_flash.label"
 };
 
 export const STORYBOARD_SHEET_NAME = "Storyboard";
@@ -101,8 +181,6 @@ export const STORYBOARD_GRID_SPACING_PX = {
   gutter: 32,
   numberBand: 52
 } as const;
-
-export const STORYBOARD_RENDER_QUALITY = "medium";
 
 export const STORYBOARD_DEFAULT_STYLE_PROMPT =
   "A deliberately crude film storyboard sheet, like a director's thumbnails drawn in under a minute with a thick black marker on plain white paper. Each panel uses only a few dozen loose strokes: figures are blocky gesture shapes or stick figures with blank oval heads, props are simple outlines, backgrounds are a horizon line and one or two shapes. Leave out every small detail: no armour plates, buttons, faces, windows, textures or patterns. No shading, no hatching, no clean or finished linework, no colour.";
@@ -146,6 +224,8 @@ export const DEFAULT_ASPECT_RATIO_ID: ScriptProjectAspectRatioId = "9:16";
 
 export const DEFAULT_RESOLUTION_ID: ScriptProjectResolutionId = "720p";
 
+export const NEW_PROJECT_RESOLUTION_ID: ScriptProjectResolutionId = "480p";
+
 export const SHEET_RESOLUTIONS = ["1m", "2m"] as const;
 export type SheetResolution = (typeof SHEET_RESOLUTIONS)[number];
 
@@ -162,7 +242,7 @@ export const SHOT_DURATION_BOUNDS_SECONDS = { minSeconds: 5, maxSeconds: 15 };
 export const MINIMUM_SCENE_SHOT_DURATION_SECONDS = 1;
 
 export const getShotDurationBounds = (shotEngine?: ShotRenderEngine) =>
-  shotEngine === VideoEngine.seedance_2_5
+  shotEngine !== undefined && SEEDANCE_2_5_SHOT_RENDER_ENGINES.has(shotEngine)
     ? { minSeconds: 4, maxSeconds: 30 }
     : SHOT_DURATION_BOUNDS_SECONDS;
 
@@ -211,11 +291,7 @@ export const SKIP_REASON_RENDER_IN_PROGRESS = "render already in progress";
 
 export const SKIP_REASON_DROPPED = "dropped";
 
-export const SKIP_REASON_HIDDEN = "hidden";
-
 export const SHOT_DRAG_ITEM_TYPE = "application/x-mago-shot-timeline-id";
-
-export const SKIP_REASON_USER_IMAGE_PINNED = "user-supplied image pinned";
 
 export const PLAN_STEPS_POLL_INTERVAL_MS = 5000;
 
@@ -255,3 +331,13 @@ export const DEFAULT_SEQUENTIAL_KEY_FRAMES = MIN_SEQUENTIAL_KEY_FRAMES;
 export const SHOT_INDEX_PAD_LENGTH = 2;
 
 export const SHOT_HEADING_MAX_LENGTH = 200;
+
+export const SOUNDTRACK_POLL_INTERVAL_MS = 5000;
+
+export const SOUNDTRACK_GAIN_STEP_DB = 2;
+
+export const SKIP_REASON_HIDDEN = "hidden";
+export const SKIP_REASON_USER_IMAGE_PINNED = "user-supplied image pinned";
+export const SHEET_RESOLUTION_BY_FIXED_SIZE_RENDER_MODEL: Partial<
+  Record<SheetRenderModel, SheetResolution>
+> = { gpt_image_2_6_t2i: "2m" };

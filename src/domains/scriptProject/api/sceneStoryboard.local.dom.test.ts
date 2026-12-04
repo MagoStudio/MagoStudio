@@ -95,7 +95,7 @@ describe("local Storyboard routing", () => {
       postSceneStoryboardGenerate({
         projectId: "p",
         sceneTimelineId: "scene",
-        renderModel: "gpt_image_2_t2i"
+        renderModel: "gpt_image_2_6_t2i"
       })
     ).rejects.toThrow("Sign in");
     Reflect.set(window.mago.account, "mode", "cloud");

@@ -188,7 +188,9 @@ export const buildContents = (
       "sequence only when the location or the time changes. A shot or " +
       'camera heading ("SHOT 3", "CLOSE-UP", "MONTAGE", "CUT TO") is NOT a ' +
       "new sequence: it is a shot inside the current one, and shots are " +
-      "split out later. Assign sequential integer ids starting at 1, " +
+      "split out later. Neither is a timecode or a stated length " +
+      '("0:00-0:03", "(3s)"): consecutive timed beats in one place are ONE ' +
+      "sequence, whose stated length is the sum of theirs. Assign sequential integer ids starting at 1, " +
       "synthesize a short heading for each, and infer int_ext/time_of_day " +
       "as best you can — use " +
       '"UNKNOWN" for either only when the text truly gives no clue.' +
@@ -225,12 +227,14 @@ export const buildRegistryContents = (
   characters: JsonRecord[],
   environments: JsonRecord[],
   props: JsonRecord[],
-  separateStyle = false
+  separateStyle = false,
+  crowds: JsonRecord[] = []
 ): string[] => {
   const registry = [
     formatRegistryBlock("CHARACTERS", characters),
     formatRegistryBlock("ENVIRONMENTS", environments),
-    formatRegistryBlock("PROPS", props)
+    formatRegistryBlock("PROPS", props),
+    ...(crowds.length ? [formatRegistryBlock("CROWDS", crowds)] : [])
   ].join("\n\n");
   const contents = [registry, SCRIPT_CASTING_PROMPTS_PROMPT];
   if (separateStyle) contents.push(SEPARATE_STYLE_CONTENT_ONLY_INSTRUCTION);
@@ -274,7 +278,8 @@ export const buildAtomicShotsContents = (
   separateStyle = false,
   separateCamera = false,
   includeDialogue = false,
-  sequenceMode = false
+  sequenceMode = false,
+  crowds: JsonRecord[] = []
 ): string[] => {
   const textsById = new Map(
     regexSequences.map((sequence) => [sequence.id, sequence.text])
@@ -285,8 +290,16 @@ export const buildAtomicShotsContents = (
     const known =
       `Known in this sequence — characters: ${pyListRepr(sequence.characters)}, ` +
       `environments: ${pyListRepr(sequence.environments)}, props: ${pyListRepr(sequence.props)}`;
+    const crowdInfo =
+      Array.isArray(sequence.crowds) && sequence.crowds.length
+        ? ", crowds: " + pyListRepr(sequence.crowds)
+        : "";
+    const stated =
+      typeof sequence.stated_duration_s === "number"
+        ? "\nStated length: " + sequence.stated_duration_s + "s"
+        : "";
     const body = text ?? "(text not repeated here — see full script below)";
-    return `${header}\n${known}\n${body}`;
+    return `${header}\n${known}${crowdInfo}${stated}\n${body}`;
   });
   let context =
     "KNOWN SEQUENCES — split each into its atomic shots. Reference only " +
@@ -304,7 +317,8 @@ export const buildAtomicShotsContents = (
   const registry = [
     formatTokenRegistryBlock("CHARACTERS", characters),
     formatTokenRegistryBlock("ENVIRONMENTS", environments),
-    formatTokenRegistryBlock("PROPS", props)
+    formatTokenRegistryBlock("PROPS", props),
+    ...(crowds.length ? [formatTokenRegistryBlock("CROWDS", crowds)] : [])
   ].join("\n\n");
   if (sequenceMode) {
     const contents = [context, registry, SCRIPT_CASTING_SHOTS_SEQUENCE_PROMPT];
@@ -472,6 +486,7 @@ const videoPromptsById = (
     if (!knownIds.has(entry.id)) continue;
     byId.set(entry.id, {
       video_prompt: entry.video_prompt,
+      stated_duration_s: entry.stated_duration_s,
       needs_previous_frame: entry.needs_previous_frame ?? false,
       camera: entry.camera ?? null,
       dialogue: resolvedDialogue(entry.dialogue)
@@ -519,7 +534,9 @@ export const finalizeCasting = (
   propsIn: JsonRecord[],
   shotLimit: number | null = null,
   splitAlts = false,
-  visualStyle: string | null = null
+  visualStyle: string | null = null,
+  crowdsIn: JsonRecord[] = [],
+  statedTotalS?: unknown
 ): JsonRecord => {
   let [sequences, sequenceVideoPrompts, characters, environments, props] =
     applyShotLimit(
@@ -548,6 +565,7 @@ export const finalizeCasting = (
   characters = addTokenNames(characters);
   environments = addTokenNames(environments);
   props = addTokenNames(props);
+  const crowds = addTokenNames(crowdsIn.map((crowd) => ({ ...crowd })));
   const membership = sequenceMembership(
     sequences,
     characters,
@@ -567,6 +585,13 @@ export const finalizeCasting = (
     sequences: sequences.map((sequence) => {
       const prompt = videoPrompts.get(sequence.id) ?? {};
       const members = membership.get(sequence.id)!;
+      const crowdTokens = crowds
+        .filter(
+          (crowd) =>
+            Array.isArray(crowd.sequence_ids) &&
+            crowd.sequence_ids.includes(sequence.id)
+        )
+        .map((crowd) => crowd.token_name);
       return {
         id: sequence.id,
         heading: sequence.heading,
@@ -575,6 +600,11 @@ export const finalizeCasting = (
         characters: members.characters,
         environments: members.environments,
         props: members.props,
+        crowds: crowdTokens,
+        ...(typeof prompt.stated_duration_s === "number" &&
+        prompt.stated_duration_s > 0
+          ? { stated_duration_s: prompt.stated_duration_s }
+          : {}),
         video_prompt: prompt.video_prompt ?? "",
         needs_previous_frame:
           sequence.id === firstSequenceId
@@ -589,6 +619,13 @@ export const finalizeCasting = (
     props
   };
   if (visualStyle) casting.visual_style = visualStyle;
+  casting.crowds = crowds;
+  if (
+    typeof statedTotalS === "number" &&
+    statedTotalS > 0 &&
+    (!shotLimit || sequences.length < shotLimit)
+  )
+    casting.stated_total_s = statedTotalS;
   return casting;
 };
 
@@ -602,11 +639,11 @@ const mergePromptsIntoRegistry = (
   }));
 
 const BEAT_DURATION_DEFAULTS_BY_BEAT_TYPE: Record<string, [number, number]> = {
-  insert_pov: [1.5, 2.5],
-  contained_reaction: [2.0, 3.25],
-  physical_beat: [2.5, 4.0],
-  push_in_emotional: [3.75, 6.0],
-  continuous_multi_beat: [2.5, 4.0]
+  insert_pov: [0.5, 1.0],
+  contained_reaction: [1.0, 1.75],
+  physical_beat: [1.0, 2.0],
+  push_in_emotional: [2.25, 3.75],
+  continuous_multi_beat: [1.5, 2.5]
 };
 
 const DURATION_DEFAULTS_BY_BEAT_TYPE: Record<string, [number, number]> = {
@@ -707,6 +744,7 @@ export const finalizeAtomicShots = (
           characters: sequence.characters,
           environments: sequence.environments,
           props: sequence.props,
+          crowds: sequence.crowds,
           needs_previous_frame: false,
           beat_type: "physical_beat",
           duration_short_s: shortS,
@@ -718,7 +756,8 @@ export const finalizeAtomicShots = (
     const known = {
       characters: new Set(sequence.characters as string[]),
       environments: new Set(sequence.environments as string[]),
-      props: new Set(sequence.props as string[])
+      props: new Set(sequence.props as string[]),
+      crowds: new Set(dumpList(sequence.crowds) as unknown as string[])
     };
     const currentBatchIndex = batchIndexBySequenceId?.get(id);
     drafts!.forEach((draft, offset) => {
@@ -752,6 +791,7 @@ export const finalizeAtomicShots = (
         (Array.isArray(tokens) ? tokens : []).filter((token): token is string =>
           allowed.has(token as string)
         );
+      const crowdTokens = filterKnown(draft.crowds, known.crowds);
       allShots.push({
         id: `${String(id)}.${localIndex}`,
         sequence_id: id,
@@ -761,6 +801,7 @@ export const finalizeAtomicShots = (
         characters: filterKnown(draft.characters, known.characters),
         environments: filterKnown(draft.environments, known.environments),
         props: filterKnown(draft.props, known.props),
+        crowds: crowdTokens,
         needs_previous_frame: needsPreviousFrame,
         beat_type: beatType,
         duration_short_s: durationShortS,
@@ -904,7 +945,9 @@ const singleCall = async (
     dumpList(parsed.props),
     options.shotLimit,
     options.splitAlts,
-    (parsed.visual_style as string | null) ?? null
+    (parsed.visual_style as string | null) ?? null,
+    dumpList(parsed.crowds),
+    parsed.stated_total_s
   );
   casting.generation_mode = "single_call";
   return casting;
@@ -949,7 +992,8 @@ const twoCall = async (
       characters,
       environments,
       props,
-      options.separateStyle
+      options.separateStyle,
+      dumpList(structure.crowds)
     ),
     schema: PROMPTS_RESPONSE_SCHEMA,
     model: CastingModel.ScriptCastingPromptsResult,
@@ -981,7 +1025,12 @@ const twoCall = async (
     props,
     options.shotLimit,
     options.splitAlts,
-    (structure.visual_style as string | null) ?? null
+    (structure.visual_style as string | null) ?? null,
+    mergePromptsIntoRegistry(
+      dumpList(structure.crowds),
+      byIndex(prompts.crowds)
+    ),
+    structure.stated_total_s
   );
   casting.generation_mode = "two_call";
   return casting;
@@ -1025,7 +1074,8 @@ const generateAtomicShots = async (
           options.separateStyle,
           options.separateCamera,
           options.includeDialogue,
-          options.sequenceMode
+          options.sequenceMode,
+          dumpList(casting.crowds)
         ),
         schema: ATOMIC_SHOTS_RESPONSE_SCHEMA,
         model: CastingModel.ScriptCastingAtomicShotsResult,

@@ -1,26 +1,14 @@
 import { CircularProgress } from "@components/CircularProgress";
 import { CreditCoin } from "@components/CreditCoin";
-import { RelaxedUsageWheel } from "@components/RelaxedUsageWheel";
-import { Text } from "@components/Text";
+import { SidebarLink } from "@components/SidebarLink";
+import { ROUTES } from "@config/constants";
 import { useBalance } from "@domains/payment/useBalance";
-import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
-import { useIsUnlimitedModeActive } from "@domains/payment/useIsUnlimitedModeActive";
-import { RelaxedModeType } from "@schemas/balance";
+import { trackingUtils } from "@hooks/tracking/trackingUtils";
 import { useTranslation } from "react-i18next";
 
-import { CreditsModeMenu } from "./CreditsModeMenu";
-
-interface Props {
-  isRelaxedModeApplicable?: boolean;
-}
-
-export function PaymentNavbarCredits({
-  isRelaxedModeApplicable = true
-}: Props) {
+export function PaymentNavbarCredits() {
   const { t } = useTranslation();
   const { data: balanceData, isLoading: isBalanceLoading } = useBalance();
-  const { relaxedModeType, relaxedUsage } = useCurrentSubscription();
-  const { isUnlimitedModeActive } = useIsUnlimitedModeActive();
 
   if (isBalanceLoading)
     return (
@@ -33,33 +21,20 @@ export function PaymentNavbarCredits({
     );
   if (!balanceData) return null;
 
-  const modeLabel =
-    relaxedModeType === RelaxedModeType.UNLIMITED
-      ? t("credits_menu.unlimited_mode.label")
-      : t("credits_menu.relaxed_mode.label");
-
-  const showsRelaxedModeInsteadOfCredits =
-    isRelaxedModeApplicable && isUnlimitedModeActive;
-  const showsUsageWheel =
-    showsRelaxedModeInsteadOfCredits && relaxedUsage?.day_used_pct != null;
+  const userCreditsCount = balanceData.amount || 0;
 
   return (
-    <CreditsModeMenu isModeChoiceApplicable={isRelaxedModeApplicable}>
-      {showsRelaxedModeInsteadOfCredits ? (
-        <>
-          <span className="inline-flex items-center">
-            <CreditCoin icon="off" variant="sm" />
-            <Text color="inherit" component="span" select="none" variant="sm">
-              {modeLabel}
-            </Text>
-          </span>
-          {showsUsageWheel && (
-            <RelaxedUsageWheel usedPct={relaxedUsage.day_used_pct ?? 0} />
-          )}
-        </>
-      ) : (
-        <CreditCoin count={balanceData.amount || 0} variant="sm" monochrome />
-      )}
-    </CreditsModeMenu>
+    <SidebarLink
+      href={ROUTES.PAYMENT_CREDITS}
+      isCurrentPage={false}
+      data-testid="credit-balance-link"
+      aria-label={t("sidebar_credits.open_credits_page.label")}
+      className="min-w-0"
+      onClick={() =>
+        trackingUtils.paymentActions.navbarBalanceClick(userCreditsCount)
+      }
+    >
+      <CreditCoin count={userCreditsCount} variant="sm" monochrome />
+    </SidebarLink>
   );
 }

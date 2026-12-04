@@ -1,7 +1,7 @@
 import React from "react";
 import { useWatch } from "react-hook-form";
 
-import { GptImage2Form } from "./forms/GptImage2Form";
+import { GptImage26Form } from "./forms/GptImage26Form";
 import { Nanobanana2Form } from "./forms/Nanobanana2Form";
 import { NanobananaProForm } from "./forms/NanobananaProForm";
 import { QwenForm } from "./forms/QwenForm";
@@ -20,8 +20,8 @@ export const SwitchModelForms: React.FC = () => {
       return <NanobananaProForm />;
     case "qwen":
       return <QwenForm />;
-    case "gpt_image_2":
-      return <GptImage2Form />;
+    case "gpt_image_2_6":
+      return <GptImage26Form />;
     default:
       return <div />;
   }

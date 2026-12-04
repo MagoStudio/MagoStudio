@@ -3,6 +3,7 @@ import { Icon } from "@components/Icon";
 import { IconActionButton } from "@components/IconActionButton";
 import { Text } from "@components/Text";
 import { Tooltip } from "@components/Tooltip";
+import { useIsSelectedProjectATextToVideoProject } from "@domains/project/useIsSelectedProjectATextToVideoProject";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { getDefaultCropSelection } from "@domains/renders/utils/cropRect";
 import { isCropCapableEngine } from "@domains/renders/utils/isCropCapableEngine";
@@ -56,9 +57,19 @@ export function ViewportToolbar({
 
   const { selectedModelAtom } = useRenderSettingsAtoms();
   const selectedModel = useAtomValue(selectedModelAtom);
-  const isCropCapableModel = isCropCapableEngine(selectedModel.name);
+  const isSelectedProjectATextToVideoProject =
+    useIsSelectedProjectATextToVideoProject();
+  const isCropToggleShown =
+    isCropCapableEngine(selectedModel.name) &&
+    !isSelectedProjectATextToVideoProject;
 
-  const { isCropToolActive, setCrop, clearCrop } = useShotCrop();
+  const {
+    isCropToolActive: isShotCropToolActive,
+    setCrop,
+    clearCrop
+  } = useShotCrop();
+  const isCropToolActive =
+    isShotCropToolActive && !isSelectedProjectATextToVideoProject;
 
   const isSingleTrackSelected = selectedTrackIds.length === 1;
 
@@ -174,7 +185,7 @@ export function ViewportToolbar({
             </Tooltip>
           </ButtonGroup>
 
-          {isCropCapableModel && (
+          {isCropToggleShown && (
             <>
               <Divider />
 

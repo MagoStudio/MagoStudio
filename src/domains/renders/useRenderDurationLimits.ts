@@ -49,6 +49,7 @@ export const useRenderDurationLimits = (): ComputedRenderLimits => {
     maxFrames,
     modelHasTimeBasedDurationLimits,
     ...(modelHasTimeBasedDurationLimits && {
+      wholeSecondsOnly: effectiveLimits.wholeSecondsOnly,
       minSeconds: effectiveLimits.minSeconds,
       maxSeconds: effectiveLimits.maxSeconds
     })

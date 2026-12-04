@@ -17,8 +17,8 @@ import { DebugInfoSection } from "./DebugInfoSection";
 const SUBSCRIPTION_LABELS: Record<SubscriptionType, string> = {
   [SubscriptionType.FREE]: "Free",
   [SubscriptionType.UNLIMITED_BASIC]: "Basic (legacy)",
-  [SubscriptionType.UNLIMITED_PRO]: "Pro (Relaxed)",
-  [SubscriptionType.UNLIMITED_PRO_ANNUAL]: "Pro annual (Relaxed)",
+  [SubscriptionType.UNLIMITED_PRO]: "Pro",
+  [SubscriptionType.UNLIMITED_PRO_ANNUAL]: "Pro annual",
   [SubscriptionType.UNLIMITED_STUDIO]: "Studio (Unlimited)",
   [SubscriptionType.UNLIMITED_STUDIO_ANNUAL]: "Studio annual (Unlimited)"
 };
@@ -30,9 +30,6 @@ const SUBSCRIPTION_OPTIONS: DropdownItem[] = [
     label: SUBSCRIPTION_LABELS[v] ?? v
   }))
 ];
-
-const MIN_PCT = 0;
-const MAX_PCT = 100;
 
 export function DebugInfoOverridesSection() {
   const { t } = useTranslation();
@@ -56,15 +53,7 @@ export function DebugInfoOverridesSection() {
     setForceOnboardingCompleteOverride,
     forceOnboardingEnabledOverride,
     setForceOnboardingEnabledOverride,
-    setOnboardingResetBaseline,
-    relaxedDayUsedPctOverride,
-    setRelaxedDayUsedPctOverride,
-    relaxedDayResetAtOverride,
-    setRelaxedDayResetAtOverride,
-    relaxedWeekUsedPctOverride,
-    setRelaxedWeekUsedPctOverride,
-    relaxedWeekResetAtOverride,
-    setRelaxedWeekResetAtOverride
+    setOnboardingResetBaseline
   } = useSubscriptionOverride();
 
   const resetOnboarding = () => {
@@ -83,11 +72,7 @@ export function DebugInfoOverridesSection() {
     forceNonTeamMemberOverride ||
     mockOnboardingIncompleteOverride ||
     forceOnboardingCompleteOverride ||
-    forceOnboardingEnabledOverride ||
-    relaxedDayUsedPctOverride != null ||
-    !!relaxedDayResetAtOverride ||
-    relaxedWeekUsedPctOverride != null ||
-    !!relaxedWeekResetAtOverride;
+    forceOnboardingEnabledOverride;
 
   const copyText = buildOverridesSectionCopyText(t, {
     subscriptionOverride,
@@ -96,11 +81,7 @@ export function DebugInfoOverridesSection() {
     forceNonTeamMemberOverride,
     mockOnboardingIncompleteOverride,
     forceOnboardingCompleteOverride,
-    forceOnboardingEnabledOverride,
-    relaxedDayUsedPctOverride,
-    relaxedDayResetAtOverride,
-    relaxedWeekUsedPctOverride,
-    relaxedWeekResetAtOverride
+    forceOnboardingEnabledOverride
   });
 
   const inputClassName =
@@ -117,10 +98,6 @@ export function DebugInfoOverridesSection() {
     setForceOnboardingCompleteOverride(false);
     setForceOnboardingEnabledOverride(false);
     setOnboardingResetBaseline([]);
-    setRelaxedDayUsedPctOverride(null);
-    setRelaxedDayResetAtOverride(null);
-    setRelaxedWeekUsedPctOverride(null);
-    setRelaxedWeekResetAtOverride(null);
   };
 
   return (
@@ -163,30 +140,6 @@ export function DebugInfoOverridesSection() {
           {forceOnboardingEnabledOverride && (
             <Text variant="xs" className="text-red-500">
               {t("titles.force_onboarding_enabled_override.label")}: true
-            </Text>
-          )}
-          {relaxedDayUsedPctOverride != null && (
-            <Text variant="xs" className="text-red-500">
-              {t("titles.relaxed_day_pct_override.label")}:{" "}
-              {relaxedDayUsedPctOverride}
-            </Text>
-          )}
-          {relaxedDayResetAtOverride && (
-            <Text variant="xs" className="text-red-500">
-              {t("titles.relaxed_day_reset_override.label")}:{" "}
-              {relaxedDayResetAtOverride}
-            </Text>
-          )}
-          {relaxedWeekUsedPctOverride != null && (
-            <Text variant="xs" className="text-red-500">
-              {t("titles.relaxed_week_pct_override.label")}:{" "}
-              {relaxedWeekUsedPctOverride}
-            </Text>
-          )}
-          {relaxedWeekResetAtOverride && (
-            <Text variant="xs" className="text-red-500">
-              {t("titles.relaxed_week_reset_override.label")}:{" "}
-              {relaxedWeekResetAtOverride}
             </Text>
           )}
         </div>
@@ -292,94 +245,6 @@ export function DebugInfoOverridesSection() {
               setForceOnboardingEnabledOverride(e.target.checked)
             }
           />
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <Text variant="xs" color="glyph-tertiary">
-            {t("titles.relaxed_day_pct_override.label")}
-          </Text>
-          <input
-            type="number"
-            min={MIN_PCT}
-            max={MAX_PCT}
-            value={relaxedDayUsedPctOverride ?? ""}
-            onChange={(e) =>
-              setRelaxedDayUsedPctOverride(
-                e.target.value === "" ? null : Number(e.target.value)
-              )
-            }
-            className={inputClassName}
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <Text variant="xs" color="glyph-tertiary">
-            {t("titles.relaxed_day_reset_override.label")}
-          </Text>
-          <div className="flex items-center gap-1">
-            <input
-              type="datetime-local"
-              value={relaxedDayResetAtOverride ?? ""}
-              onChange={(e) =>
-                setRelaxedDayResetAtOverride(e.target.value || null)
-              }
-              className={inputClassName}
-            />
-            {relaxedDayResetAtOverride && (
-              <button
-                type="button"
-                aria-label={t("actions.reset_override.label")}
-                onClick={() => setRelaxedDayResetAtOverride(null)}
-                className={resetButtonClassName}
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <Text variant="xs" color="glyph-tertiary">
-            {t("titles.relaxed_week_pct_override.label")}
-          </Text>
-          <input
-            type="number"
-            min={MIN_PCT}
-            max={MAX_PCT}
-            value={relaxedWeekUsedPctOverride ?? ""}
-            onChange={(e) =>
-              setRelaxedWeekUsedPctOverride(
-                e.target.value === "" ? null : Number(e.target.value)
-              )
-            }
-            className={inputClassName}
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <Text variant="xs" color="glyph-tertiary">
-            {t("titles.relaxed_week_reset_override.label")}
-          </Text>
-          <div className="flex items-center gap-1">
-            <input
-              type="datetime-local"
-              value={relaxedWeekResetAtOverride ?? ""}
-              onChange={(e) =>
-                setRelaxedWeekResetAtOverride(e.target.value || null)
-              }
-              className={inputClassName}
-            />
-            {relaxedWeekResetAtOverride && (
-              <button
-                type="button"
-                aria-label={t("actions.reset_override.label")}
-                onClick={() => setRelaxedWeekResetAtOverride(null)}
-                className={resetButtonClassName}
-              >
-                ✕
-              </button>
-            )}
-          </div>
         </div>
 
         <div className="mt-2 flex items-center gap-2">

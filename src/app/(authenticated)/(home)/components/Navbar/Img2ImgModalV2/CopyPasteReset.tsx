@@ -1,4 +1,5 @@
 import { GhostButton } from "@components/GhostButton";
+import { withLegacyImageModelResolved } from "@domains/renders/utils/resolveLegacyImageModel";
 import { useClipboardMessage } from "@hooks/useClipboardMessage";
 import React, { useState } from "react";
 import { useFormContext } from "react-hook-form";
@@ -54,7 +55,9 @@ export const CopyPasteReset: React.FC = () => {
       const settingsString = await navigator.clipboard.readText();
       const parsedSettings = JSON.parse(settingsString);
 
-      const validatedSettings = Img2ImgSchema.parse(parsedSettings);
+      const validatedSettings = Img2ImgSchema.parse(
+        withLegacyImageModelResolved(parsedSettings)
+      );
 
       reset({ ...settingsCopy, ...validatedSettings });
 

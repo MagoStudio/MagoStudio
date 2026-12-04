@@ -30,6 +30,20 @@ describe("rulerTicks", () => {
     expect(majorLabels).toContain("100");
   });
 
+  it("places a tick at each whole second through the end of an 11-second shot", () => {
+    const ticks = generateRulerTicks({
+      durationFrames: 264,
+      fps: 24,
+      widthPx: 550,
+      mode: "seconds"
+    });
+    for (let second = 0; second <= 11; second++) {
+      expect(ticks).toContainEqual(
+        expect.objectContaining({ frame: second * 24, x: second * 50 })
+      );
+    }
+  });
+
   it("generates major ticks in frames and omits the exact end frame when it's not on a major boundary", () => {
     const ticks = generateRulerTicks({
       durationFrames: 24,

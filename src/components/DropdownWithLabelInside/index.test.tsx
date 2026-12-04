@@ -5,7 +5,7 @@ import { DropdownWithLabelInside } from "./index";
 
 const ITEMS = [
   { key: "gpt-image-1", label: "GPT image 1" },
-  { key: "gpt-image-2", label: "GPT image 2" }
+  { key: "gpt-image-2-6", label: "GPT Image 2.6 Sunburst" }
 ];
 
 describe("DropdownWithLabelInside", () => {
@@ -14,7 +14,7 @@ describe("DropdownWithLabelInside", () => {
       <DropdownWithLabelInside
         label="Model"
         items={ITEMS}
-        selectedKey="gpt-image-2"
+        selectedKey="gpt-image-2-6"
       />
     );
 
@@ -26,7 +26,7 @@ describe("DropdownWithLabelInside", () => {
       <DropdownWithLabelInside
         label="Model"
         items={ITEMS}
-        selectedKey="gpt-image-2"
+        selectedKey="gpt-image-2-6"
         isDisabled
       />
     );

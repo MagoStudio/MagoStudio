@@ -54,7 +54,8 @@ export function useToast() {
       showTimer: false,
       autoDismiss: false,
       onSubmitText: t("actions.dismiss.label"),
-      invertedSubmitAndCancelColors: true,
+      cancelActionAppearance: "neutral",
+      submitActionAppearance: "neutral",
       ...(onRetry
         ? { onCancel: onRetry, onCancelText: t("actions.retry.label") }
         : {})

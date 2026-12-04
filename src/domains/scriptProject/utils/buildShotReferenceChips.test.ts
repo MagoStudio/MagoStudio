@@ -79,7 +79,7 @@ describe("buildShotReferenceChips", () => {
   it("names the pinned version that would go into the render", () => {
     const chips = buildShotReferenceChips(
       shotTagging(
-        { characters: ["sergeant"], environments: [], props: [] },
+        { characters: ["sergeant"], environments: [], props: [], crowds: [] },
         {
           characters: [{ token: "sergeant", asset_id: "asset-sergeant-v2" }]
         }
@@ -99,9 +99,11 @@ describe("buildShotReferenceChips", () => {
 
   it("marks a tagged entity the backend could not resolve, with its reason", () => {
     const chips = buildShotReferenceChips(
-      shotTagging({ characters: ["medic"], environments: [], props: [] }, {}, [
-        { token: "medic", reason: "no image" }
-      ]),
+      shotTagging(
+        { characters: ["medic"], environments: [], props: [], crowds: [] },
+        {},
+        [{ token: "medic", reason: "no image" }]
+      ),
       [medicGroup]
     );
 
@@ -115,9 +117,11 @@ describe("buildShotReferenceChips", () => {
 
   it("reports a disabled entity with the reason the backend gave", () => {
     const chips = buildShotReferenceChips(
-      shotTagging({ characters: ["medic"], environments: [], props: [] }, {}, [
-        { token: "medic", reason: "disabled" }
-      ]),
+      shotTagging(
+        { characters: ["medic"], environments: [], props: [], crowds: [] },
+        {},
+        [{ token: "medic", reason: "disabled" }]
+      ),
       [medicGroup]
     );
 
@@ -126,7 +130,10 @@ describe("buildShotReferenceChips", () => {
 
   it("falls back to 'no image' when a tag resolves to nothing and is unexplained", () => {
     const chips = buildShotReferenceChips(
-      shotTagging({ characters: ["medic"], environments: [], props: [] }, {}),
+      shotTagging(
+        { characters: ["medic"], environments: [], props: [], crowds: [] },
+        {}
+      ),
       [medicGroup]
     );
 
@@ -139,7 +146,8 @@ describe("buildShotReferenceChips", () => {
         {
           characters: ["sergeant"],
           environments: ["colony"],
-          props: ["rifle"]
+          props: ["rifle"],
+          crowds: []
         },
         {}
       ),
@@ -155,7 +163,10 @@ describe("buildShotReferenceChips", () => {
 
   it("falls back to the token when the entity has no cast slot", () => {
     const chips = buildShotReferenceChips(
-      shotTagging({ characters: [], environments: [], props: ["rifle"] }, {}),
+      shotTagging(
+        { characters: [], environments: [], props: ["rifle"], crowds: [] },
+        {}
+      ),
       []
     );
 

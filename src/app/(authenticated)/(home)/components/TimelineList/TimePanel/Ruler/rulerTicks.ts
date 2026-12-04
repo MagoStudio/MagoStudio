@@ -12,6 +12,7 @@ const MAX_MAJOR_TICKS = 11;
 const MIN_PX_BETWEEN_TICKS = 2;
 const MIN_PX_BETWEEN_LABELS = 18;
 const SMALL_TICKS_BETWEEN_MAJOR = 4;
+const HALF_SECOND_TICK_INTERVAL = 0.5;
 const EPS = 1e-6;
 const BASE_10 = 10;
 const ONE_DECIMAL_FACTOR = 10;
@@ -97,6 +98,11 @@ export function generateRulerTicks({
       ? getMajorStepSeconds(durationSeconds)
       : getMajorStepFrames(maxFrames);
 
+  // Split two-second labels into half seconds so odd seconds have a tick.
+  const subdivisions =
+    mode === "seconds" && majorStepUnit === 2
+      ? majorStepUnit / HALF_SECOND_TICK_INTERVAL
+      : SMALL_TICKS_BETWEEN_MAJOR + 1;
   const majorStepFrames =
     mode === "seconds" ? majorStepUnit * safeFps : majorStepUnit;
 
@@ -169,12 +175,12 @@ export function generateRulerTicks({
       if (shouldRenderLabel) lastLabelX = startX;
     }
 
-    const minorStepFrames = majorStepFrames / (SMALL_TICKS_BETWEEN_MAJOR + 1);
+    const minorStepFrames = majorStepFrames / subdivisions;
     if (!Number.isFinite(minorStepFrames) || minorStepFrames <= 0) continue;
 
-    for (let j = 1; j <= SMALL_TICKS_BETWEEN_MAJOR; j++) {
+    for (let j = 1; j < subdivisions; j++) {
       const f = startFrame + minorStepFrames * j;
-      if (f >= maxFrames) break;
+      if (f > maxFrames || (mode === "frames" && f === maxFrames)) break;
 
       const x = frameToX(f);
       if (x > lastTickX + MIN_PX_BETWEEN_TICKS) {

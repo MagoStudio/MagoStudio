@@ -1,3 +1,8 @@
+export interface InputTrackFrameBounds {
+  firstFrame: number;
+  endFrameExclusive: number;
+}
+
 export type SourceImageType =
   | "reference_frame"
   | "key_frame"

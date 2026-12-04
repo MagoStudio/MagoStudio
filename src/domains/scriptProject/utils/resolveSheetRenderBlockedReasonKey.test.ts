@@ -3,30 +3,15 @@ import { describe, expect, it } from "vitest";
 import { resolveSheetRenderBlockedReasonKey } from "./resolveSheetRenderBlockedReasonKey";
 
 describe("resolveSheetRenderBlockedReasonKey", () => {
-  it("names an upload in progress first", () => {
+  it("names an upload in progress", () => {
     expect(
-      resolveSheetRenderBlockedReasonKey({
-        isRunActive: true,
-        isUploadingReference: true
-      })
+      resolveSheetRenderBlockedReasonKey({ isUploadingReference: true })
     ).toBe("script_project.render_blocked_reference_uploading.label");
-  });
-
-  it("names the active run", () => {
-    expect(
-      resolveSheetRenderBlockedReasonKey({
-        isRunActive: true,
-        isUploadingReference: false
-      })
-    ).toBe("script_project.render_blocked_run_active.label");
   });
 
   it("names nothing when nothing blocks the render", () => {
     expect(
-      resolveSheetRenderBlockedReasonKey({
-        isRunActive: false,
-        isUploadingReference: false
-      })
+      resolveSheetRenderBlockedReasonKey({ isUploadingReference: false })
     ).toBe(null);
   });
 });

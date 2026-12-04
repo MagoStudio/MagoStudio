@@ -188,6 +188,52 @@ describe("executeCloudSheetPlan", () => {
     expect(get).toHaveBeenCalledWith("/assets/img2img/status/clip-0");
   });
 
+  it("recovers a paid GPT Image 2 clip and sends only the remaining target to 2.6", async () => {
+    succeed();
+    const plan = cloudPlan(
+      [
+        target({
+          master_token: "deleted-master",
+          _local_reference_asset_ids: ["old-ref"]
+        }),
+        target({ token: "next" })
+      ],
+      [
+        {
+          tool_name: "submit_img2img_batch",
+          tool_args: { token: "mara" },
+          result: { cloud_clip_id: "paid-clip", cloud_asset_id: "paid-asset" }
+        }
+      ]
+    );
+    plan.local_request.settings.render_model = "gpt_image_2_t2i";
+    const update = installBridge(plan);
+
+    await executeCloudSheetPlan("plan-1");
+
+    expect(ensureCloudImageAsset).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledWith("/assets/img2img/status/paid-clip");
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith(
+      "/assets/img2img/render",
+      expect.objectContaining({
+        sheet_token: "next",
+        render_model: "gpt_image_2_6_t2i"
+      })
+    );
+    const completed = update.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.operation === "add-cloud-sheet-render");
+    expect(
+      Object.fromEntries(
+        completed.map(({ payload }) => [
+          payload.token,
+          payload.renderSettings.render_model
+        ])
+      )
+    ).toEqual({ mara: "gpt_image_2", next: "gpt_image_2_6_t2i" });
+  });
+
   it("does not render a key a newer run took over from this plan", async () => {
     succeed();
     installBridge(

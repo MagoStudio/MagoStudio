@@ -1,0 +1,68 @@
+import { VideoSettings } from "@models/video/types";
+
+import {
+  GENERATE_VIDEO_FORM_DEFAULT_VALUES,
+  GenerateVideoFormValues,
+  generateVideoFormSchema
+} from "./generateVideoFormSchema";
+import { resolveGenerateVideoDurationSecondsForModel } from "./resolveGenerateVideoDurationSecondsForModel";
+import { resolveGenerateVideoResolutionForModel } from "./resolveGenerateVideoResolutionForModel";
+import { restoreImageTagsInMinimaxPrompt } from "./restoreImageTagsInMinimaxPrompt";
+
+type StoredRenderSettings = {
+  selectedModelName?: string;
+  values: VideoSettings;
+};
+
+export const readGenerateVideoFormValuesFromRenderSettings = (
+  { selectedModelName, values }: StoredRenderSettings,
+  defaultPrompt: string
+): GenerateVideoFormValues => {
+  const storedModel =
+    generateVideoFormSchema.shape.model.safeParse(selectedModelName);
+  const hasGenerateVideoPanelSavedSettings = storedModel.success;
+  if (!hasGenerateVideoPanelSavedSettings) {
+    return { ...GENERATE_VIDEO_FORM_DEFAULT_VALUES, prompt: defaultPrompt };
+  }
+
+  const storedResolution = generateVideoFormSchema.shape.resolution.safeParse(
+    values.resolution
+  );
+  const storedDurationSeconds =
+    generateVideoFormSchema.shape.durationSeconds.safeParse(
+      values.durationInSeconds
+    );
+  const storedAspectRatio = generateVideoFormSchema.shape.aspectRatio.safeParse(
+    values.aspect_ratio
+  );
+
+  return {
+    model: storedModel.data,
+    prompt:
+      typeof values.prompt === "string"
+        ? restoreImageTagsInMinimaxPrompt({
+            model: storedModel.data,
+            prompt: values.prompt
+          })
+        : defaultPrompt,
+    resolution: storedResolution.success
+      ? resolveGenerateVideoResolutionForModel({
+          model: storedModel.data,
+          resolution: storedResolution.data
+        })
+      : GENERATE_VIDEO_FORM_DEFAULT_VALUES.resolution,
+    durationSeconds: storedDurationSeconds.success
+      ? resolveGenerateVideoDurationSecondsForModel({
+          model: storedModel.data,
+          durationSeconds: storedDurationSeconds.data
+        })
+      : GENERATE_VIDEO_FORM_DEFAULT_VALUES.durationSeconds,
+    aspectRatio: storedAspectRatio.success
+      ? storedAspectRatio.data
+      : GENERATE_VIDEO_FORM_DEFAULT_VALUES.aspectRatio,
+    isSafetyOn:
+      typeof values.safe_mode === "boolean"
+        ? values.safe_mode
+        : GENERATE_VIDEO_FORM_DEFAULT_VALUES.isSafetyOn
+  };
+};

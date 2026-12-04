@@ -6,6 +6,8 @@ import path from "node:path";
 
 import ffmpegPath from "ffmpeg-static";
 
+import { probeVideoInput } from "../media/doesVideoHaveAudioStream";
+
 const FFMPEG_TIMEOUT_MS = 120_000;
 const MAX_IMAGE_BYTES = 128 * 1024 * 1024;
 const MAX_ERROR_LENGTH = 4000;
@@ -191,8 +193,40 @@ export const createReferenceGrid = (filenames: string[]): Promise<Buffer> => {
   ]);
 };
 
+const runCutFfmpeg = async (args: string[]) => {
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(executablePath(), args, {
+      windowsHide: true,
+      stdio: ["ignore", "ignore", "pipe"]
+    });
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error("FFmpeg timed out exporting the local cut"));
+    }, FFMPEG_TIMEOUT_MS);
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr = `${stderr}${chunk.toString()}`.slice(-MAX_ERROR_LENGTH);
+    });
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else
+        reject(
+          new Error(
+            `Unable to export local cut${stderr.trim() ? `: ${stderr.trim()}` : ""}`
+          )
+        );
+    });
+  });
+};
+
 export const concatenateVideos = async (
-  filenames: string[]
+  filenames: string[],
+  soundtrack?: { filename: string; gainDb: number }
 ): Promise<Buffer> => {
   if (!filenames.length) throw new Error("The local cut has no videos");
   const temporaryRoot = await mkdtemp(path.join(tmpdir(), "mago-studio-cut-"));
@@ -207,54 +241,67 @@ export const concatenateVideos = async (
   });
   await writeFile(manifest, ["ffconcat version 1.0", ...entries].join("\n"));
   try {
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn(
-        executablePath(),
-        [
-          "-hide_banner",
-          "-loglevel",
-          "error",
-          "-f",
-          "concat",
-          "-safe",
-          "0",
-          "-i",
-          manifest,
-          "-map",
-          "0",
-          "-c",
-          "copy",
-          "-movflags",
-          "+faststart",
-          "-y",
-          output
-        ],
-        { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] }
+    await runCutFfmpeg([
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-f",
+      "concat",
+      "-safe",
+      "0",
+      "-i",
+      manifest,
+      "-map",
+      "0",
+      "-c",
+      "copy",
+      "-movflags",
+      "+faststart",
+      "-y",
+      output
+    ]);
+    if (!soundtrack) return await readFile(output);
+    const mixed = path.join(temporaryRoot, "with-soundtrack.mp4");
+    const { hasAudioStream, durationSeconds } = await probeVideoInput(output);
+    if (
+      durationSeconds === null ||
+      !Number.isFinite(durationSeconds) ||
+      durationSeconds <= 0
+    )
+      throw new Error(
+        "Could not read the local cut duration for the soundtrack"
       );
-      let stderr = "";
-      const timer = setTimeout(() => {
-        child.kill();
-        reject(new Error("FFmpeg timed out exporting the local cut"));
-      }, FFMPEG_TIMEOUT_MS);
-      child.stderr.on("data", (chunk: Buffer) => {
-        stderr = `${stderr}${chunk.toString()}`.slice(-MAX_ERROR_LENGTH);
-      });
-      child.once("error", (error) => {
-        clearTimeout(timer);
-        reject(error);
-      });
-      child.once("close", (code) => {
-        clearTimeout(timer);
-        if (code === 0) resolve();
-        else
-          reject(
-            new Error(
-              `Unable to export local cut${stderr.trim() ? `: ${stderr.trim()}` : ""}`
-            )
-          );
-      });
-    });
-    return await readFile(output);
+    const music = "[1:a]volume=" + soundtrack.gainDb + "dB";
+    // Bound the audio filter. FFmpeg 7 can hang on -shortest with infinite
+    // padding and stream-copied video.
+    const fitAudio = `apad=whole_dur=${durationSeconds},atrim=duration=${durationSeconds}[audio]`;
+    const filter = hasAudioStream
+      ? `${music}[music];[0:a][music]amix=inputs=2:duration=longest:normalize=0,${fitAudio}`
+      : `${music},${fitAudio}`;
+    await runCutFfmpeg([
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-i",
+      output,
+      "-i",
+      soundtrack.filename,
+      "-filter_complex",
+      filter,
+      "-map",
+      "0:v:0",
+      "-map",
+      "[audio]",
+      "-c:v",
+      "copy",
+      "-c:a",
+      "aac",
+      "-movflags",
+      "+faststart",
+      "-y",
+      mixed
+    ]);
+    return await readFile(mixed);
   } finally {
     const resolvedTemp = path.resolve(tmpdir());
     const resolvedTarget = path.resolve(temporaryRoot);

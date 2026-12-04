@@ -12,14 +12,19 @@ const TrustedAssetUrlSchema = z
   );
 
 export const ProjectTypeSchema = z
-  .enum(["timeline", "script_to_shots"])
+  .enum(["timeline", "script_to_shots", "text_to_video", "image"])
   .catch("timeline");
 
 export type ProjectType = z.infer<typeof ProjectTypeSchema>;
 
-const SheetKindSchema = z.enum(["character", "environment", "prop"]);
+const SheetKindSchema = z.enum(["character", "environment", "prop", "crowd"]);
 
 export type SheetKind = z.infer<typeof SheetKindSchema>;
+
+export const MIN_CROWD_HEADCOUNT = 2;
+export const MAX_CROWD_HEADCOUNT = 10_000;
+/** Up to this many people a crowd's reference image draws each one; past it, a sample. */
+export const MAX_INDIVIDUALLY_DRAWN_HEADCOUNT = 6;
 
 /** A shot's id in a casting summary: its sequence id normally, its atomic beat id ("3.1") for
  * an atomic cast, and one list can mix both when a project toggles `atomic_shots` between
@@ -60,6 +65,7 @@ const CastingSummarySchema = z.object({
   dropped_entities: z.array(z.unknown()).default([]),
   planned_total_s: z.number().nullable().optional(),
   target_duration_s: z.number().nullable().optional(),
+  target_source: z.enum(["request", "script"]).nullable().optional(),
   length_warning: z.string().nullable().optional()
 });
 
@@ -182,7 +188,18 @@ export const SheetGroupSchema = z.object({
   selected_asset_id: z.string().nullable().default(null),
   effective_asset_id: z.string().nullable().default(null),
   effective_source: SheetImageSourceSchema.nullable().default(null),
+  voice_profile: z.string().nullable().optional(),
   voice_signature: VoiceSignatureSchema.nullable().optional(),
+  /** Crowds only: how many people, set by the user. `null` lets each shot's text decide. */
+  headcount: z.number().int().nullable().optional().catch(null),
+  /** Crowds only: Gemini's estimate of the current prompt, used while `headcount` is empty. */
+  estimate_pending: z.boolean().optional(),
+  estimate_started_at: z.string().nullable().optional(),
+  estimated_headcount: z
+    .object({ size: z.number().int(), density: z.string() })
+    .nullable()
+    .optional()
+    .catch(null),
   images: z.array(SheetImageSchema).default([])
 });
 
@@ -243,7 +260,8 @@ export type SequentialShotConfig = z.infer<typeof SequentialShotConfigSchema>;
 const ShotTagsSchema = z.object({
   characters: z.array(z.string()).default([]),
   environments: z.array(z.string()).default([]),
-  props: z.array(z.string()).default([])
+  props: z.array(z.string()).default([]),
+  crowds: z.array(z.string()).default([])
 });
 
 export type ShotTags = z.infer<typeof ShotTagsSchema>;
@@ -352,7 +370,8 @@ const ShotStateSchema = z.object({
   tags: ShotTagsSchema.default({
     characters: [],
     environments: [],
-    props: []
+    props: [],
+    crowds: []
   }),
   references: z.record(z.string(), z.array(ShotReferenceSchema)).default({}),
   missing_references: z.array(MissingReferenceSchema).default([]),
@@ -466,6 +485,7 @@ const CutShotVersionSchema = z.object({
   sent_prompt: z.string().nullable().optional(),
   awaiting_dub: z.boolean().nullable().optional(),
   mixed_url: TrustedAssetUrlSchema.optional(),
+  rejected_reason: z.string().nullable().optional(),
   mixed_asset_id: z.string().nullable().optional()
 });
 
@@ -490,13 +510,28 @@ export type CutShot = z.infer<typeof CutShotSchema> & {
   isSceneHiddenUntilDubLands?: boolean;
 };
 
+const CutExportWithSoundtrackSchema = z.object({
+  asset_id: z.string().nullable().optional(),
+  plan_id: z.string().nullable().optional(),
+  fingerprint: z.string().nullable().optional(),
+  url: TrustedAssetUrlSchema,
+  stale: z.boolean().default(false),
+  gain_db: z.number().nullable().optional(),
+  soundtrack_asset_id: z.string().nullable().optional()
+});
+
+export type CutExportWithSoundtrack = z.infer<
+  typeof CutExportWithSoundtrackSchema
+>;
+
 const CutExportSchema = z.object({
   asset_id: z.string().nullable().optional(),
   plan_id: z.string().nullable().optional(),
   fingerprint: z.string().nullable().optional(),
   url: TrustedAssetUrlSchema,
   /** The file is a snapshot, so re-pinning a shot dates it without touching it. */
-  stale: z.boolean().default(false)
+  stale: z.boolean().default(false),
+  with_soundtrack: CutExportWithSoundtrackSchema.nullable().default(null)
 });
 
 export const ProjectCutSchema = z.object({
@@ -607,6 +642,18 @@ export const ShotGenerateResultSchema = z.object({
     .default([]),
   changed: z.record(z.string(), z.array(z.string())).default({}),
   changed_by_timeline_id: z.record(z.string(), z.array(z.string())).default({}),
+  would_revoice_timeline_ids: z.array(z.string()).default([]),
+  revoiced: z
+    .array(
+      z.object({
+        timeline_id: z.string(),
+        asset_id: z.string().nullable().optional(),
+        plan_id: z.string().nullable().optional(),
+        revoice_of: z.string().nullable().optional()
+      })
+    )
+    .default([]),
+  revoice_error: z.string().nullable().optional(),
   plan_id: z.string().nullable().optional()
 });
 
@@ -734,3 +781,49 @@ export const AgentScriptDocumentSchema = z.object({
 });
 
 export type AgentScriptDocument = z.infer<typeof AgentScriptDocumentSchema>;
+
+const SOUNDTRACK_VERSION_STATUSES = ["pending", "ready", "failed"] as const;
+
+export const SoundtrackVersionSchema = z.object({
+  asset_id: z.string(),
+  number: z.number(),
+  prompt: z.string().default(""),
+  duration_s: z.number().nullable().default(null),
+  cut_duration_s: z.number().nullable().default(null),
+  status: z.enum(SOUNDTRACK_VERSION_STATUSES).catch("failed"),
+  error: z.string().nullable().default(null),
+  plan_id: z.string().nullable().default(null),
+  created_at: z.string().nullable().default(null),
+  url: TrustedAssetUrlSchema
+});
+
+export type SoundtrackVersion = z.infer<typeof SoundtrackVersionSchema>;
+
+export const ProjectSoundtrackSchema = z.object({
+  pinned_asset_id: z.string().nullable().default(null),
+  gain_db: z.number(),
+  gain_db_min: z.number(),
+  gain_db_max: z.number(),
+  default_duration_s: z.number().default(0),
+  min_duration_s: z.number(),
+  max_duration_s: z.number(),
+  max_prompt_chars: z.number(),
+  credits: z.number(),
+  versions: z.array(SoundtrackVersionSchema).default([])
+});
+
+export type ProjectSoundtrack = z.infer<typeof ProjectSoundtrackSchema>;
+
+export const SoundtrackComposeResultSchema = z.object({
+  plan_id: z.string().nullable().default(null),
+  version: SoundtrackVersionSchema,
+  reused: z.boolean().default(false)
+});
+
+export type SoundtrackComposeResult = z.infer<
+  typeof SoundtrackComposeResultSchema
+>;
+
+export const EnhancedSoundtrackPromptSchema = z.object({
+  enhanced_prompt: z.string()
+});

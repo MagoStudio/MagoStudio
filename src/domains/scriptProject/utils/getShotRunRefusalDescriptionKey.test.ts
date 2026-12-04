@@ -14,6 +14,8 @@ const result = (
   sequential_ignored: [],
   changed: {},
   changed_by_timeline_id: {},
+  would_revoice_timeline_ids: [],
+  revoiced: [],
   plan_id: null,
   ...overrides
 });
@@ -89,5 +91,33 @@ describe("getShotRunRefusalDescriptionKey", () => {
     expect(getShotRunRefusalDescriptionKey(result())).toBe(
       "script_project.shot_run_refused_unknown.description"
     );
+  });
+
+  it("is not a refusal when the scenes skipped as rendered get new voices instead", () => {
+    expect(
+      getShotRunRefusalDescriptionKey(
+        result({
+          skipped: [
+            {
+              sequence_id: 1,
+              timeline_id: "shot-1",
+              reason: "already rendered with these inputs"
+            }
+          ],
+          revoiced: [{ timeline_id: "shot-1", plan_id: "scene-audio-plan" }]
+        })
+      )
+    ).toBeNull();
+  });
+
+  it("still explains blocked Scenes when others only got new voices", () => {
+    expect(
+      getShotRunRefusalDescriptionKey(
+        result({
+          blocked: [{ sequence_id: 2, timeline_id: "shot-2", missing: [] }],
+          revoiced: [{ timeline_id: "shot-1", plan_id: "scene-audio-plan" }]
+        })
+      )
+    ).toBe("script_project.shot_run_refused_blocked.description");
   });
 });

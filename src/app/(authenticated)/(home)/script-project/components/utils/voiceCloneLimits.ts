@@ -1,0 +1,2 @@
+export const VOICE_CLONE_MIN_SPEECH_SECONDS = 30;
+export const VOICE_CLONE_MAX_SAMPLES = 10;

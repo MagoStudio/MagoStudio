@@ -1,66 +1,78 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { createRef } from "react";
+import { fireEvent } from "@testing-library/react";
+import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@hooks/preview/useMediaBunnyFilmstrip", () => ({
-  useMediaBunnyFilmstrip: () => ({ data: undefined })
-}));
+import { renderWithProviders } from "@/test-utils/renderWithProviders";
 
 import { CutTimeline } from "./CutTimeline";
 
-const clip = {
-  timelineId: "timeline-1",
-  sequenceId: 1,
-  shotIndex: 0,
-  heading: "Opening shot",
-  posterUrl: "mago-media://script-project/poster-1",
-  videoUrl: "mago-media://script-project/video-1",
-  assetId: "video-1",
-  versionAssetId: "video-1",
-  isClipRendering: false,
-  isClipPlayable: true,
-  doesClipHaveRender: true,
-  hasClipRenderFailed: false,
-  isClipDurationMeasured: true,
-  durationFrames: 96,
-  startFrame: 0
-};
+vi.mock("usehooks-ts", () => ({ useResizeObserver: () => ({ width: 100 }) }));
+vi.mock("./CutTrack", () => ({
+  CutTrack: () => <button>Download clip</button>
+}));
+vi.mock("./CutRuler", () => ({ CutRuler: () => null }));
 
-describe("CutTimeline", () => {
-  it("scrubs continuously while the pointer is dragged", () => {
+describe("cut timeline scrubbing", () => {
+  const setup = (children?: React.ReactNode) => {
     const onSeekToPercent = vi.fn();
-    render(
+    const screen = renderWithProviders(
       <CutTimeline
-        clips={[clip]}
-        totalDurationFrames={96}
+        clips={[]}
+        totalDurationFrames={240}
         activeClipIndex={0}
         isCutPlaying={false}
         isEveryDurationSettled
-        playheadRef={createRef<HTMLDivElement>()}
+        playheadRef={{ current: null }}
         onSeekToPercent={onSeekToPercent}
         onDownloadClip={vi.fn()}
-      />
+      >
+        {children}
+      </CutTimeline>
     );
-
-    const timeline = screen.getByTestId("script-project-cut-timeline");
-    const trackArea = timeline.lastElementChild as HTMLDivElement;
-    trackArea.getBoundingClientRect = vi.fn(() => ({
-      bottom: 100,
-      height: 100,
-      left: 100,
-      right: 300,
-      top: 0,
-      width: 200,
-      x: 100,
-      y: 0,
-      toJSON: vi.fn()
-    }));
-
-    fireEvent.pointerDown(trackArea, { button: 0, clientX: 120, pointerId: 1 });
-    fireEvent.pointerMove(trackArea, { clientX: 220, pointerId: 1 });
-    fireEvent.pointerUp(trackArea, { clientX: 280, pointerId: 1 });
-    fireEvent.pointerMove(trackArea, { clientX: 140, pointerId: 1 });
-
-    expect(onSeekToPercent.mock.calls).toEqual([[10], [60], [90]]);
+    const track = screen.getByTestId("script-project-cut-timeline")
+      .firstElementChild as HTMLElement;
+    vi.spyOn(track, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      width: 100
+    } as DOMRect);
+    return { ...screen, track, onSeekToPercent };
+  };
+  it("seeks throughout dragging, clamps the pointer, and stops after release", () => {
+    const { track, onSeekToPercent } = setup();
+    fireEvent(
+      track,
+      new MouseEvent("pointerdown", { bubbles: true, clientX: 20, button: 0 })
+    );
+    fireEvent(
+      track,
+      new MouseEvent("pointermove", { bubbles: true, clientX: 60 })
+    );
+    fireEvent(
+      track,
+      new MouseEvent("pointerup", { bubbles: true, clientX: 120 })
+    );
+    fireEvent(
+      track,
+      new MouseEvent("pointermove", { bubbles: true, clientX: 30 })
+    );
+    expect(onSeekToPercent.mock.calls).toEqual([[20], [60], [100]]);
+  });
+  it("does not scrub when pressing a clip action button", () => {
+    const { getByRole, onSeekToPercent } = setup();
+    fireEvent(
+      getByRole("button", { name: "Download clip" }),
+      new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 20 })
+    );
+    expect(onSeekToPercent).not.toHaveBeenCalled();
+  });
+  it("does not scrub when pressing inside an overlay portalled out of the track", () => {
+    const { getByRole, onSeekToPercent } = setup(
+      createPortal(<input aria-label="Overlay field" />, document.body)
+    );
+    fireEvent(
+      getByRole("textbox", { name: "Overlay field" }),
+      new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 20 })
+    );
+    expect(onSeekToPercent).not.toHaveBeenCalled();
   });
 });

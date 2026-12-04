@@ -10,7 +10,7 @@ import { useProject } from "@domains/project/useProject";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 /* oxlint-disable custom-react/no-use-effect -- legitimate useEffect for external sync */
 import { useMaskFramePlayheadCoupling } from "@domains/sam/useMaskFramePlayheadCoupling";
-import { SCRIPT_TO_SHOTS_PROJECT_TYPE } from "@domains/scriptProject/constants";
+import { TIMELINE_PROJECT_TYPE } from "@domains/scriptProject/constants";
 import { useProjectTypeRedirect } from "@domains/scriptProject/useProjectTypeRedirect";
 import { useBackfillSelectedShotId } from "@domains/shot/useBackfillSelectedShotId";
 import { useSelectedShotId } from "@domains/shot/useSelectedShotId";
@@ -150,7 +150,7 @@ const Project = () => {
     setIsNewlyCreatedProject(false);
   };
   const isProjectEditableInTimelineUi =
-    selectedProject?.type !== SCRIPT_TO_SHOTS_PROJECT_TYPE;
+    selectedProject?.type === TIMELINE_PROJECT_TYPE;
 
   const shouldPromptForUpload =
     !!selectedProjectId &&
@@ -263,7 +263,7 @@ const Project = () => {
   }, [tool, setMaskViewportActive]);
 
   const isProjectLeavingForAnotherUi =
-    selectedProject?.type === SCRIPT_TO_SHOTS_PROJECT_TYPE;
+    !!selectedProject && selectedProject.type !== TIMELINE_PROJECT_TYPE;
 
   if (isProjectLeavingForAnotherUi) {
     return (

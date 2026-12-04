@@ -8,7 +8,7 @@ import { queryKeys } from "@/queryKeys";
 
 import { postProjectCutExport } from "./api/postProjectCutExport";
 import { useProjectCutExportDryRun } from "./data/useProjectCutExportDryRun";
-import { useDownloadCut } from "./useDownloadCut";
+import { FileAddedToCutZip, useDownloadCut } from "./useDownloadCut";
 import { buildCutExportFileName } from "./utils/buildCutExportFileName";
 import {
   CutExportRefusalDescription,
@@ -117,17 +117,19 @@ export const useExportCut = (
   /* A cut the dry run already refused is not asked to stitch: the answer is known, so the
    * button goes straight to the separate files rather than spending a request to be told no
    * and then opening a dialog about it. */
-  const downloadCut = async () => {
+  const downloadCut = async (filesAddedToZip: FileAddedToCutZip[] = []) => {
     if (isAnySceneInCutHiddenUntilDubLands) return;
-    await (expectedRefusal ? downloadCutAsZip() : exportCut());
+    await (expectedRefusal ? downloadCutAsZip(filesAddedToZip) : exportCut());
   };
 
   return {
     downloadCut,
     downloadOneShot,
-    downloadCutAsZipAndDismiss: async () => {
+    downloadCutAsZipAndDismiss: async (
+      filesAddedToZip: FileAddedToCutZip[] = []
+    ) => {
       if (isAnySceneInCutHiddenUntilDubLands) return;
-      await downloadCutAsZip();
+      await downloadCutAsZip(filesAddedToZip);
       setFailedExport(null);
     },
     isExportingCut: isExportingCut || isDownloadingCut,

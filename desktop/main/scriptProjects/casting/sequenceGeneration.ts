@@ -66,7 +66,7 @@ const REBALANCE_MAX_BEATS = 150;
 const PAD_COST_PER_SECOND = 2.0;
 const BALANCE_COST_PER_SECOND = 0.15;
 
-const SPEECH_PACING_HEADROOM = 1.35;
+const SPEECH_PACING_HEADROOM = 1.15;
 
 const CAMERA_ACCENT_BEAT_TYPE = "push_in_emotional";
 
@@ -142,16 +142,16 @@ export const normalizeFraming = (text: unknown): string | null => {
 };
 
 const DEFAULT_FRAMING_DURATIONS: Record<string, [number, number]> = {
-  insert: [0.8, 1.5],
-  "extreme close-up": [1.0, 2.0],
-  "close-up": [1.5, 2.5],
-  POV: [1.5, 3.0],
-  "medium close-up": [2.0, 3.0],
-  medium: [2.0, 4.0],
-  "over-the-shoulder": [2.0, 4.0],
-  "two-shot": [2.5, 4.5],
-  full: [3.0, 5.0],
-  wide: [3.0, 5.0]
+  insert: [0.5, 1.2],
+  "extreme close-up": [0.7, 1.5],
+  "close-up": [1.0, 2.0],
+  POV: [1.0, 2.0],
+  "medium close-up": [1.2, 2.5],
+  medium: [1.5, 3.0],
+  "over-the-shoulder": [1.5, 3.0],
+  "two-shot": [2.0, 3.5],
+  full: [1.0, 3.0],
+  wide: [1.0, 3.0]
 };
 
 const FRAMING_LADDERS: Record<"insert" | "single" | "pair", string[]> = {
@@ -160,8 +160,8 @@ const FRAMING_LADDERS: Record<"insert" | "single" | "pair", string[]> = {
   pair: ["two-shot", "over-the-shoulder", "wide", "medium"]
 };
 
-const CASTING_DURATION_FLOOR = 1.5;
-const CASTING_DURATION_CEILING = 4.0;
+const CASTING_DURATION_FLOOR = 0.5;
+const CASTING_DURATION_CEILING = 2.5;
 
 const DEFAULT_SEQUENCE_WINDOW: [number, number] = [5.0, 15.0];
 
@@ -942,10 +942,15 @@ const openedMidExchange = (beats: Beat[], parts: string[]): string[] =>
   beats[0]?._speech_continuation ? [MID_EXCHANGE_OPENING, ...parts] : parts;
 
 const spokenHere = (beat: Beat, firstIndex: number): string => {
-  const placed = turnsOf(beat).map(
-    (turn, offset) =>
-      `${(textOf(turn.speaker) || "A voice").trim()}: ${linePlaceholder(firstIndex + offset)}`
-  );
+  const visibleCharacters = new Set(tokens(beat, "character_tokens"));
+  const placed = turnsOf(beat).map((turn, offset) => {
+    const speaker = (textOf(turn.speaker) || "A voice").trim();
+    const token =
+      typeof turn.speaker_token === "string" ? turn.speaker_token : "";
+    const offscreen =
+      token && !visibleCharacters.has(token) ? " (off screen)" : "";
+    return speaker + offscreen + ": " + linePlaceholder(firstIndex + offset);
+  });
   return placed.length ? ` ${placed.join(" ")}` : "";
 };
 
@@ -1033,6 +1038,7 @@ export type RenderSequence = {
   character_tokens: string[];
   environment_tokens: string[];
   prop_tokens: string[];
+  crowd_tokens?: string[];
   camera: CameraPlan;
   _beats: Beat[];
   warnings: string[];
@@ -1178,6 +1184,7 @@ const uncalibratedSequence = (
   character_tokens: tokens(beat, "character_tokens"),
   environment_tokens: tokens(beat, "environment_tokens"),
   prop_tokens: tokens(beat, "prop_tokens"),
+  crowd_tokens: tokens(beat, "crowd_tokens"),
   camera,
   _beats: [beat],
   warnings: [
@@ -1275,6 +1282,9 @@ const sequencesFrom = (
       character_tokens: union[0],
       environment_tokens: union[1],
       prop_tokens: union[2],
+      crowd_tokens: [
+        ...new Set(beats.flatMap((beat) => tokens(beat, "crowd_tokens")))
+      ],
       camera,
       _beats: beats.map((beat, index) => ({
         ...beat,
@@ -1358,6 +1368,7 @@ export type PackedShot = {
   character_tokens: string[];
   environment_tokens: string[];
   prop_tokens: string[];
+  crowd_tokens?: string[];
   needs_previous_frame: boolean;
   dialogue: JsonRecord[];
   speech_s: number;
@@ -1397,6 +1408,7 @@ export const packedBreakdownShots = (
       character_tokens: sequence.character_tokens,
       environment_tokens: sequence.environment_tokens,
       prop_tokens: sequence.prop_tokens,
+      crowd_tokens: sequence.crowd_tokens ?? [],
       needs_previous_frame: sequence.needs_previous_frame,
       dialogue: sequence.dialogue,
       speech_s: sequence.speech_s,

@@ -4,8 +4,11 @@ import { useChangeSelectedTracks } from "@domains/track/useChangeSelectedTracks"
 import { useFilteredAndSortedTracks } from "@domains/track/useFilteredAndSortedTracks";
 import { useSelectedTrackIds } from "@domains/track/useSelectedTrackIds";
 import { getTimelineOffset } from "@domains/track/utils/frameCoordinates";
+import { getTrackFrameBoundsAtFps } from "@domains/track/utils/frameCoordinates/getTrackFrameBoundsAtFps";
 import { getTrackAssetData } from "@domains/track/utils/getTrackAssetData";
 import { getTrackClip } from "@domains/track/utils/getTrackClip";
+import { useFpsForShot } from "@domains/videoPlayer/useFpsForShot";
+import { useTimelineTrackWidthPx } from "@home/components/TimelineList/hooks/useTimelineTrackWidthPx";
 import { trackingUtils } from "@hooks/tracking/trackingUtils";
 import { Layer, LayerType } from "@schemas/layer";
 import {
@@ -39,7 +42,7 @@ export const LayerPreview: React.FC<Props> = memo(({ track }) => {
     data: { videoTrack }
   } = useFilteredAndSortedTracks();
 
-  const isUploadedVideoInputTrack = videoTrack.id === track.id;
+  const isUploadedVideoInputTrack = videoTrack?.id === track.id;
 
   const isRender = track.type.toLowerCase() === LayerType.RENDER.toLowerCase();
 
@@ -71,13 +74,23 @@ export const LayerPreview: React.FC<Props> = memo(({ track }) => {
   };
 
   const shotMaxFrames = useShotMaxFrames();
+  const timelineTrackWidthPx = useTimelineTrackWidthPx();
+  const { fps } = useFpsForShot();
+  const clipBounds =
+    isRender && videoTrack
+      ? getTrackFrameBoundsAtFps(track, fps, shotMaxFrames)
+      : {
+          firstFrame: frameStart,
+          endFrameExclusive: frameStart + (clip?.asset.data?.duration ?? -1) + 1
+        };
   const trackSkeletonFrameRange = track.data.skeletonFrameRange;
 
   const skeletonPosition = trackSkeletonFrameRange
     ? getClipPositionAndSize(
         trackSkeletonFrameRange[0],
         trackSkeletonFrameRange[1] - trackSkeletonFrameRange[0],
-        shotMaxFrames
+        shotMaxFrames,
+        timelineTrackWidthPx
       )
     : null;
 
@@ -93,11 +106,11 @@ export const LayerPreview: React.FC<Props> = memo(({ track }) => {
   return (
     <div
       aria-label={`timeline track ${track.name} ${isTrackSelected ? "selected" : "not selected"}`}
-      className="relative flex flex-col items-center w-timeline-container pl-3"
+      className="relative flex flex-col w-full px-2"
     >
       <div
         className={cn(
-          "-ml-2 relative overflow-visible flex flex-col h-track w-full gap-2 border-y-2 border-y-element-primary bg-element-primary",
+          "relative overflow-visible flex flex-col h-track w-full gap-2 border-y-2 border-y-element-primary bg-element-primary",
           isTrackSelected &&
             "border-y-glyph-action-main bg-glyph-action-main-opacity-30 overflow-visible"
         )}
@@ -121,7 +134,7 @@ export const LayerPreview: React.FC<Props> = memo(({ track }) => {
         {!trackSkeletonFrameRange && shouldShowClipPreview && (
           <ClipPreview
             clip={clip}
-            timelineOffset={frameStart}
+            bounds={clipBounds}
             isRender={isRender}
             isUploadedVideoInputTrack={isUploadedVideoInputTrack}
             selected={isTrackSelected}

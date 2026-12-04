@@ -4,6 +4,7 @@ import { useIsUnlimitedModeActive } from "@domains/payment/useIsUnlimitedModeAct
 import { usePlanMaxFrameRange } from "@domains/payment/usePlanMaxFrameRange";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useRenderDurationLimits } from "@domains/renders/useRenderDurationLimits";
+import { useSnapWholeSecondFrameRange } from "@domains/renders/useSnapWholeSecondFrameRange";
 import { toRangeLength } from "@domains/renders/utils/frameDurationLimits";
 import { useShotMaxFrames } from "@domains/shot/useShotMaxFrames";
 import { useFpsForShot } from "@domains/videoPlayer/useFpsForShot";
@@ -46,7 +47,9 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
   const selectedModel = useAtomValue(selectedModelAtom);
   const { fps } = useFpsForShot();
 
-  const { minFrames, maxFrames } = useRenderDurationLimits();
+  const durationLimits = useRenderDurationLimits();
+  const { minFrames, maxFrames } = durationLimits;
+  const snapRange = useSnapWholeSecondFrameRange(durationLimits);
 
   const isInterpolationEnabled = !!values?.enable_interpolation;
   const minRangeLength = toRangeLength(minFrames);
@@ -86,7 +89,7 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
         setInvalidRange(undefined);
       }
 
-      const { newMin, newMax } = validateRange({
+      const validated = validateRange({
         currentMin: currentRangeMin,
         currentMax: currentRangeMax,
         newValue: newInputValue,
@@ -99,6 +102,9 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
         fps
       });
 
+      const [newMin, newMax] = snapRange
+        ? snapRange(attemptedRange, isMin ? "start" : "end")
+        : [validated.newMin, validated.newMax];
       setValue("rangeMin", newMin.toString());
       setValue("rangeMax", newMax.toString());
 
@@ -118,6 +124,7 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
       isUnlimitedModeActive,
       fps,
       minFrames,
+      snapRange,
       maxFrames
     ]
   );
@@ -131,20 +138,28 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
     return Number.isNaN(parsedValue) ? 0 : parsedValue;
   }, []);
 
-  const handleWheel = useCallback(
-    (e: WheelEvent, isMin: boolean) => {
-      if (isPlaying || disabled) return;
+  const stepField = (isMin: boolean, direction: number) => {
+    if (isPlaying || disabled) return;
+    const step = snapRange ? Math.round(fps) : 1;
+    const current = parseInputValue(getValues(isMin ? "rangeMin" : "rangeMax"));
+    onRangeChange({ newInputValue: current + direction * step, isMin });
+  };
 
-      const delta = e.deltaY > 0 ? -1 : 1;
-      const currentValue = isMin
-        ? parseInputValue(getValues("rangeMin"))
-        : parseInputValue(getValues("rangeMax"));
-      const newValue = currentValue + delta;
-
-      onRangeChange({ newInputValue: newValue, isMin });
-    },
-    [isPlaying, disabled, getValues, onRangeChange, parseInputValue]
-  );
+  const handleKeyDown = (
+    event: React.KeyboardEvent<HTMLInputElement>,
+    isMin: boolean
+  ) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.currentTarget.blur();
+    } else if (
+      snapRange &&
+      (event.key === "ArrowUp" || event.key === "ArrowDown")
+    ) {
+      event.preventDefault();
+      stepField(isMin, event.key === "ArrowUp" ? 1 : -1);
+    }
+  };
 
   return (
     <div className="flex items-center justify-start grow">
@@ -160,16 +175,7 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
               endCaption="f"
               max={shotMaxFrames - minRangeLength}
               min={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  onRangeChange({
-                    newInputValue: parseInputValue(getValues("rangeMin")),
-                    isMin: true
-                  });
-                  e.currentTarget.blur();
-                }
-              }}
+              onKeyDown={(e) => handleKeyDown(e, true)}
               onFocus={() => {
                 trackingWithProjectId.timelineActions.frameRange(
                   "min",
@@ -181,7 +187,7 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
                 const newInputValue = parseInputValue(e.target.value);
                 onRangeChange({ newInputValue, isMin: true });
               }}
-              onWheel={(e) => handleWheel(e as unknown as WheelEvent, true)}
+              onWheel={(e) => stepField(true, e.deltaY > 0 ? -1 : 1)}
               type="number"
               aria-label="Frame Range Input Min"
               preserveEmptyWhileFocused
@@ -209,16 +215,7 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
               endCaption="f"
               max={shotMaxFrames}
               min={minRangeLength}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  onRangeChange({
-                    newInputValue: parseInputValue(getValues("rangeMax")),
-                    isMin: false
-                  });
-                  e.currentTarget.blur();
-                }
-              }}
+              onKeyDown={(e) => handleKeyDown(e, false)}
               onFocus={() => {
                 trackingWithProjectId.timelineActions.frameRange(
                   "max",
@@ -230,7 +227,7 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
                 const newInputValue = parseInputValue(e.target.value);
                 onRangeChange({ newInputValue, isMin: false });
               }}
-              onWheel={(e) => handleWheel(e as unknown as WheelEvent, false)}
+              onWheel={(e) => stepField(false, e.deltaY > 0 ? -1 : 1)}
               type="number"
               aria-label="Frame Range Input Max"
               preserveEmptyWhileFocused

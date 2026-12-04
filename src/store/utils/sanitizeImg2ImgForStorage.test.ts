@@ -27,7 +27,7 @@ describe("sanitizeImg2ImgForStorage", () => {
 
   it("returns equivalent values for a model that has no drawn-mask fields", () => {
     const values = {
-      model: "gpt_image_2",
+      model: "gpt_image_2_6",
       frameType: "video",
       prompt: "another prompt",
       quality: "high",

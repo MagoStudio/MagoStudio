@@ -1,7 +1,5 @@
-import {
-  GptImage2Quality,
-  GPT_IMAGE_2_QUALITY_COST
-} from "@home/components/Navbar/Img2ImgModalV2/schemas/gptImage2.schema";
+import { resolveLegacyImageModel } from "@domains/renders/utils/resolveLegacyImageModel";
+import { GPT_IMAGE_2_6_CREDITS_PER_IMAGE } from "@home/components/Navbar/Img2ImgModalV2/schemas/gptImage26.schema";
 import {
   Nanobanana2Resolution,
   NANOBANANA_2_RESOLUTION_COST
@@ -60,9 +58,7 @@ const resolveVideoCreditsPerShot = (
       videoSettings as VideoSettings,
       frameRangeLength
     );
-    return typeof impactToShow === "number" &&
-      Number.isFinite(impactToShow) &&
-      impactToShow > 0
+    return typeof impactToShow === "number" && Number.isFinite(impactToShow)
       ? impactToShow
       : undefined;
   } catch {
@@ -74,12 +70,7 @@ const IMAGE_CREDITS_PER_SHOT_RESOLVER_BY_RENDER_MODEL: Record<
   string,
   (imageSettings: BulkRendersRunSettings) => number | undefined
 > = {
-  gpt_image_2: (imageSettings) => {
-    const quality = imageSettings.quality;
-    return typeof quality === "string" && quality in GPT_IMAGE_2_QUALITY_COST
-      ? GPT_IMAGE_2_QUALITY_COST[quality as GptImage2Quality]
-      : undefined;
-  },
+  gpt_image_2_6: () => GPT_IMAGE_2_6_CREDITS_PER_IMAGE,
   nanobanana_2: (imageSettings) => {
     const resolution = imageSettings.resolution;
     return typeof resolution === "string" &&
@@ -95,8 +86,8 @@ const IMAGE_CREDITS_PER_SHOT_RESOLVER_BY_RENDER_MODEL: Record<
 const resolveImageCreditsPerShot = (
   imageSettings: BulkRendersRunSettings | undefined
 ): number | undefined => {
-  const renderModel = imageSettings?.render_model;
-  if (!renderModel) return undefined;
+  const renderModel = resolveLegacyImageModel(imageSettings?.render_model);
+  if (!imageSettings || !renderModel) return undefined;
 
   const resolveForRenderModel =
     IMAGE_CREDITS_PER_SHOT_RESOLVER_BY_RENDER_MODEL[renderModel];

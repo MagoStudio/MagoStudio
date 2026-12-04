@@ -2,7 +2,6 @@ import { CutShot } from "@schemas/scriptProject";
 import { describe, expect, it } from "vitest";
 
 import {
-  countShotsContributingToCut,
   countShotsPinnedAsFinal,
   doesShotContributeToCut,
   isShotPinnedAsFinal
@@ -37,22 +36,6 @@ describe("doesShotContributeToCut", () => {
 
   it("is false for a shot the cut does not list at all", () => {
     expect(doesShotContributeToCut(undefined)).toBe(false);
-  });
-});
-
-describe("countShotsContributingToCut", () => {
-  it("counts only the shots with a contributing version", () => {
-    expect(
-      countShotsContributingToCut([
-        cutShot(2, "asset-1"),
-        cutShot(3, null),
-        cutShot(4, "asset-2")
-      ])
-    ).toBe(2);
-  });
-
-  it("is zero for an empty cut", () => {
-    expect(countShotsContributingToCut([])).toBe(0);
   });
 });
 

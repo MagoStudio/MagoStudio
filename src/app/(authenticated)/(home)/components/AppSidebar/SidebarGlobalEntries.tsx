@@ -53,8 +53,6 @@ export const SidebarGlobalEntries: React.FC<Props> = ({
     doesSubscriptionGrantAccess
   });
 
-  const isScriptProjectPage = pathname.startsWith(ROUTES.SCRIPT_PROJECT);
-  const isRelaxedModeApplicable = !isScriptProjectPage;
   const isPaymentPage = pathname.startsWith(ROUTES.PAYMENT_MAIN_PAGE);
 
   return (
@@ -72,7 +70,7 @@ export const SidebarGlobalEntries: React.FC<Props> = ({
           activityCounts={bulkRenderingActivityCounts}
         />
       )}
-      <PaymentNavbarCredits isRelaxedModeApplicable={isRelaxedModeApplicable} />
+      <PaymentNavbarCredits />
       <QueueStatusTabButton
         isSelected={isQueueDrawerOpen}
         onClick={onToggleQueueDrawer}

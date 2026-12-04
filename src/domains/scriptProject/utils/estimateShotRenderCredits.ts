@@ -7,10 +7,18 @@ import {
   ShotRenderEngine
 } from "../constants";
 
+import { countMinimaxH3MaxSourceVideoTokens } from "./countMinimaxH3MaxSourceVideoTokens";
+import { estimateRunmuxSeedance2_5ShotRenderCredits } from "./estimateRunmuxSeedance2_5ShotRenderCredits";
 import {
   MinimaxResolutionTier,
   findNearestMinimaxResolutionTier
 } from "./findNearestMinimaxResolutionTier";
+import {
+  findNearestSeedanceResolutionTier,
+  SeedanceResolutionTier
+} from "./findNearestSeedanceResolutionTier";
+import { isRunmuxSeedance2_5ShotRenderEngine } from "./isRunmuxSeedance2_5ShotRenderEngine";
+import { isSeedance2_5ShotRenderEngine } from "./isSeedance2_5ShotRenderEngine";
 import { roundHalfToEven } from "./roundHalfToEven";
 import { SHOT_FPS } from "./snapShotFrames";
 
@@ -69,11 +77,13 @@ const countMinimaxH3MaxReferenceImageTokens = (
 const estimateMinimaxShotRenderCredits = ({
   outputSize,
   shotFrames,
-  referenceImageSizes
+  referenceImageSizes,
+  sourceVideoFrames
 }: {
   outputSize: [number, number];
   shotFrames: number;
   referenceImageSizes: ([number, number] | null)[];
+  sourceVideoFrames: number;
 }): number => {
   const shortEdgePx = Math.min(outputSize[0], outputSize[1]);
 
@@ -86,9 +96,13 @@ const estimateMinimaxShotRenderCredits = ({
       totalTokens + countMinimaxH3MaxReferenceImageTokens(imageSize),
     0
   );
+  const sourceVideoTokens = countMinimaxH3MaxSourceVideoTokens({
+    sourceVideoFrames,
+    resolutionTier: tier
+  });
   const billedReferenceTokens = Math.max(
     0,
-    imageTokens - MINIMAX_H3_MAX_FAL_FREE_REFERENCE_TOKENS
+    imageTokens + sourceVideoTokens - MINIMAX_H3_MAX_FAL_FREE_REFERENCE_TOKENS
   );
   const falUsd =
     billedSeconds * MINIMAX_H3_MAX_FAL_USD_PER_OUTPUT_SECOND_BY_TIER[tier] +
@@ -99,42 +113,60 @@ const estimateMinimaxShotRenderCredits = ({
   return Math.ceil(falUsd * FAL_CREDITS_PER_USD);
 };
 
-const estimateSeedanceShotRenderCredits = (
-  outputSize: [number, number],
-  shotFrames: number
-): number => {
+const FAL_SEEDANCE_2_5_CREDITS_PER_SECOND: Record<
+  SeedanceResolutionTier,
+  number
+> = { "480p": 252, "720p": 566, "1080p": 1274 };
+
+const estimateSeedanceShotRenderCredits = ({
+  shotEngine,
+  outputSize,
+  shotFrames
+}: {
+  shotEngine: ShotRenderEngine;
+  outputSize: [number, number];
+  shotFrames: number;
+}): number => {
   const shortEdge = Math.min(...outputSize);
   if (shortEdge <= 0 || shotFrames <= 0) return 0;
-  const tiers = [
-    { edge: 480, rate: 252 },
-    { edge: 720, rate: 566 },
-    { edge: 1080, rate: 1274 }
-  ];
-  const tier = tiers.reduce((nearest, candidate) =>
-    Math.abs(candidate.edge - shortEdge) < Math.abs(nearest.edge - shortEdge)
-      ? candidate
-      : nearest
+  const billedSeconds = roundHalfToEven(shotFrames / SHOT_FPS);
+
+  if (isRunmuxSeedance2_5ShotRenderEngine(shotEngine)) {
+    return estimateRunmuxSeedance2_5ShotRenderCredits({
+      shotEngine,
+      shortEdgePx: shortEdge,
+      billedSeconds
+    });
+  }
+
+  return (
+    billedSeconds *
+    FAL_SEEDANCE_2_5_CREDITS_PER_SECOND[
+      findNearestSeedanceResolutionTier(shortEdge)
+    ]
   );
-  return roundHalfToEven(shotFrames / SHOT_FPS) * tier.rate;
 };
 
 export const estimateShotRenderCredits = ({
   shotEngine,
   outputSize,
   shotFrames,
-  referenceImageSizes
+  referenceImageSizes,
+  sourceVideoFrames = 0
 }: {
   shotEngine: ShotRenderEngine;
   outputSize: [number, number];
   shotFrames: number;
   referenceImageSizes: ([number, number] | null)[];
+  sourceVideoFrames?: number;
 }): number =>
-  shotEngine === VideoEngine.seedance_2_5
-    ? estimateSeedanceShotRenderCredits(outputSize, shotFrames)
+  isSeedance2_5ShotRenderEngine(shotEngine)
+    ? estimateSeedanceShotRenderCredits({ shotEngine, outputSize, shotFrames })
     : shotEngine === MINIMAX_H3_MAX_SHOT_RENDER_ENGINE
       ? estimateMinimaxShotRenderCredits({
           outputSize,
           shotFrames,
-          referenceImageSizes
+          referenceImageSizes,
+          sourceVideoFrames
         })
       : estimateV9ShotRenderCredits({ outputSize, shotFrames });

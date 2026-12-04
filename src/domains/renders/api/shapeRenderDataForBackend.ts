@@ -154,9 +154,8 @@ export const shapeSourcesForBackend = ({
 }: ShapeSourcesInput): SourcesPayload => {
   if (isImageToVideoModel(engine)) return {};
 
-  const base: VideoSourcesPayload = omitSourceVideo
-    ? {}
-    : { video: inputTrackId };
+  const base: VideoSourcesPayload =
+    omitSourceVideo || !inputTrackId ? {} : { video: inputTrackId };
   if (inputMask) base.input_mask = inputMask;
 
   if (isMagoEngine(engine)) {

@@ -8,7 +8,6 @@ import {
   TwoLevelsDropdown,
   TwoLevelsDropdownCategory
 } from "@components/TwoLevelsDropdown";
-import { useRelaxedBadgeLabel } from "@domains/payment/useRelaxedBadgeLabel";
 import { isMaskModel } from "@domains/renders/utils/isMaskModel";
 import { isUpscaleModel } from "@domains/renders/utils/isUpscaleModel";
 import { useShotMaxFrames } from "@domains/shot/useShotMaxFrames";
@@ -90,7 +89,6 @@ export const ModelSelector: React.FC = () => {
   const { showToast } = useToast();
   const shotMaxFrames = useShotMaxFrames();
   const { fps } = useFpsForShot();
-  const relaxedBadgeLabel = useRelaxedBadgeLabel();
 
   const { renderSettingsValuesAtom, selectedModelAtom, updateValueAtom } =
     useRenderSettingsAtoms();
@@ -293,8 +291,6 @@ export const ModelSelector: React.FC = () => {
       key: category.key,
       label: t(`renderSettings.model_categories.${category.key}.label`),
       items: category.models.map((model) => {
-        const isRelaxedEligible =
-          model.modeAvailability?.isRelaxedModeAvailable !== false;
         const isModelAvailable = isVideoModelAvailable(
           model.name,
           undefined,
@@ -312,7 +308,6 @@ export const ModelSelector: React.FC = () => {
           // Says where this model will actually run, which changes with the
           // provider switches and with being signed in.
           providerBadge: provider ? PROVIDER_LABEL[provider] : undefined,
-          badge: isRelaxedEligible ? relaxedBadgeLabel : undefined,
           isDisabled: !isModelAvailable,
           disabledReason: isModelAvailable
             ? undefined

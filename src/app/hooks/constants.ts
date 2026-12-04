@@ -4,12 +4,7 @@ export type UserLocalStorageProjectSettings = {
 };
 
 export interface UserLocalStorage {
-  copiedRenderSettingsAndEngine:
-    | {
-        renderEngine: "magov2";
-        settings: any;
-      }
-    | undefined;
+  copiedRenderSettingsAndEngine: Record<string, unknown> | undefined;
   pastDueDismissed?: boolean;
   unlimitedAlertDismissedTime?: number | null;
   mobileWarningDismissed?: boolean;

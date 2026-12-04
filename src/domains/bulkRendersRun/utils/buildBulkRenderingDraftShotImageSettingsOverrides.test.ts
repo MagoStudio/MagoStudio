@@ -14,7 +14,7 @@ describe("buildBulkRenderingDraftShotImageSettingsOverrides", () => {
     expect(
       buildBulkRenderingDraftShotImageSettingsOverrides({
         imageSettingsByShotId: {},
-        defaultImageModel: "gpt_image_2"
+        defaultImageModel: "gpt_image_2_6"
       })
     ).toEqual({});
   });
@@ -22,8 +22,8 @@ describe("buildBulkRenderingDraftShotImageSettingsOverrides", () => {
   it("drops a Shot still on the master image model", () => {
     expect(
       buildBulkRenderingDraftShotImageSettingsOverrides({
-        imageSettingsByShotId: { "shot-1": settingsForModel("gpt_image_2") },
-        defaultImageModel: "gpt_image_2"
+        imageSettingsByShotId: { "shot-1": settingsForModel("gpt_image_2_6") },
+        defaultImageModel: "gpt_image_2_6"
       })
     ).toEqual({});
   });
@@ -32,9 +32,9 @@ describe("buildBulkRenderingDraftShotImageSettingsOverrides", () => {
     const overrides = buildBulkRenderingDraftShotImageSettingsOverrides({
       imageSettingsByShotId: {
         "shot-1": settingsForModel("seedream_5_pro"),
-        "shot-2": settingsForModel("gpt_image_2")
+        "shot-2": settingsForModel("gpt_image_2_6")
       },
-      defaultImageModel: "gpt_image_2"
+      defaultImageModel: "gpt_image_2_6"
     });
 
     expect(Object.keys(overrides)).toEqual(["shot-1"]);
@@ -47,7 +47,7 @@ describe("buildBulkRenderingDraftShotImageSettingsOverrides", () => {
         "shot-1": settingsForModel("qwen"),
         "shot-2": settingsForModel("nanobanana_2")
       },
-      defaultImageModel: "gpt_image_2"
+      defaultImageModel: "gpt_image_2_6"
     });
 
     expect(Object.keys(overrides)).toEqual(["shot-1", "shot-2"]);
@@ -55,12 +55,12 @@ describe("buildBulkRenderingDraftShotImageSettingsOverrides", () => {
 
   it("keeps a Shot on the master model whose image setting was touched", () => {
     const shotSettings = {
-      ...settingsForModel("gpt_image_2"),
-      quality: "medium"
+      ...settingsForModel("nanobanana_2"),
+      resolution: "4K"
     } as Img2ImgType;
     const overrides = buildBulkRenderingDraftShotImageSettingsOverrides({
       imageSettingsByShotId: { "shot-1": shotSettings },
-      defaultImageModel: "gpt_image_2",
+      defaultImageModel: "nanobanana_2",
       hasShotImageSettingOverrideById: { "shot-1": true }
     });
 
@@ -69,8 +69,8 @@ describe("buildBulkRenderingDraftShotImageSettingsOverrides", () => {
 
   it("drops a Shot on the master model whose image setting was not touched", () => {
     const overrides = buildBulkRenderingDraftShotImageSettingsOverrides({
-      imageSettingsByShotId: { "shot-1": settingsForModel("gpt_image_2") },
-      defaultImageModel: "gpt_image_2",
+      imageSettingsByShotId: { "shot-1": settingsForModel("gpt_image_2_6") },
+      defaultImageModel: "gpt_image_2_6",
       hasShotImageSettingOverrideById: { "shot-1": false }
     });
 

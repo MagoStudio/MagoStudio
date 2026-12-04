@@ -18,8 +18,18 @@ const SHOT_TIMING_PATTERN =
   /^\(\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*s\s*\)\s*/i;
 const DIALOGUE_LINE_REFERENCE_PATTERN =
   /\s*(?:[A-Z0-9][A-Z0-9 .'()-]*:\s*)?\{\{line:(\d+)\}\}/g;
-const CAMERA_SENTENCE_PATTERN =
-  /(?:^|\s)(?:Camera:\s*([^.!?]*)[.!?]?|(The camera\b[^.!?]*[.!?]?))/i;
+export const STEADY_CAMERA_MOVEMENT =
+  "The camera holds steady with no added movement";
+const SENTENCE_START = String.raw`(?:^|(?<=[.!?]["')\]]?\s+|\n))`;
+const CAMERA_MOVEMENT_TEXT = String.raw`((?:[^.!?\n]|\.(?=\d))*)`;
+const SENTENCE_END = "[.!?]?";
+const CAMERA_LABEL_SENTENCE = String.raw`Camera:\s*${CAMERA_MOVEMENT_TEXT}${SENTENCE_END}`;
+const BACKEND_CAMERA_MOVE_SENTENCE = String.raw`The camera move:\s*${CAMERA_MOVEMENT_TEXT}${SENTENCE_END}`;
+const BACKEND_STEADY_CAMERA_SENTENCE = `(${STEADY_CAMERA_MOVEMENT})${SENTENCE_END}`;
+const CAMERA_SENTENCE_PATTERN = new RegExp(
+  `${SENTENCE_START}(?:${CAMERA_LABEL_SENTENCE}|${BACKEND_CAMERA_MOVE_SENTENCE}|${BACKEND_STEADY_CAMERA_SENTENCE})`,
+  "i"
+);
 const FRAMING_MAX_WORD_COUNT = 3;
 const NAMED_FRAMING_MAX_WORD_COUNT = 8;
 const NAMED_FRAMING_PATTERN =
@@ -48,7 +58,12 @@ const splitOffFraming = (shotText: string) => {
 const splitOffCameraMovement = (shotText: string) => {
   const cameraMatch = CAMERA_SENTENCE_PATTERN.exec(shotText);
   if (!cameraMatch) return { cameraMovement: "", rest: shotText };
-  const cameraMovement = (cameraMatch[1] ?? cameraMatch[2] ?? "").trim();
+  const cameraMovement = (
+    cameraMatch[1] ??
+    cameraMatch[2] ??
+    cameraMatch[3] ??
+    ""
+  ).trim();
   return {
     cameraMovement,
     rest: [

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -7,7 +7,60 @@ import { promisify } from "node:util";
 import ffmpegPath from "ffmpeg-static";
 import { expect, it } from "vitest";
 
-import { extractMetricsFrameGrid } from "./localScriptMedia";
+import { concatenateVideos, extractMetricsFrameGrid } from "./localScriptMedia";
+
+it("keeps every video frame when the original audio and music both end early", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "mago-cut-test-"));
+  const ffmpeg = (args: string[]) =>
+    promisify(execFile)(ffmpegPath!, ["-v", "error", ...args], {
+      windowsHide: true
+    });
+  try {
+    const shot = path.join(directory, "shot.mp4");
+    const music = path.join(directory, "music.wav");
+    const mixed = path.join(directory, "mixed.mp4");
+    await ffmpeg([
+      "-f",
+      "lavfi",
+      "-i",
+      "testsrc2=size=64x64:rate=24:duration=5",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=duration=2",
+      "-c:v",
+      "libx264",
+      "-c:a",
+      "aac",
+      shot
+    ]);
+    await ffmpeg(["-f", "lavfi", "-i", "sine=duration=3", music]);
+    await writeFile(
+      mixed,
+      await concatenateVideos([shot], { filename: music, gainDb: -12 })
+    );
+    const frameHashes = async (input: string) => {
+      const { stdout } = await ffmpeg([
+        "-i",
+        input,
+        "-map",
+        "0:v",
+        "-f",
+        "framemd5",
+        "-"
+      ]);
+      return stdout
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("0,"))
+        .map((line) => line.split(",").at(-1));
+    };
+    const originalFrames = await frameHashes(shot);
+    expect(originalFrames).toHaveLength(120);
+    expect(await frameHashes(mixed)).toEqual(originalFrames);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 it("extracts both a full metrics grid and the final-frame partial grid with bundled FFmpeg", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "mago-metrics-test-"));

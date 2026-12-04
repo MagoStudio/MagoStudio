@@ -1,5 +1,6 @@
 import { NavbarProjectActions } from "@home/components/Navbar/NavbarProjectActions";
 import { NavbarProjectTitle } from "@home/components/Navbar/NavbarProjectTitle";
+import { NavbarScriptProjectStats } from "@home/components/Navbar/NavbarScriptProjectStats";
 import { NavigationBreadcrumb } from "@home/components/Navbar/NavigationBreadcrumb";
 import { usePathname } from "next/navigation";
 
@@ -18,6 +19,7 @@ export const ProjectBar: React.FC = () => {
           <NavbarProjectActions />
         </div>
         <NavbarProjectTitle />
+        <NavbarScriptProjectStats />
       </nav>
     </header>
   );

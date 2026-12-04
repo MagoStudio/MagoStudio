@@ -31,7 +31,7 @@ const shot = (
   sequence_id: sequenceId,
   heading,
   video_prompt: videoPrompt,
-  tags: { characters, environments: [], props: [] },
+  tags: { characters, environments: [], props: [], crowds: [] },
   references: {},
   missing_references: [],
   dialogue_untagged_speakers: [],

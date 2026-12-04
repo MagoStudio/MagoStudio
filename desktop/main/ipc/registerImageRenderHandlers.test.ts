@@ -73,4 +73,14 @@ describe("video render submit IPC", () => {
     ).rejects.toThrow("inputTrackId must be a string");
     expect(submitVideo).not.toHaveBeenCalled();
   });
+
+  it("passes a source-free MiniMax render through to the project validation", async () => {
+    const request = {
+      ...imageToVideoRender,
+      model: "minimax_h3_local",
+      inputTrackId: undefined
+    };
+    await submitVideoRender(request);
+    expect(submitVideo).toHaveBeenCalledWith(request);
+  });
 });

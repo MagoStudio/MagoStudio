@@ -1,4 +1,3 @@
-import { MAX_CREDITS_MODE } from "@config/constants";
 import { TFunction } from "i18next";
 
 interface FaqItem {
@@ -9,23 +8,6 @@ interface FaqItem {
 
 export const getPaymentFaqData = (t: TFunction): FaqItem[] => {
   return [
-    {
-      id: 1,
-      title: t("payment.faq_disclosure_01.title"),
-      content: [
-        {
-          text: t("payment.faq_disclosure_01.paragraph_01")
-        },
-        {
-          text: t("payment.faq_disclosure_01.paragraph_02")
-        },
-        {
-          text: t("payment.faq_disclosure_01.paragraph_03", {
-            count: MAX_CREDITS_MODE
-          })
-        }
-      ]
-    },
     {
       id: 2,
       title: t("payment.faq_disclosure_02.title"),

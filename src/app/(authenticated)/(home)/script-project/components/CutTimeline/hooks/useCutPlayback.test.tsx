@@ -138,3 +138,25 @@ describe("cut playback position", () => {
     expect(second.currentTime).toBe(2.5);
   });
 });
+
+describe("cut playback soundtrack", () => {
+  it("moves the soundtrack to the playhead on a seek and pauses it with the cut", () => {
+    const soundtrackPlayer = {
+      currentTime: 0,
+      duration: 60,
+      paused: true,
+      play: vi.fn().mockResolvedValue(undefined),
+      pause: vi.fn()
+    } as unknown as HTMLAudioElement;
+    const soundtrackPlayerRef = { current: soundtrackPlayer };
+    const { result } = renderHook(() =>
+      useCutPlayback({ clips, totalDurationFrames: 240, soundtrackPlayerRef })
+    );
+    act(() => result.current.registerClipVideoElement(0, video()));
+
+    act(() => result.current.seekCutToPercent(50));
+
+    expect(soundtrackPlayer.currentTime).toBe(5);
+    expect(soundtrackPlayer.pause).toHaveBeenCalled();
+  });
+});

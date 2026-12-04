@@ -14,7 +14,10 @@ export const ProjectListCardButton: React.FC<Props> = ({
   ...buttonProps
 }) => {
   const { t } = useTranslation();
-  const subtitle = `${t("titles.shots_count.label", { count: project.timeline_count })}, ${t("titles.renders_count.label", { count: project.total_renders })}`;
+  const isImageProject = project.type === "image";
+  const subtitle = isImageProject
+    ? t("image_project.images_count.label", { count: project.total_img2img })
+    : `${t("titles.shots_count.label", { count: project.timeline_count })}, ${t("titles.renders_count.label", { count: project.total_renders })}`;
 
   return (
     <button

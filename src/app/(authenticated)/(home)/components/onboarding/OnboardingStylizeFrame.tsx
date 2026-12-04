@@ -43,7 +43,7 @@ export const OnboardingStylizeFrame: React.FC = () => {
   };
 
   const defaultValues = {
-    ...Img2ImgSchema.parse({ model: "gpt_image_2" }),
+    ...Img2ImgSchema.parse({ model: "gpt_image_2_6" }),
     prompt: t("titles.onboarding_image_step.default_prompt")
   } as Img2ImgType;
 

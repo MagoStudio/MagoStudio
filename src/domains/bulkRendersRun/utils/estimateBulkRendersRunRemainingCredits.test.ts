@@ -1,18 +1,22 @@
 import { VideoEngine } from "@models/video/types";
+import { getVideoModelByEngine } from "@models/video/utils/getVideoModelByEngine";
 import { describe, expect, it } from "vitest";
 
 import { estimateBulkRendersRunRemainingCredits } from "./estimateBulkRendersRunRemainingCredits";
 
 const ENGINES_WITH_NO_BULK_RENDERING_PRICE = [
   VideoEngine.V2_5_0,
-  VideoEngine.V3_1_0,
+  VideoEngine.V3_1_0
+];
+
+const LOCAL_ENGINES_WITH_ZERO_CREDIT_COST = new Set([
   VideoEngine.wan_animate_2_2,
   VideoEngine.wan_vace_2_1,
   VideoEngine.mago_style_transfer_local,
   VideoEngine.mago_animate,
   VideoEngine.ltx_2_3_spatial_upscaler,
   VideoEngine.minimax_h3_local
-].sort();
+]);
 
 describe("estimateBulkRendersRunRemainingCredits", () => {
   it("prices an fps-based video engine and a table-priced image model together", () => {
@@ -23,10 +27,7 @@ describe("estimateBulkRendersRunRemainingCredits", () => {
         fps: 24,
         resolution: "720p"
       },
-      imageSettings: {
-        render_model: "gpt_image_2",
-        quality: "high"
-      },
+      imageSettings: { render_model: "gpt_image_2_6" },
       shotOverridesById: undefined,
       shotIdsOwingImageRender: ["shot-1"],
       shotIdsOwingVideoRender: ["shot-1"]
@@ -34,6 +35,21 @@ describe("estimateBulkRendersRunRemainingCredits", () => {
 
     expect(result).toEqual({
       estimatedRemainingCredits: 190 + 560,
+      couldNotBePriced: false
+    });
+  });
+
+  it("prices a run saved with the retired GPT Image 2 as Sunburst", () => {
+    const result = estimateBulkRendersRunRemainingCredits({
+      videoSettings: undefined,
+      imageSettings: { render_model: "gpt_image_2", quality: "medium" },
+      shotOverridesById: undefined,
+      shotIdsOwingImageRender: ["shot-1"],
+      shotIdsOwingVideoRender: []
+    });
+
+    expect(result).toEqual({
+      estimatedRemainingCredits: 190,
       couldNotBePriced: false
     });
   });
@@ -134,7 +150,7 @@ describe("estimateBulkRendersRunRemainingCredits", () => {
     });
   });
 
-  it("prices every video engine the app can select, or names it as unpriceable on purpose", () => {
+  it("prices every video engine or identifies known unsupported engines", () => {
     const unpriceableEngines = Object.values(VideoEngine).filter((engine) => {
       const result = estimateBulkRendersRunRemainingCredits({
         videoSettings: {
@@ -151,15 +167,24 @@ describe("estimateBulkRendersRunRemainingCredits", () => {
         shotIdsOwingVideoRender: ["shot-1"]
       });
 
-      if (!result.couldNotBePriced) {
-        expect(result.estimatedRemainingCredits).toBeGreaterThan(0);
+      if (result.couldNotBePriced) return true;
+
+      if (LOCAL_ENGINES_WITH_ZERO_CREDIT_COST.has(engine)) {
+        expect(result.estimatedRemainingCredits, engine).toBe(0);
+      } else {
+        expect(result.estimatedRemainingCredits, engine).toBeGreaterThan(0);
       }
 
-      return result.couldNotBePriced;
+      return false;
     });
 
     expect(unpriceableEngines.sort()).toEqual(
-      ENGINES_WITH_NO_BULK_RENDERING_PRICE
+      [
+        ...ENGINES_WITH_NO_BULK_RENDERING_PRICE,
+        ...[...LOCAL_ENGINES_WITH_ZERO_CREDIT_COST].filter(
+          (engine) => !getVideoModelByEngine(engine)
+        )
+      ].sort()
     );
   });
 

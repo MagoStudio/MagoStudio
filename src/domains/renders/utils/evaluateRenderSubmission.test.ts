@@ -90,13 +90,13 @@ const makeInputs = (
   crop: undefined,
   tracks: [],
   isModelAllowedInMode: true,
-  isRateLimited: false,
   isReferenceImageUploading: false,
   simultaneousVideoRendersLimit: 3,
   unlimitedCurrentGenerationCount: 0,
   userCredits: 1000,
   skipCreditCheck: false,
   isPaywallEligible: false,
+  referenceImageSizes: [],
   ...overrides
 });
 
@@ -194,6 +194,29 @@ describe("evaluateRenderSubmission", () => {
       exceedsMaxRange: false,
       maxRangeReasonKey: undefined
     });
+  });
+
+  it("hands the reference image sizes to the model's estimate", () => {
+    const creditsPerReferenceImage = 40;
+    const result = evaluateRenderSubmission(
+      makeInputs({
+        model: makeModel({
+          calcEstimatedRenderTime: (
+            _settings,
+            _frameRangeLength,
+            _skipCnCount,
+            sourceImages
+          ) => ({
+            impactToShow:
+              (sourceImages?.referenceImageSizes.length ?? 0) *
+              creditsPerReferenceImage
+          })
+        }),
+        referenceImageSizes: [[1920, 1080], null]
+      })
+    );
+
+    expect(result.range.estimateCredits).toBe(80);
   });
 
   it("bills a two-frame range as two frames' worth of credits, not one", () => {
@@ -564,16 +587,6 @@ describe("evaluateRenderSubmission", () => {
     expect(result.range.canSubmit).toBe(true);
     expect(result.range.hasEnoughCredits).toBe(false);
     expect(result.fullClip.canSubmit).toBe(true);
-  });
-
-  it("rate limit blocks both targets without a reason key", () => {
-    const result = evaluateRenderSubmission(
-      makeInputs({ isRateLimited: true })
-    );
-    expect(result.range.canSubmit).toBe(false);
-    expect(result.range.disabledReasonKey).toBeUndefined();
-    expect(result.fullClip.canSubmit).toBe(false);
-    expect(result.fullClip.disabledReasonKey).toBeUndefined();
   });
 
   it("reference image upload in progress blocks both targets without a reason key", () => {

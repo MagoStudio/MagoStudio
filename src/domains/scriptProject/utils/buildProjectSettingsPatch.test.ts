@@ -35,9 +35,9 @@ describe("buildProjectSettingsPatch", () => {
 
   it("lets the patch overwrite an existing field", () => {
     const patched = buildProjectSettingsPatch(baseProject, {
-      sheet_render_model: "gpt_image_2_t2i"
+      sheet_render_model: "gpt_image_2_6_t2i"
     });
 
-    expect(patched.sheet_render_model).toBe("gpt_image_2_t2i");
+    expect(patched.sheet_render_model).toBe("gpt_image_2_6_t2i");
   });
 });

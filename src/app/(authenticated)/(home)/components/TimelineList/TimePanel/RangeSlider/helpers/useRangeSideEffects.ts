@@ -1,3 +1,4 @@
+import type { useSnapWholeSecondFrameRange } from "@domains/renders/useSnapWholeSecondFrameRange";
 import { trackingWithProjectId } from "@hooks/tracking/trackingUtils";
 import { useLocalStorageProjectSettings } from "@hooks/userLocalStorage/useLocalStorageProjectSettings";
 import { getDefaultRenderFrames } from "@models/video/types";
@@ -16,28 +17,22 @@ const SAVE_DEBOUNCE_DELAY_MS = 1000;
 const DEFAULT_START_FRAME = 0;
 
 interface UseRangeSideEffectsProps {
+  snapRange: ReturnType<typeof useSnapWholeSecondFrameRange>;
   shotMaxFrames: number;
   selectedProjectId?: string;
   selectedShotId?: string;
-  onRangeChange: (range: [number, number]) => void;
   minRangeLength: number;
   maxRangeLength: number;
-  isInterpolationEnabled: boolean;
-  isUnlimitedModeActive: boolean;
-  planMaxFrameRange: number | undefined;
   fps: number;
 }
 
 export const useRangeSideEffects = ({
+  snapRange,
   shotMaxFrames,
   selectedProjectId,
   selectedShotId,
-  onRangeChange,
   minRangeLength,
   maxRangeLength,
-  isInterpolationEnabled,
-  isUnlimitedModeActive,
-  planMaxFrameRange,
   fps
 }: UseRangeSideEffectsProps) => {
   const setIsPlaying = useSetAtom(isPlayingAtom);
@@ -108,83 +103,36 @@ export const useRangeSideEffects = ({
     };
   }, [trackRange, saveTrackRange, setIsPlaying, rangeMinFr, rangeMaxFr]);
 
-  // oxlint-disable-next-line custom-react/no-use-effect -- external sync: clamps the shared trackRangeAtom up to the model's minimum once limits resolve
+  const bounds = { rangeMin: rangeMinFr, rangeMax: rangeMaxFr, shotMaxFrames };
+  const clampedRange = snapRange
+    ? shotMaxFrames > 0 && (rangeMinFr !== 0 || rangeMaxFr !== 0)
+      ? snapRange(trackRange)
+      : undefined
+    : (clampRangeToShotLength(bounds) ??
+      clampRangeToMaxLength({ ...bounds, maxRangeLength }) ??
+      clampRangeToMinLength({ ...bounds, minRangeLength }));
+  const nextMin = clampedRange?.[0] ?? rangeMinFr;
+  const nextMax = clampedRange?.[1] ?? rangeMaxFr;
+
+  // oxlint-disable-next-line custom-react/no-use-effect -- external sync: reconcile the shared range when its model limits or Input Track change
   useEffect(() => {
-    if (!selectedProjectId) return;
-
-    const clampedRange = clampRangeToMinLength({
-      rangeMin: rangeMinFr,
-      rangeMax: rangeMaxFr,
-      minRangeLength,
-      shotMaxFrames
-    });
-
-    if (!clampedRange) return;
-
-    onRangeChange(clampedRange);
+    if (
+      !selectedProjectId ||
+      (nextMin === rangeMinFr && nextMax === rangeMaxFr)
+    )
+      return;
+    const range: [number, number] = [nextMin, nextMax];
+    setTrackRange(range);
     trackingWithProjectId.timelineActions.rangeSelector(
-      clampedRange,
+      range,
       selectedProjectId
     );
   }, [
-    isUnlimitedModeActive,
-    isInterpolationEnabled,
-    selectedProjectId,
+    nextMin,
+    nextMax,
     rangeMinFr,
     rangeMaxFr,
-    minRangeLength,
-    shotMaxFrames,
-    onRangeChange,
-    selectedModel
-  ]);
-
-  // oxlint-disable-next-line custom-react/no-use-effect -- external sync: clamps the shared trackRangeAtom down to the model's maximum once limits resolve
-  useEffect(() => {
-    if (!selectedProjectId) return;
-
-    const clampedRange = clampRangeToMaxLength({
-      rangeMin: rangeMinFr,
-      rangeMax: rangeMaxFr,
-      maxRangeLength,
-      shotMaxFrames
-    });
-
-    if (!clampedRange) return;
-
-    onRangeChange(clampedRange);
-    trackingWithProjectId.timelineActions.rangeSelector(
-      clampedRange,
-      selectedProjectId
-    );
-  }, [
-    isUnlimitedModeActive,
-    isInterpolationEnabled,
     selectedProjectId,
-    rangeMinFr,
-    rangeMaxFr,
-    shotMaxFrames,
-    maxRangeLength,
-    onRangeChange,
-    selectedModel,
-    planMaxFrameRange
+    setTrackRange
   ]);
-
-  // oxlint-disable-next-line custom-react/no-use-effect -- external sync: clamps the shared trackRangeAtom to the shot length once the asset duration resolves
-  useEffect(() => {
-    if (!selectedProjectId) return;
-
-    const clampedRange = clampRangeToShotLength({
-      rangeMin: rangeMinFr,
-      rangeMax: rangeMaxFr,
-      shotMaxFrames
-    });
-
-    if (!clampedRange) return;
-
-    onRangeChange(clampedRange);
-    trackingWithProjectId.timelineActions.rangeSelector(
-      clampedRange,
-      selectedProjectId
-    );
-  }, [selectedProjectId, rangeMinFr, rangeMaxFr, shotMaxFrames, onRangeChange]);
 };

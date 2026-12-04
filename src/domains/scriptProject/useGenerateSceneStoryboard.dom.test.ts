@@ -1,3 +1,4 @@
+import { SheetGroup, SheetGroupSchema } from "@schemas/scriptProject";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -47,17 +48,17 @@ const storyboardBeats: Beat[] = [
 
 const sceneWithTimelineId = (timelineId: string) => ({
   timeline_id: timelineId,
-  tags: { characters: [], environments: [], props: [] }
+  tags: { characters: [], environments: [], props: [], crowds: [] }
 });
 
-const renderStoryboardHook = () => {
+const renderStoryboardHook = (sheetGroups: SheetGroup[] = []) => {
   const onStoryboardRenderAccepted = vi.fn();
   const { result } = renderHook(() =>
     useGenerateSceneStoryboard({
       projectId: "project",
       sheetsTimelineId: "sheets-timeline",
       projectOutputSize: [1920, 1080],
-      sheetGroups: [],
+      sheetGroups,
       storyboardSheetGroups: [],
       onStoryboardRenderAccepted
     })
@@ -158,5 +159,44 @@ describe("useGenerateSceneStoryboard", () => {
     await waitFor(() => expect(editSheetGroup).toHaveBeenCalledTimes(2));
     expect(renderShotStoryboard).toHaveBeenCalledTimes(1);
     expect(uploadReferenceImage).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws a Crowd that is the Shot's only subject from its pinned image", async () => {
+    renderShotStoryboard.mockResolvedValue(undefined);
+    const villagers = SheetGroupSchema.parse({
+      token: "villagers",
+      name: "Villagers",
+      kind: "crowd",
+      layer_id: "layer",
+      images: [],
+      effective_asset_id: "villagers-image"
+    });
+    const { result } = renderStoryboardHook([villagers]);
+
+    act(() =>
+      result.current.generateSceneStoryboard({
+        shot: {
+          timeline_id: "scene-a",
+          tags: {
+            characters: [],
+            environments: [],
+            props: [],
+            crowds: ["villagers"]
+          }
+        },
+        storyboardBeats
+      })
+    );
+
+    await waitFor(() => expect(renderShotStoryboard).toHaveBeenCalled());
+    const renderRequest = renderShotStoryboard.mock.calls[0][0] as {
+      prompt: string;
+      inputImageAssetIds: string[];
+    };
+    expect(renderRequest.inputImageAssetIds).toEqual([
+      "grid-asset",
+      "villagers-image"
+    ]);
+    expect(renderRequest.prompt).toContain("Villagers");
   });
 });

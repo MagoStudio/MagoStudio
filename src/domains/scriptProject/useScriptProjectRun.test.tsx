@@ -6,25 +6,49 @@ import { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { queryKeys } from "@/queryKeys";
-
 import { useScriptProjectRun } from "./useScriptProjectRun";
 
-const planProgress = vi.hoisted(() => ({
-  data: undefined as
-    | {
-        status: string;
-        progress_pct: number;
-        completed_steps: number;
-        total_steps: number;
-        error?: { message: string };
-      }
-    | undefined,
-  isError: false
+type PlanProgressSummary = {
+  status: string;
+  progress_pct: number;
+  completed_steps: number;
+  total_steps: number;
+  error?: { message: string };
+};
+
+const plansProgress = vi.hoisted(() => ({
+  byPlanId: new Map<
+    string,
+    {
+      isError: boolean;
+      progress: PlanProgressSummary | undefined;
+    }
+  >()
 }));
-vi.mock("@domains/plan/usePlanProgress", () => ({
-  usePlanProgress: () => planProgress
+vi.mock("@domains/plan/usePlansProgress", () => ({
+  usePlansProgress: (planIds: string[]) =>
+    planIds.map(
+      (planId) =>
+        plansProgress.byPlanId.get(planId) ?? {
+          isError: false,
+          progress: undefined
+        }
+    )
 }));
+
+const reportPlanProgress = (planId: string, progress: PlanProgressSummary) =>
+  plansProgress.byPlanId.set(planId, {
+    isError: false,
+    progress
+  });
+
+const reportPlanStatus = (planId: string, status: string) =>
+  reportPlanProgress(planId, {
+    status,
+    progress_pct: 0,
+    completed_steps: 0,
+    total_steps: 1
+  });
 
 const toast = vi.hoisted(() => ({
   showToast: vi.fn(),
@@ -42,6 +66,14 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const PROJECT_ID = "project-1";
 
+const pausedForCredits = {
+  status: "PAUSED",
+  progress_pct: 25,
+  completed_steps: 1,
+  total_steps: 4,
+  error: { message: "Insufficient balance" }
+};
+
 const wrapper = ({ children }: { children: ReactNode }) => (
   <I18nextProvider i18n={i18n}>
     <QueryClientProvider client={getQueryClient()}>
@@ -52,8 +84,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 describe("useScriptProjectRun", () => {
   beforeEach(() => {
-    planProgress.data = undefined;
-    planProgress.isError = false;
+    plansProgress.byPlanId.clear();
     toast.showErrorToast.mockClear();
     toast.showToast.mockClear();
     router.push.mockClear();
@@ -72,13 +103,7 @@ describe("useScriptProjectRun", () => {
         ownerTabId: "script"
       });
     });
-    planProgress.data = {
-      status: "PAUSED",
-      progress_pct: 25,
-      completed_steps: 1,
-      total_steps: 4,
-      error: { message: "Insufficient balance" }
-    };
+    reportPlanProgress("plan-paused", pausedForCredits);
     rerender();
     rerender();
 
@@ -108,28 +133,16 @@ describe("useScriptProjectRun", () => {
         ownerTabId: "script"
       });
     });
-    const pausedForCredits = {
-      status: "PAUSED",
-      progress_pct: 25,
-      completed_steps: 1,
-      total_steps: 4,
-      error: { message: "Insufficient balance" }
-    };
 
-    planProgress.data = pausedForCredits;
+    reportPlanProgress("plan-paused-twice", pausedForCredits);
     rerender();
     expect(result.current.isRunActive).toBe(false);
 
-    planProgress.data = {
-      status: "RUNNING",
-      progress_pct: 50,
-      completed_steps: 2,
-      total_steps: 4
-    };
+    reportPlanStatus("plan-paused-twice", "RUNNING");
     rerender();
     expect(result.current.isRunActive).toBe(true);
 
-    planProgress.data = pausedForCredits;
+    reportPlanProgress("plan-paused-twice", pausedForCredits);
     rerender();
     expect(toast.showToast).toHaveBeenCalledTimes(2);
   });
@@ -145,12 +158,7 @@ describe("useScriptProjectRun", () => {
       act(() => {
         result.current.startRun({ planId: "plan-1", ownerTabId });
       });
-      planProgress.data = {
-        status: "COMPLETED",
-        progress_pct: 100,
-        completed_steps: 3,
-        total_steps: 3
-      };
+      reportPlanStatus("plan-1", "COMPLETED");
       rerender();
       expect(result.current.isRunActive).toBe(false);
       expect(onRunAdvancesTab).not.toHaveBeenCalled();
@@ -158,8 +166,6 @@ describe("useScriptProjectRun", () => {
   );
 
   it("advances the tab when the run completes", () => {
-    const queryClient = getQueryClient();
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
     const onRunAdvancesTab = vi.fn();
     const { result, rerender } = renderHook(
       () => useScriptProjectRun(PROJECT_ID, onRunAdvancesTab),
@@ -175,52 +181,11 @@ describe("useScriptProjectRun", () => {
     });
     rerender();
 
-    planProgress.data = {
-      status: "COMPLETED",
-      progress_pct: 100,
-      completed_steps: 3,
-      total_steps: 3
-    };
+    reportPlanStatus("plan-1", "COMPLETED");
     rerender();
 
     expect(onRunAdvancesTab).toHaveBeenCalledWith("assets");
     expect(toast.showErrorToast).not.toHaveBeenCalled();
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: queryKeys.project.byId(PROJECT_ID)
-    });
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: queryKeys.projects.all
-    });
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: queryKeys.homepage.all
-    });
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: queryKeys.projectList.all
-    });
-    invalidateSpy.mockRestore();
-  });
-
-  it("reattaches a recovered run after the project page remounts", () => {
-    planProgress.data = {
-      status: "RUNNING",
-      progress_pct: 33,
-      completed_steps: 1,
-      total_steps: 3
-    };
-    const recoveredRun = {
-      planId: "plan-recovered",
-      advanceToTabId: "assets",
-      ownerTabId: "script"
-    };
-
-    const { result } = renderHook(
-      () => useScriptProjectRun(PROJECT_ID, vi.fn(), recoveredRun),
-      { wrapper }
-    );
-
-    expect(result.current.isRunActive).toBe(true);
-    expect(result.current.runOwnerTabId).toBe("script");
-    expect(result.current.runProgressPercent).toBe(33);
   });
 
   it("does not advance the tab and reports the failure when the run fails", () => {
@@ -239,45 +204,9 @@ describe("useScriptProjectRun", () => {
     });
     rerender();
 
-    planProgress.data = {
-      status: "FAILED",
-      progress_pct: 40,
-      completed_steps: 1,
-      total_steps: 3
-    };
+    reportPlanStatus("plan-1", "FAILED");
     rerender();
 
-    expect(onRunAdvancesTab).not.toHaveBeenCalled();
-    expect(toast.showErrorToast).toHaveBeenCalledWith({
-      message: expect.any(String)
-    });
-  });
-
-  it("stops rendering and reports a resumable paused plan", () => {
-    const onRunAdvancesTab = vi.fn();
-    const { result, rerender } = renderHook(
-      () => useScriptProjectRun(PROJECT_ID, onRunAdvancesTab),
-      { wrapper }
-    );
-
-    act(() => {
-      result.current.startRun({
-        planId: "plan-1",
-        advanceToTabId: "assets",
-        ownerTabId: "script"
-      });
-    });
-    rerender();
-
-    planProgress.data = {
-      status: "PAUSED",
-      progress_pct: 33,
-      completed_steps: 1,
-      total_steps: 3
-    };
-    rerender();
-
-    expect(result.current.isRunActive).toBe(false);
     expect(onRunAdvancesTab).not.toHaveBeenCalled();
     expect(toast.showErrorToast).toHaveBeenCalledWith({
       message: expect.any(String)
@@ -300,15 +229,147 @@ describe("useScriptProjectRun", () => {
     });
     rerender();
 
-    planProgress.data = {
-      status: "CANCELLED",
-      progress_pct: 40,
-      completed_steps: 1,
-      total_steps: 3
-    };
+    reportPlanStatus("plan-1", "CANCELLED");
     rerender();
 
     expect(onRunAdvancesTab).not.toHaveBeenCalled();
     expect(toast.showErrorToast).toHaveBeenCalled();
+  });
+
+  it("stays active until every follow-up plan of the press has finished", () => {
+    const { result, rerender } = renderHook(
+      () => useScriptProjectRun(PROJECT_ID, vi.fn()),
+      { wrapper }
+    );
+    act(() => {
+      result.current.startRun({
+        planId: "render",
+        followUpPlanIds: ["voices-a", "voices-b"],
+        ownerTabId: "shots"
+      });
+    });
+    reportPlanStatus("render", "COMPLETED");
+    reportPlanStatus("voices-a", "COMPLETED");
+    reportPlanStatus("voices-b", "RUNNING");
+    rerender();
+
+    expect(result.current.isRunActive).toBe(true);
+
+    reportPlanStatus("voices-b", "COMPLETED");
+    rerender();
+
+    expect(result.current.isRunActive).toBe(false);
+    expect(toast.showErrorToast).not.toHaveBeenCalled();
+  });
+
+  it("reports the failure of a follow-up plan once the press has settled", () => {
+    const { result, rerender } = renderHook(
+      () => useScriptProjectRun(PROJECT_ID, vi.fn()),
+      { wrapper }
+    );
+    act(() => {
+      result.current.startRun({
+        planId: "voices-a",
+        followUpPlanIds: ["voices-b"],
+        ownerTabId: "shots"
+      });
+    });
+    reportPlanStatus("voices-a", "COMPLETED");
+    reportPlanStatus("voices-b", "FAILED");
+    rerender();
+
+    expect(result.current.isRunActive).toBe(false);
+    expect(toast.showErrorToast).toHaveBeenCalledWith({
+      message: expect.any(String)
+    });
+  });
+
+  it("keeps tracking the first run after a second run starts, and reports its failure", () => {
+    const { result, rerender } = renderHook(
+      () => useScriptProjectRun(PROJECT_ID, vi.fn()),
+      { wrapper }
+    );
+    act(() => {
+      result.current.startRun({ planId: "scenes", ownerTabId: "shots" });
+    });
+    reportPlanStatus("scenes", "RUNNING");
+    rerender();
+    act(() => {
+      result.current.startRun({ planId: "assets", ownerTabId: "assets" });
+    });
+    reportPlanStatus("assets", "RUNNING");
+    rerender();
+
+    expect(result.current.activeRuns.map((run) => run.planId)).toEqual([
+      "scenes",
+      "assets"
+    ]);
+
+    reportPlanStatus("scenes", "FAILED");
+    rerender();
+
+    expect(toast.showErrorToast).toHaveBeenCalledWith({
+      message: expect.any(String)
+    });
+    expect(result.current.activeRuns.map((run) => run.planId)).toEqual([
+      "assets"
+    ]);
+    expect(result.current.isRunActive).toBe(true);
+  });
+
+  it("settles each run's follow-up plans with that run only", () => {
+    const { result, rerender } = renderHook(
+      () => useScriptProjectRun(PROJECT_ID, vi.fn()),
+      { wrapper }
+    );
+    act(() => {
+      result.current.startRun({
+        planId: "first",
+        followUpPlanIds: ["first-voices"],
+        ownerTabId: "shots"
+      });
+    });
+    act(() => {
+      result.current.startRun({
+        planId: "second",
+        followUpPlanIds: ["second-voices"],
+        ownerTabId: "shots"
+      });
+    });
+    reportPlanStatus("first", "COMPLETED");
+    reportPlanStatus("first-voices", "COMPLETED");
+    reportPlanStatus("second", "COMPLETED");
+    reportPlanStatus("second-voices", "RUNNING");
+    rerender();
+
+    expect(result.current.activeRuns.map((run) => run.planId)).toEqual([
+      "second"
+    ]);
+  });
+
+  it("tracks only the open project's runs, and resumes a project's runs when it is reopened", () => {
+    const onRunAdvancesTab = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ projectId }) => useScriptProjectRun(projectId, onRunAdvancesTab),
+      { wrapper, initialProps: { projectId: PROJECT_ID } }
+    );
+    act(() => {
+      result.current.startRun({
+        planId: "run-of-first-project",
+        advanceToTabId: "assets",
+        ownerTabId: "script"
+      });
+    });
+    reportPlanStatus("run-of-first-project", "RUNNING");
+
+    rerender({ projectId: "project-2" });
+    expect(result.current.isRunActive).toBe(false);
+
+    reportPlanStatus("run-of-first-project", "COMPLETED");
+    rerender({ projectId: "project-2" });
+    expect(onRunAdvancesTab).not.toHaveBeenCalled();
+
+    rerender({ projectId: PROJECT_ID });
+    expect(onRunAdvancesTab).toHaveBeenCalledWith("assets");
   });
 });

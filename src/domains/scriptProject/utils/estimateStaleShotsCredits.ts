@@ -1,9 +1,9 @@
-import { VideoEngine } from "@models/video/types";
 import { SheetGroup, ShotState } from "@schemas/scriptProject";
 
 import { ShotRenderEngine } from "../constants";
 
 import { estimateShotRenderCredits } from "./estimateShotRenderCredits";
+import { isSeedance2_5ShotRenderEngine } from "./isSeedance2_5ShotRenderEngine";
 import { resolveShotReferenceImageSizes } from "./resolveShotReferenceImageSizes";
 import { resolveShotRenderFrames } from "./resolveShotRenderFrames";
 
@@ -42,7 +42,7 @@ export const estimateStaleShotsCredits = ({
 
     return (
       totalCredits +
-      (shotEngine === VideoEngine.seedance_2_5 ? 1 : attemptsPerShot) *
+      (isSeedance2_5ShotRenderEngine(shotEngine) ? 1 : attemptsPerShot) *
         estimateShotRenderCredits({
           shotEngine,
           outputSize,

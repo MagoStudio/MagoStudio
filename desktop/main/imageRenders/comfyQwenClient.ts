@@ -1,12 +1,12 @@
 import { nativeImage } from "electron";
 
+import { MAX_LOCAL_IMAGE_EDIT_INPUTS } from "../../shared/localImageEditInputs";
 import { ComfyClient } from "../comfy/ComfyClient";
 import type { ComfyGraph, ComfyGraphNode } from "../comfy/comfyGraph";
 import { findComfyOutputFile } from "../comfy/findComfyOutputFile";
 
 import {
   buildQwenImageEditGraph,
-  MAX_QWEN_IMAGE_EDIT_REFERENCES,
   QWEN_IMAGE_EDIT_OUTPUT_NODE_ID
 } from "./buildQwenImageEditGraph";
 
@@ -259,7 +259,7 @@ export class ComfyQwenClient {
     seed?: number;
     outputSize?: [number, number];
   }): Promise<string> {
-    const referencePaths = imagePaths.slice(0, MAX_QWEN_IMAGE_EDIT_REFERENCES);
+    const referencePaths = imagePaths.slice(0, MAX_LOCAL_IMAGE_EDIT_INPUTS);
     if (!referencePaths.length)
       throw new Error("Qwen Image Edit requires an input image");
     const uploadedImages = await Promise.all(

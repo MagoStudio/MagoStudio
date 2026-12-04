@@ -7,7 +7,9 @@ import { useIsSettingsEditorOpenAtom } from "@store/atoms";
 import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 
-export const SettingsEditorHeader: React.FC = () => {
+export const SettingsEditorHeader: React.FC<React.PropsWithChildren> = ({
+  children
+}) => {
   const { t } = useTranslation();
   const [isSettingsEditorOpen, setIsSettingsEditorOpen] = useAtom(
     useIsSettingsEditorOpenAtom()
@@ -18,10 +20,11 @@ export const SettingsEditorHeader: React.FC = () => {
 
   const handleClick = () => {
     setIsSettingsEditorOpen(!isSettingsEditorOpen);
-    trackingUtils.settingsActions.panelVisibility(
-      isSettingsEditorOpen ? "close" : "open",
-      videoTrack.id
-    );
+    if (videoTrack)
+      trackingUtils.settingsActions.panelVisibility(
+        isSettingsEditorOpen ? "close" : "open",
+        videoTrack.id
+      );
   };
 
   return (
@@ -43,7 +46,7 @@ export const SettingsEditorHeader: React.FC = () => {
       </div>
 
       <div className={"flex items-center justify-end gap-3 mx-4"}>
-        <CopyPasteSettings />
+        {children ?? <CopyPasteSettings />}
         <DisclosureAnimatedIconButton
           open={isSettingsEditorOpen}
           onPress={handleClick}

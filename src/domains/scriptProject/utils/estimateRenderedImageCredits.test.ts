@@ -38,6 +38,23 @@ describe("estimateRenderedImageCredits", () => {
     );
   });
 
+  it("prices an image recorded with the retired GPT Image 2 as Sunburst", () => {
+    const credits = estimateRenderedImageCredits(
+      buildProjectState([
+        {
+          asset_id: "a",
+          source: "render",
+          render_spec: {
+            render_model: "gpt_image_2_t2i",
+            output_size: SQUARE_SIZE
+          }
+        }
+      ])
+    );
+
+    expect(credits).toBe(190);
+  });
+
   it("falls back to the default sheet model when the spec names none", () => {
     const credits = estimateRenderedImageCredits(
       buildProjectState([
@@ -50,7 +67,7 @@ describe("estimateRenderedImageCredits", () => {
     );
 
     expect(credits).toBe(
-      estimateSheetImageCredits("gpt_image_2_t2i", SQUARE_SIZE)
+      estimateSheetImageCredits("gpt_image_2_6_t2i", SQUARE_SIZE)
     );
   });
 
@@ -70,7 +87,7 @@ describe("estimateRenderedImageCredits", () => {
     );
 
     expect(credits).toBe(
-      estimateSheetImageCredits("gpt_image_2_t2i", SQUARE_SIZE)
+      estimateSheetImageCredits("gpt_image_2_6_t2i", SQUARE_SIZE)
     );
   });
 });

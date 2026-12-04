@@ -149,6 +149,29 @@ describe("useDownloadCut", () => {
       expect(toast.showErrorToast).not.toHaveBeenCalled();
     });
 
+    it("adds the files it is given next to the Shots in the zip", async () => {
+      vi.mocked(fetch).mockResolvedValue(mockOkResponse());
+      const { result } = renderHook(() => useDownloadCut([buildShot()]));
+
+      await act(() =>
+        result.current.downloadCut([
+          {
+            name: "Film - soundtrack v2.mp3",
+            url: "https://example.test/soundtrack-2.mp3"
+          }
+        ])
+      );
+
+      expect(fetch).toHaveBeenCalledWith(
+        "https://example.test/soundtrack-2.mp3",
+        expect.anything()
+      );
+      expect(zipBlobs).toHaveBeenCalledWith([
+        expect.objectContaining({ name: expect.any(String) }),
+        expect.objectContaining({ name: "Film - soundtrack v2.mp3" })
+      ]);
+    });
+
     it("excludes a Shot with no asset URL from the count and the zip", () => {
       const { result } = renderHook(() =>
         useDownloadCut([buildShot(), buildShot({ url: null })])

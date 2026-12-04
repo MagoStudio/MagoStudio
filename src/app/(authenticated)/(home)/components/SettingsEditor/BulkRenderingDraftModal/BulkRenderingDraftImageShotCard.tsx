@@ -10,10 +10,6 @@ import { useOptimizablePrompt } from "@domains/prompt/useOptimizablePrompt";
 import { useTrackFrameSrc } from "@domains/track/useTrackFrameSrc";
 import { MAX_IMAGE_REFERENCE_UPLOADS } from "@home/components/Navbar/Img2ImgModalV2/schemas";
 import {
-  GPT_IMAGE_2_QUALITIES,
-  GptImage2Quality
-} from "@home/components/Navbar/Img2ImgModalV2/schemas/gptImage2.schema";
-import {
   NANOBANANA_2_RESOLUTIONS,
   Nanobanana2Resolution
 } from "@home/components/Navbar/Img2ImgModalV2/schemas/nanobanana2.schema";
@@ -59,11 +55,9 @@ export function BulkRenderingDraftImageShotCard({
   onImageModelChange: (imageModel: BulkRenderingDraftImageModel) => void;
   imageReferenceAssetIds: string[];
   onImageReferenceAssetIdsChange: (assetIds: string[]) => void;
-  imageSettingKey: "quality" | "resolution" | undefined;
-  imageSettingValue: GptImage2Quality | Nanobanana2Resolution | undefined;
-  onImageSettingChange: (
-    value: GptImage2Quality | Nanobanana2Resolution
-  ) => void;
+  imageSettingKey: "resolution" | undefined;
+  imageSettingValue: Nanobanana2Resolution | undefined;
+  onImageSettingChange: (value: Nanobanana2Resolution) => void;
 }) {
   const { t } = useTranslation();
   const { trackFrameSrc, isLoading: isFrameLoading } = useTrackFrameSrc({
@@ -76,9 +70,7 @@ export function BulkRenderingDraftImageShotCard({
     optimizePrompt,
     undoOptimizePrompt,
     isOptimizingPrompt,
-    canUndoOptimizePrompt,
-    optimizeRouteLabel,
-    isOptimizeRoutePending
+    canUndoOptimizePrompt
   } = useOptimizablePrompt({
     value: imagePrompt,
     onChange: (value) => {
@@ -124,10 +116,9 @@ export function BulkRenderingDraftImageShotCard({
                 <GhostButton
                   onPress={() => void optimizePrompt()}
                   loading={isOptimizingPrompt}
-                  isDisabled={isOptimizingPrompt || isOptimizeRoutePending}
+                  isDisabled={isOptimizingPrompt}
                 >
                   {t("bulk_rendering.draft_shot_card_optimize_button.label")}
-                  {optimizeRouteLabel && ` ${optimizeRouteLabel}`}
                 </GhostButton>
                 {canUndoOptimizePrompt && (
                   <GhostButton
@@ -172,20 +163,6 @@ export function BulkRenderingDraftImageShotCard({
               maxFileUpload={MAX_IMAGE_REFERENCE_UPLOADS}
             />
           </div>
-          {imageSettingKey === "quality" && (
-            <DropdownWithLabelInside
-              className="h-8 w-full"
-              label={t("img2imgForms.gpt_image_2.quality.label")}
-              items={GPT_IMAGE_2_QUALITIES.map((quality) => ({
-                key: quality,
-                label: quality
-              }))}
-              selectedKey={imageSettingValue as GptImage2Quality}
-              onSelectionChange={(key) =>
-                onImageSettingChange(key as GptImage2Quality)
-              }
-            />
-          )}
           {imageSettingKey === "resolution" && (
             <DropdownWithLabelInside
               className="h-8 w-full"

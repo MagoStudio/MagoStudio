@@ -13,6 +13,7 @@ import { CloudRenderJobRepository } from "../cloud/cloudRenderJobRepository";
 import { MINIMAX_H3_MAX_REFERENCE_IMAGES } from "../imageRenders/comfyMiniMaxH3Client";
 import { isComfyRenderModel } from "../imageRenders/comfyModelValidation";
 import { ImageRenderService } from "../imageRenders/imageRenderService";
+import { isLocalScriptImageModel } from "../scriptProjects/comfyScriptProjectClient";
 
 import { requireTrustedSender } from "./trustedSender";
 
@@ -41,7 +42,10 @@ export const registerImageRenderHandlers = (
     requireTrustedSender(event);
     const input = record(value);
     const model = string(input.model, "model");
-    if (!isLocalImageModelName(model) || !isComfyRenderModel(model))
+    if (
+      !isLocalImageModelName(model) ||
+      (!isComfyRenderModel(model) && !isLocalScriptImageModel(model))
+    )
       throw new Error("Unsupported local image model");
     if (
       !Array.isArray(input.referenceImageIds) ||
@@ -65,7 +69,10 @@ export const registerImageRenderHandlers = (
     return service.submit({
       projectId: string(input.projectId, "projectId"),
       shotId: string(input.shotId, "shotId"),
-      sourceAssetId: string(input.sourceAssetId, "sourceAssetId"),
+      sourceAssetId:
+        input.sourceAssetId === undefined && isLocalScriptImageModel(model)
+          ? undefined
+          : string(input.sourceAssetId, "sourceAssetId"),
       frame: input.frame,
       name: string(input.name, "name"),
       model,
@@ -140,7 +147,10 @@ export const registerImageRenderHandlers = (
       throw new Error("estimatedCostUsd must be non-negative");
     return service.submitVideo({
       outputTrackId: string(input.outputTrackId, "outputTrackId"),
-      inputTrackId: string(input.inputTrackId, "inputTrackId"),
+      inputTrackId:
+        videoModel === "minimax_h3_local" && input.inputTrackId === undefined
+          ? undefined
+          : string(input.inputTrackId, "inputTrackId"),
       frameRange: input.frameRange as [number, number],
       fps: input.fps,
       model: videoModel,

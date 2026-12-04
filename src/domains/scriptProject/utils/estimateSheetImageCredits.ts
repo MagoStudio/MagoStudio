@@ -1,3 +1,5 @@
+import { GPT_IMAGE_2_6_CREDITS_PER_IMAGE } from "@home/components/Navbar/Img2ImgModalV2/schemas/gptImage26.schema";
+
 import { SheetRenderModel } from "../constants";
 
 /** Mirrors the backend's per-image prices. Every reference
@@ -10,14 +12,6 @@ import { SheetRenderModel } from "../constants";
 const SEEDREAM_5_PRO_T2I_LOW_TIER_MAX_PIXELS = 2359296;
 const SEEDREAM_5_PRO_T2I_LOW_TIER_CREDITS = 60;
 const SEEDREAM_5_PRO_T2I_HIGH_TIER_CREDITS = 120;
-
-/** The backend defaults an absent `quality` to `high`, not `medium`, so that its estimate can
- * never undercharge what fal renders. The sheet request sends no quality, so `high` is the tier
- * actually billed and therefore the one to quote. */
-/** 2560 x 1440. */
-const GPT_IMAGE_2_T2I_STANDARD_TIER_MAX_PIXELS = 3686400;
-const GPT_IMAGE_2_T2I_STANDARD_TIER_CREDITS_AT_HIGH_QUALITY = 190;
-const GPT_IMAGE_2_T2I_LARGE_TIER_CREDITS_AT_HIGH_QUALITY = 344;
 
 /** This model takes a size class rather than pixels, and the backend snaps the long edge to
  * whichever of these edges is closest — so the boundaries sit at the midpoints between them,
@@ -44,16 +38,14 @@ export const estimateSheetImageCredits = (
   const [widthPx, heightPx] = outputSize;
   const totalPixels = widthPx * heightPx;
 
+  if (renderModel === "gpt_image_2_6_t2i") {
+    return GPT_IMAGE_2_6_CREDITS_PER_IMAGE;
+  }
+
   if (renderModel === "seedream_5_pro_t2i") {
     return totalPixels <= SEEDREAM_5_PRO_T2I_LOW_TIER_MAX_PIXELS
       ? SEEDREAM_5_PRO_T2I_LOW_TIER_CREDITS
       : SEEDREAM_5_PRO_T2I_HIGH_TIER_CREDITS;
-  }
-
-  if (renderModel === "gpt_image_2_t2i") {
-    return totalPixels <= GPT_IMAGE_2_T2I_STANDARD_TIER_MAX_PIXELS
-      ? GPT_IMAGE_2_T2I_STANDARD_TIER_CREDITS_AT_HIGH_QUALITY
-      : GPT_IMAGE_2_T2I_LARGE_TIER_CREDITS_AT_HIGH_QUALITY;
   }
 
   return estimateNanobanana2T2iCredits(Math.max(widthPx, heightPx));

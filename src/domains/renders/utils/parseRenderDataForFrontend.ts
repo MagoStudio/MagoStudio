@@ -70,6 +70,17 @@ interface LegacyElement {
   frontal_image_id?: string;
 }
 
+export const withoutLegacySourceFields = ({
+  image_ids: _images,
+  reference_image_ids: _referenceImages,
+  reference_image_id: _referenceImage,
+  frontal_image_id: _frontalImage,
+  elements: _elements,
+  ipadapter_image_source: _ipadapter,
+  image_id: _motionReference,
+  ...settings
+}: VideoSettings): VideoSettings => settings;
+
 /**
  * Reconstruct the unified `sources` list from a render's legacy per-model image
  * fields (used only when the render has no typed `sources.images`): `elements`

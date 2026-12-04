@@ -26,12 +26,12 @@ describe("reusing backend shot provenance", () => {
           },
           sequential: { enabled: true, mode: "key_frames", num_select: 2 }
         }),
-        new Map([["hero-image", "hero"]])
+        new Map([["hero-image", { token: "hero", kind: "character" as const }]])
       )
     ).toEqual({
       videoPrompt: "Tracking shot",
       durationSeconds: 6,
-      tags: { characters: ["hero"], environments: [], props: [] },
+      tags: { characters: ["hero"], environments: [], props: [], crowds: [] },
       sequential: { enabled: true, mode: "key_frames", num_select: 2 }
     });
   });
@@ -49,6 +49,49 @@ describe("reusing backend shot provenance", () => {
         new Map()
       )
     ).toBeNull();
+  });
+  it("files a reference under its group's current kind after a re-cast", () => {
+    expect(
+      buildVersionSettingsRestore(
+        version({
+          references: {
+            characters: ["villagers-image"],
+            crowds: [],
+            environments: [],
+            props: []
+          }
+        }),
+        new Map([
+          ["villagers-image", { token: "villagers", kind: "crowd" as const }]
+        ])
+      )?.tags
+    ).toEqual({
+      characters: [],
+      environments: [],
+      props: [],
+      crowds: ["villagers"]
+    });
+  });
+  it("keeps the recorded category when the group has no kind", () => {
+    expect(
+      buildVersionSettingsRestore(
+        version({
+          references: {
+            characters: [],
+            environments: [],
+            props: ["storyboard-image"]
+          }
+        }),
+        new Map([
+          ["storyboard-image", { token: "storyboard_shot", kind: null }]
+        ])
+      )?.tags
+    ).toEqual({
+      characters: [],
+      environments: [],
+      props: ["storyboard_shot"],
+      crowds: []
+    });
   });
   it("does not expose a restore for a take without provenance", () => {
     expect(buildVersionSettingsRestore(version(null), new Map())).toBeNull();

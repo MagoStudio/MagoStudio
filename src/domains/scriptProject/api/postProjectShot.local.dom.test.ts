@@ -10,7 +10,7 @@ const addShotRequest = {
   heading: "New kitchen",
   videoPrompt: "Maya opens the fridge.",
   dialogue: [],
-  tags: { characters: ["maya"], environments: [], props: [] }
+  tags: { characters: ["maya"], environments: [], props: [], crowds: [] }
 };
 
 const addShotBody = {
@@ -18,7 +18,7 @@ const addShotBody = {
   heading: "New kitchen",
   video_prompt: "Maya opens the fridge.",
   dialogue: [],
-  tags: { characters: ["maya"], environments: [], props: [] }
+  tags: { characters: ["maya"], environments: [], props: [], crowds: [] }
 };
 
 const installDesktop = (origin: "local" | "cloud", update = vi.fn()) =>

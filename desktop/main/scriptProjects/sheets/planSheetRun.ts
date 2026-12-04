@@ -114,6 +114,13 @@ export const sheetSpec = (
     spec.reference_instruction = key.reference_instruction ?? null;
   }
   if (key.body_plan) spec.body_plan = key.body_plan;
+  if (key.kind === "crowd") {
+    spec.headcount = key.headcount ?? null;
+    if (key.headcount == null && key.estimated_headcount)
+      spec.estimated_headcount = key.estimated_headcount;
+  }
+  if (key.kind === "environment" && key.environment_reference === "wide")
+    spec.environment_reference = "wide";
   if (
     Array.isArray(key.distinctive_features) &&
     key.distinctive_features.length

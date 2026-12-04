@@ -2,6 +2,7 @@ import { SheetGroup, SheetKind, ShotState } from "@schemas/scriptProject";
 
 export const SHOT_TAG_CATEGORY_ORDER = [
   "characters",
+  "crowds",
   "environments",
   "props"
 ] as const;

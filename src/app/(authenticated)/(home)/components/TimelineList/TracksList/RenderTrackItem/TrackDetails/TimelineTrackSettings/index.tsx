@@ -11,11 +11,13 @@ import { VideoEngine } from "@models/video/types";
 import { Layer } from "@schemas/layer";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone";
+import utc from "dayjs/plugin/utc";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { StarsRating } from "./Rating/StarsRating";
 
+dayjs.extend(utc);
 dayjs.extend(timezone);
 
 const TrackSettingsSummary: React.FC<{ title: string; className?: string }> = ({

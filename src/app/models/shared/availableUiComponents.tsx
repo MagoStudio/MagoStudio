@@ -16,10 +16,12 @@ import { MultiImageUploader } from "@home/components/renderSettingsComponents/Mu
 import { NumberInput } from "@home/components/renderSettingsComponents/NumberInput";
 import { NumberInputFullWidth } from "@home/components/renderSettingsComponents/NumberInputFullWidth";
 import { NumberInputWithLabelInside } from "@home/components/renderSettingsComponents/NumberInputWithLabelInside";
+import { OnOffSwitcherInput } from "@home/components/renderSettingsComponents/OnOffSwitcherInput";
 import { Prompt } from "@home/components/renderSettingsComponents/Prompt";
 import { PromptWithAdaptI2vButton } from "@home/components/renderSettingsComponents/PromptWithAdaptI2vButton";
 import { PromptWithEnhancePromptButton } from "@home/components/renderSettingsComponents/PromptWithEnhancePromptButton";
 import { RangeToStartEndInput } from "@home/components/renderSettingsComponents/RangeToStartEndInput";
+import { RunmuxSafetySwitcher } from "@home/components/renderSettingsComponents/RunmuxSafetySwitcher";
 import { SelectInput } from "@home/components/renderSettingsComponents/SelectInput";
 import { SetupInfo } from "@home/components/renderSettingsComponents/SetupInfo";
 import { SingleImageUploader } from "@home/components/renderSettingsComponents/SingleImageUploader";
@@ -52,6 +54,8 @@ export const availableUiComponents = {
   SliderAndNumberInputFullWidth: SliderAndNumberInputFullWidth,
   CheckboxInput: CheckboxInput,
   SwitchInput: SwitchInput,
+  OnOffSwitcherInput: OnOffSwitcherInput,
+  RunmuxSafetySwitcher: RunmuxSafetySwitcher,
   CheckboxOrNumberInput: CheckboxOrNumberInput,
   RangeToStartEndInput: RangeToStartEndInput,
   SelectInput: SelectInput,

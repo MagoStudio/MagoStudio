@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { SidebarCollapseToggle } from "./SidebarCollapseToggle";
+import { SidebarGenerateVideoLink } from "./SidebarGenerateVideoLink";
 import { SidebarGlobalEntries } from "./SidebarGlobalEntries";
 import { SidebarHomeLink } from "./SidebarHomeLink";
 import { SidebarLogo } from "./SidebarLogo";
@@ -128,6 +129,7 @@ export const AppSidebar: React.FC = () => {
               <div className="flex flex-col gap-1">
                 <SidebarHomeLink />
                 <SidebarProjectTypeLinks />
+                <SidebarGenerateVideoLink />
               </div>
               <div className="mt-auto">
                 <SidebarGlobalEntries

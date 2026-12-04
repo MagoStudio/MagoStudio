@@ -1,5 +1,7 @@
 import {
   MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   ShotRenderEngine
 } from "@domains/scriptProject/constants";
 import { resolveSequentialShotConfig } from "@domains/scriptProject/utils/resolveSequentialShotConfig";
@@ -222,28 +224,35 @@ describe("ShotSequentialControls", () => {
     ).toBeNull();
   });
 
-  it("warns that Seedance 2.5 may not open exactly on the previous frame", () => {
-    const pinnedLastFrame = {
-      enabled: true,
-      mode: "last_frame",
-      opening_frame: "pin"
-    };
-    const hintTestId = "shot-sequential-opening-frame-prompt-only-hint-2";
+  it.each<ShotRenderEngine>([
+    VideoEngine.seedance_2_5,
+    RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+    RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE
+  ])(
+    "warns that %s may not open exactly on the previous frame",
+    (shotEngine) => {
+      const pinnedLastFrame = {
+        enabled: true,
+        mode: "last_frame",
+        opening_frame: "pin"
+      };
+      const hintTestId = "shot-sequential-opening-frame-prompt-only-hint-2";
 
-    const seedanceScreen = renderWithProviders(
-      renderControls(
-        pinnedLastFrame,
-        PIN_TEXT,
-        vi.fn(),
-        undefined,
-        VideoEngine.seedance_2_5
-      )
-    );
-    expect(seedanceScreen.queryByTestId(hintTestId)).not.toBeNull();
-    seedanceScreen.unmount();
+      const seedanceScreen = renderWithProviders(
+        renderControls(
+          pinnedLastFrame,
+          PIN_TEXT,
+          vi.fn(),
+          undefined,
+          shotEngine
+        )
+      );
+      expect(seedanceScreen.queryByTestId(hintTestId)).not.toBeNull();
+      seedanceScreen.unmount();
 
-    expect(
-      setup(pinnedLastFrame, PIN_TEXT).screen.queryByTestId(hintTestId)
-    ).toBeNull();
-  });
+      expect(
+        setup(pinnedLastFrame, PIN_TEXT).screen.queryByTestId(hintTestId)
+      ).toBeNull();
+    }
+  );
 });

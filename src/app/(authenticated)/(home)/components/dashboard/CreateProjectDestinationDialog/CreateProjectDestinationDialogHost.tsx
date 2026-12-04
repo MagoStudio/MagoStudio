@@ -1,10 +1,12 @@
 import { useOpenLocalSetupWizard } from "@app/components/LocalSetupWizard/hooks/useOpenLocalSetupWizard";
 import { useCreateNewProject } from "@domains/project/useCreateNewProject";
 import { useCreateScriptProject } from "@domains/scriptProject/useCreateScriptProject";
+import { buildProjectHrefForType } from "@domains/scriptProject/utils/buildProjectHrefForType";
 import { useNewVideoProjectModal } from "@home/components/dashboard/ProjectModal/useNewVideoProjectModal";
 import { createProjectDestinationRequestAtom } from "@store/atoms/createProjectDestinationRequestAtom";
 import { useToast } from "@store/useToast";
 import { useAtom } from "jotai";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,6 +17,7 @@ import { useProjectCreationReadiness } from "./hooks/useProjectCreationReadiness
 
 export const CreateProjectDestinationDialogHost: React.FC = () => {
   const { t } = useTranslation();
+  const router = useRouter();
   const { showErrorToast } = useToast();
   const [requestedProjectType, setRequestedProjectType] = useAtom(
     createProjectDestinationRequestAtom
@@ -34,9 +37,18 @@ export const CreateProjectDestinationDialogHost: React.FC = () => {
   const createVideoProject = async (creationTarget: ProjectCreationTarget) => {
     setIsCreatingVideoProject(true);
     try {
-      const newProject = await createNewProject({ creationTarget });
+      if (!requestedProjectType) return;
+      const newProject = await createNewProject({
+        creationTarget,
+        projectType: requestedProjectType
+      });
       closeDialog();
-      if (newProject) openNewVideoProjectModal(newProject);
+      if (!newProject) return;
+      if (requestedProjectType === "timeline") {
+        openNewVideoProjectModal(newProject);
+        return;
+      }
+      router.push(buildProjectHrefForType(newProject.id, requestedProjectType));
     } finally {
       setIsCreatingVideoProject(false);
     }

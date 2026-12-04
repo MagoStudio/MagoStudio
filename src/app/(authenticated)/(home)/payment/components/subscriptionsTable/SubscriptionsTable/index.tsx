@@ -4,7 +4,6 @@ import { PaymentModal } from "@home/payment/components/PaymentModal";
 import { usePrices } from "@hooks/payment/usePrices";
 import { trackingUtils } from "@hooks/tracking/trackingUtils";
 import { useMountEffect } from "@hooks/useMountEffect";
-import { SubscriptionType } from "@schemas/balance";
 import { useLatestProjectIdAtom } from "@store/atoms";
 import { useAtomValue } from "jotai";
 import { useState, useRef } from "react";
@@ -12,6 +11,7 @@ import type { Key } from "react-aria-components/Breadcrumbs";
 import { Tabs } from "react-aria-components/Tabs";
 import { useTranslation } from "react-i18next";
 
+import { getLargestAnnualPlanDiscount } from "../../helpers/getLargestAnnualPlanDiscount";
 import { SubscriptionsTableFooter } from "../SubscriptionsTableFooter";
 
 import { SubscriptionsTableBody } from "./SubscriptionsTableBody";
@@ -38,17 +38,6 @@ export const SubscriptionsTable: React.FC = () => {
     redirectPath: successRedirectPath
   };
 
-  const annualPlan =
-    pricesData?.subscription?.find(
-      (subscription) =>
-        subscription.features?.title === SubscriptionType.UNLIMITED_PRO_ANNUAL
-    ) ??
-    pricesData?.subscription?.find(
-      (subscription) =>
-        subscription.features?.title ===
-        SubscriptionType.UNLIMITED_STUDIO_ANNUAL
-    );
-
   const hasCheckedStripeRedirect = useRef(false);
   useMountEffect(() => {
     if (hasCheckedStripeRedirect.current) return;
@@ -74,7 +63,7 @@ export const SubscriptionsTable: React.FC = () => {
     setIsPaymentModalOpen(false);
   };
 
-  const annualDiscount = annualPlan?.discount || 0;
+  const annualDiscount = getLargestAnnualPlanDiscount(pricesData?.subscription);
 
   const tabList = [
     {

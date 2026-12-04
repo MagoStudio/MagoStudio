@@ -32,6 +32,13 @@ describe("doesFfmpegInputReportAudioStream", () => {
 });
 
 describe("createAudioStreamLineScanner", () => {
+  it("reads a duration split across chunks of the input report", () => {
+    const scanner = createAudioStreamLineScanner();
+    scanner.read("  Duration: 01:02:");
+    scanner.read("03.25, start: 0.000000, bitrate: 87 kb/s\n");
+    expect(scanner.durationSeconds()).toBe(3723.25);
+  });
+
   it("finds an audio stream after long metadata, with the line split across chunks", () => {
     const scanner = createAudioStreamLineScanner();
     scanner.read(`    comment         : ${"x".repeat(50_000)}\n`);

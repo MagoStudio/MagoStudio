@@ -1,12 +1,15 @@
 import { Badge } from "@components/Badge";
 import { Icon } from "@components/Icon";
 import { Text } from "@components/Text";
-import { cn } from "@utils";
 import { useCallback, useState } from "react";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 import { Popover } from "react-aria-components/Popover";
 import { SelectionIndicator } from "react-aria-components/SelectionIndicator";
 
+import {
+  dropdownListClassName,
+  getDropdownListItemRowClassName
+} from "./dropdownListClassName";
 import type { DropdownItem } from "./types";
 
 export type DropdownPopoverWidth = "trigger" | "content";
@@ -43,7 +46,7 @@ export const DropdownPopover = <T extends DropdownItem>({
       )}
       <ListBox
         ref={listBoxRef}
-        className="bg-element-tertiary flex flex-col gap-0.5 p-2 rounded overflow-y-auto max-h-[inherit] scrollbar-custom"
+        className={dropdownListClassName}
         shouldFocusWrap
         items={items}
       >
@@ -55,10 +58,10 @@ export const DropdownPopover = <T extends DropdownItem>({
           >
             {({ isSelected, isFocused, isHovered }) => (
               <div
-                className={cn(
-                  "flex items-center min-h-8 rounded",
-                  (isSelected || isFocused || isHovered) && "bg-element-primary"
-                )}
+                className={getDropdownListItemRowClassName({
+                  isDropdownListItemHighlighted:
+                    isSelected || isFocused || isHovered
+                })}
               >
                 <div className="w-8 flex items-center justify-center">
                   <SelectionIndicator>

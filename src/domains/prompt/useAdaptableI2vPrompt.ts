@@ -3,6 +3,7 @@ import { VideoEngine } from "@models/video/types";
 import { usePostAdaptI2vPrompt } from "./data/usePostAdaptI2vPrompt";
 import { TextModelRoute } from "./useTextModelRoute";
 import { useUndoablePromptRewrite } from "./useUndoablePromptRewrite";
+import { restorePromptTagsInAdaptedPrompt } from "./utils/restorePromptTagsInAdaptedPrompt";
 
 export const useAdaptableI2vPrompt = ({
   value,
@@ -27,11 +28,14 @@ export const useAdaptableI2vPrompt = ({
   } = useUndoablePromptRewrite({
     value,
     onChange,
-    rewritePrompt: (prompt) =>
-      adaptI2vPrompt({
-        prompt,
-        reference_asset_ids: referenceAssetIds,
-        engine
+    rewritePrompt: async (prompt) =>
+      restorePromptTagsInAdaptedPrompt({
+        engine,
+        adaptedPrompt: await adaptI2vPrompt({
+          prompt,
+          reference_asset_ids: referenceAssetIds,
+          engine
+        })
       }),
     rewriteFailedMessageKey: "notifications.adapt_prompt_failed.description"
   });

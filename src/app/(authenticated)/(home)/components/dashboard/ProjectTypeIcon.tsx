@@ -4,7 +4,9 @@ import { ProjectType } from "@schemas/scriptProject";
 
 const PROJECT_TYPE_ICON_NAMES: Record<ProjectType, IconName<"24">> = {
   timeline: "render-video",
-  script_to_shots: "bulb"
+  script_to_shots: "bulb",
+  text_to_video: "ai-render",
+  image: "photo"
 };
 
 type Props = {

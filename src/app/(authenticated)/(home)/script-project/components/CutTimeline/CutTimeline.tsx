@@ -17,6 +17,7 @@ type Props = {
   playheadRef: React.RefObject<HTMLDivElement | null>;
   onSeekToPercent: (percent: number) => void;
   onDownloadClip: (clip: CutTimelineClip) => void;
+  children?: React.ReactNode;
 };
 
 export const CutTimeline: React.FC<Props> = ({
@@ -27,7 +28,8 @@ export const CutTimeline: React.FC<Props> = ({
   isEveryDurationSettled,
   playheadRef,
   onSeekToPercent,
-  onDownloadClip
+  onDownloadClip,
+  children
 }) => {
   const trackAreaRef = useRef<HTMLDivElement>(null);
   const isScrubbingRef = useRef(false);
@@ -57,7 +59,14 @@ export const CutTimeline: React.FC<Props> = ({
         ref={trackAreaRef}
         className="relative min-w-0 flex-1 cursor-ew-resize touch-none select-none"
         onPointerDown={(event) => {
-          if (event.button !== 0 || (event.target as Element).closest("button"))
+          const pressTarget = event.target as Element;
+          const isPressFromPortalledOverlay =
+            !event.currentTarget.contains(pressTarget);
+          if (
+            event.button !== 0 ||
+            isPressFromPortalledOverlay ||
+            pressTarget.closest("button")
+          )
             return;
           isScrubbingRef.current = true;
           event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -89,6 +98,7 @@ export const CutTimeline: React.FC<Props> = ({
           isEveryDurationSettled={isEveryDurationSettled}
           onDownloadClip={onDownloadClip}
         />
+        {children}
         <CutPlayhead ref={playheadRef} isCutPlaying={isCutPlaying} />
       </div>
     </div>

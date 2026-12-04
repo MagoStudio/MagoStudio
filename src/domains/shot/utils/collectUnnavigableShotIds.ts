@@ -1,3 +1,4 @@
+import { TEXT_TO_VIDEO_PROJECT_TYPE } from "@domains/scriptProject/constants";
 import { LayerType } from "@schemas/layer";
 import { Project } from "@schemas/project";
 import { Shot } from "@schemas/shot";
@@ -9,8 +10,10 @@ const holdsRendersButNoImageTrack = (shot: Shot): boolean => {
 };
 
 export const collectUnnavigableShotIds = (
-  project: Pick<Project, "timelines" | "settings"> | undefined
+  project: Pick<Project, "timelines" | "settings" | "type"> | undefined
 ): string[] => {
+  if (project?.type === TEXT_TO_VIDEO_PROJECT_TYPE) return [];
+
   const shotIdsHoldingRendersOnly = (project?.timelines ?? [])
     .filter(holdsRendersButNoImageTrack)
     .map((shot) => shot.id);

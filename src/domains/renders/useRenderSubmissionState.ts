@@ -3,7 +3,6 @@ import { useIsOnboardingActive } from "@domains/onboarding/useIsOnboardingActive
 import { useBalance } from "@domains/payment/useBalance";
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
 import { useIsUnlimitedModeActive } from "@domains/payment/useIsUnlimitedModeActive";
-import { useRelaxedLimitState } from "@domains/payment/useRelaxedLimitState";
 import { isModelAllowedInRelaxedMode } from "@domains/payment/utils/isModelAllowedInRelaxedMode";
 import { isSubscriptionKnownToLackAccess } from "@domains/payment/utils/isSubscriptionKnownToLackAccess";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
@@ -23,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import { useGetTrackById } from "@/domains/track/useGetTrackById";
 
 import { useAdjustedFrameRange } from "./useAdjustedFrameRange";
+import { useReferenceFrameImageSizes } from "./useReferenceFrameImageSizes";
 import { useRenderDurationLimits } from "./useRenderDurationLimits";
 import { useRenderImageDimensions } from "./useRenderImageDimensions";
 import {
@@ -59,7 +59,6 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
   } = useCurrentSubscription();
   const relaxedAllowedModels = useRelaxedAllowedModels();
   const { isUnlimitedModeActive } = useIsUnlimitedModeActive();
-  const { isRateLimited } = useRelaxedLimitState();
   const isOnboardingActive = useIsOnboardingActive();
   const { isReferenceImageUploading } = useIsReferenceImageUploading();
   const { data: rendersInProgressData } = useRendersInProgress();
@@ -73,6 +72,7 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
   const renderSettingsValues = useAtomValue(renderSettingsValuesAtom);
   const selectedModel = useAtomValue(selectedModelAtom);
   const sources = useAtomValue(sourcesAtom);
+  const referenceImageSizes = useReferenceFrameImageSizes(sources);
   const inputTrackIdAtom = useInputTrackIdAtom();
   const inputTrackId = useAtomValue(inputTrackIdAtom);
 
@@ -116,7 +116,6 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
     crop,
     tracks,
     isModelAllowedInMode,
-    isRateLimited,
     isReferenceImageUploading,
     simultaneousVideoRendersLimit:
       subscription?.features?.simultaneous_video_renders || 0,
@@ -127,7 +126,8 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
     isPaywallEligible: isSubscriptionKnownToLackAccess({
       isSubscriptionLoading,
       doesSubscriptionGrantAccess
-    })
+    }),
+    referenceImageSizes
   });
 
   const translateReasonKey = (reasonKey: string | undefined) =>

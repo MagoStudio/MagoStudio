@@ -427,6 +427,14 @@ export class VlmService {
     return { parsed: parse(retryText), text: retryText };
   }
 
+  async estimateCrowdSize(prompt: string): Promise<string> {
+    return this.generate({
+      userPrompt: prompt,
+      maxTokens: 128,
+      temperature: 0
+    });
+  }
+
   /** One VLM job in ComfyUI's queue at a time — see `queue`. */
   private async generate(request: GenerateRequest): Promise<string> {
     const task = this.queue.then(async () => {

@@ -1,7 +1,7 @@
 import { CutShotVersion } from "@schemas/scriptProject";
 
 import {
-  SHOT_RENDER_SPEED_LABEL_KEY_BY_ENGINE,
+  SHOT_RENDER_ENGINE_LABEL_KEY_BY_ENGINE,
   ShotRenderEngine
 } from "../constants";
 
@@ -12,7 +12,7 @@ export type CutShotVersionRenderSettingsDescription = {
 
 const isShotRenderEngine = (engine: unknown): engine is ShotRenderEngine =>
   typeof engine === "string" &&
-  Object.hasOwn(SHOT_RENDER_SPEED_LABEL_KEY_BY_ENGINE, engine);
+  Object.hasOwn(SHOT_RENDER_ENGINE_LABEL_KEY_BY_ENGINE, engine);
 
 const isOutputSize = (outputSize: unknown): outputSize is [number, number] =>
   Array.isArray(outputSize) &&
@@ -33,7 +33,7 @@ export const describeCutShotVersionRenderSettings = (
   const outputSize = version.render_spec?.output_size;
   return {
     engineLabelKey: isShotRenderEngine(engine)
-      ? SHOT_RENDER_SPEED_LABEL_KEY_BY_ENGINE[engine]
+      ? SHOT_RENDER_ENGINE_LABEL_KEY_BY_ENGINE[engine]
       : undefined,
     qualityLabel: isOutputSize(outputSize)
       ? `${Math.min(...outputSize)}p`

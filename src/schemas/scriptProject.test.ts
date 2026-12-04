@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ProjectCutSchema,
   GetScriptChatMessagesResponseSchema,
+  ProjectCutSchema,
+  ProjectSoundtrackSchema,
   ProjectStateSchema,
   ScriptVersionListSchema,
   ShotGenerateResultSchema
@@ -429,5 +430,94 @@ describe("ShotGenerateResultSchema", () => {
     expect(parsed.would_run_keys).toEqual(["8", "9.1"]);
     expect(parsed.skipped[0]?.key).toBe("8");
     expect(parsed.blocked[0]?.key).toBe("9");
+  });
+});
+
+describe("ProjectCutSchema export.with_soundtrack", () => {
+  const plainExport = {
+    asset_id: "asset-1",
+    url: "https://cdn.example.com/cut.mp4",
+    stale: false,
+    plan_id: "plan-1"
+  };
+
+  it("still parses a cut from before soundtracks existed", () => {
+    const cut = ProjectCutSchema.parse({
+      project_id: "p1",
+      export: plainExport
+    });
+
+    expect(cut.export?.with_soundtrack).toBeNull();
+  });
+
+  it("reads the mix's url and volume", () => {
+    const cut = ProjectCutSchema.parse({
+      project_id: "p1",
+      export: {
+        ...plainExport,
+        with_soundtrack: {
+          asset_id: "asset-2",
+          url: "https://cdn.example.com/mixed.mp4",
+          stale: true,
+          gain_db: -14,
+          soundtrack_asset_id: "track-1",
+          fingerprint: "f",
+          plan_id: "plan-2"
+        }
+      }
+    });
+
+    expect(cut.export?.with_soundtrack).toMatchObject({
+      url: "https://cdn.example.com/mixed.mp4",
+      stale: true,
+      gain_db: -14
+    });
+  });
+});
+
+describe("ProjectSoundtrackSchema", () => {
+  const state = {
+    pinned_asset_id: "track-1",
+    gain_db: -14,
+    gain_db_min: -30,
+    gain_db_max: 0,
+    default_duration_s: 74.2,
+    min_duration_s: 3,
+    max_duration_s: 600,
+    max_prompt_chars: 2000,
+    credits: 1
+  };
+
+  it("reads a ready version's mp3 url", () => {
+    const soundtrack = ProjectSoundtrackSchema.parse({
+      ...state,
+      versions: [
+        {
+          asset_id: "track-1",
+          number: 1,
+          prompt: "dark orchestral",
+          duration_s: 74.2,
+          status: "ready",
+          error: null,
+          plan_id: "plan-1",
+          created_at: "2026-11-02T10:00:00Z",
+          url: "https://cdn.example.com/track.mp3"
+        }
+      ]
+    });
+
+    expect(soundtrack.versions[0]).toMatchObject({
+      status: "ready",
+      url: "https://cdn.example.com/track.mp3"
+    });
+  });
+
+  it("treats an unknown status as failed rather than rejecting the state", () => {
+    const soundtrack = ProjectSoundtrackSchema.parse({
+      ...state,
+      versions: [{ asset_id: "track-1", number: 1, status: "exploded" }]
+    });
+
+    expect(soundtrack.versions[0]?.status).toBe("failed");
   });
 });

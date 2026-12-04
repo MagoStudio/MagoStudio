@@ -1,7 +1,7 @@
 import { BulkRendersRunStep } from "@schemas/bulkRendersRun";
 import { z } from "zod";
 
-const SHEET_BATCH_SUBMIT_TOOL_NAME = "submit_img2img_batch";
+export const SHEET_BATCH_SUBMIT_TOOL_NAME = "submit_img2img_batch";
 const SHEET_BATCH_POLL_TOOL_NAME = "poll_img2img_batch";
 
 const UNFINISHED_STEP_STATUSES = new Set(["PENDING", "RUNNING"]);

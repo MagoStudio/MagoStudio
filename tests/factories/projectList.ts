@@ -11,7 +11,7 @@ export interface ProjectListItemData {
   total_img2img: number;
   timeline_count: number;
   preview_url: string | null;
-  type?: "timeline" | "script_to_shots";
+  type?: "timeline" | "script_to_shots" | "image" | "text_to_video";
 }
 
 export interface PaginatedProjectListData {

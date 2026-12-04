@@ -3,7 +3,6 @@ import { IconActionButton } from "@components/IconActionButton";
 import { ImageThumbnail } from "@components/ImageThumbnail";
 import { Text } from "@components/Text";
 import { useCachedOrProxiedImageUrl } from "@domains/asset/useCachedOrProxiedImageUrl";
-import { Button as AriaButton } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 
 type Props = {
@@ -38,21 +37,16 @@ export const ShotStoryboardReferenceTile: React.FC<Props> = ({
         srcThumbnail={readableStoryboardImageUrl}
         name={storyboardLabel}
         alt={storyboardLabel}
+        zoomOnImageClick={{
+          ariaLabel: t("script_project.zoom_reference_button.ariaLabel", {
+            name: storyboardLabel
+          })
+        }}
         classNames={{
           root: "h-full w-full rounded border-transparent hover:border-transparent",
           controlsContainer: "hidden"
         }}
-      >
-        {(openZoom) => (
-          <AriaButton
-            aria-label={t("script_project.zoom_reference_button.ariaLabel", {
-              name: storyboardLabel
-            })}
-            onPress={openZoom}
-            className="absolute inset-0 cursor-zoom-in outline-hidden"
-          />
-        )}
-      </ImageThumbnail>
+      />
       <div className="absolute right-1 top-1 flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
         <IconActionButton
           aria-label={t("script_project.remove_storyboard_button.ariaLabel")}

@@ -24,7 +24,8 @@ describe("resolveSidebarActiveProjectType", () => {
   it.each([
     ["/project/", "timeline"],
     ["/project-timeline/", "timeline"],
-    ["/script-project/", "script_to_shots"]
+    ["/script-project/", "script_to_shots"],
+    ["/image-project", "image"]
   ] as const)("marks %s as %s", (pathname, expectedProjectType) => {
     expect(
       resolveSidebarActiveProjectType({

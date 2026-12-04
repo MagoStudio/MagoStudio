@@ -1,10 +1,20 @@
 import { VideoEngine } from "@models/video/types";
 import { describe, expect, it } from "vitest";
 
+import {
+  RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  ShotRenderEngine
+} from "../constants";
+
 import { buildShotFrameRange } from "./buildShotFrameRange";
 import { buildShotVideoSettings } from "./buildShotVideoSettings";
 
-describe("Seedance run settings", () => {
+describe.each<ShotRenderEngine>([
+  VideoEngine.seedance_2_5,
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE
+])("Seedance run settings on %s", (shotEngine) => {
   it.each([
     [96, 96],
     [132, 144],
@@ -16,12 +26,12 @@ describe("Seedance run settings", () => {
     (projectFrames, expectedEnd) => {
       expect(
         buildShotVideoSettings({
-          shotEngine: VideoEngine.seedance_2_5,
+          shotEngine,
           frameRange: buildShotFrameRange(projectFrames),
           maxQualityRetries: 3
         })
       ).toEqual({
-        engine: VideoEngine.seedance_2_5,
+        engine: shotEngine,
         prompt_rewrite: "mago",
         frame_range: [0, expectedEnd],
         max_quality_retries: 0

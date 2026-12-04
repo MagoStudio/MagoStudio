@@ -5,6 +5,7 @@ import {
   assetPromptGeneratedInCloud,
   imageAsset,
   imageAssetBatch,
+  measuredImageSize,
   videoAsset,
   videoDurationSeconds,
   videoHasAudioTrack
@@ -31,6 +32,7 @@ import {
   projectCut,
   projectScriptVersions,
   projectState,
+  projectSoundtrack,
   scriptChatMessages,
   sheetImageInputs
 } from "./scriptProject";
@@ -47,6 +49,7 @@ export const queryKeys = {
   projectScriptVersions,
   scriptChatMessages,
   projectCut,
+  projectSoundtrack,
   sheetImageInputs,
   queue,
   balance,
@@ -66,6 +69,7 @@ export const queryKeys = {
   assetPrompt,
   assetPromptGeneratedInCloud,
   imageAssetBatch,
+  measuredImageSize,
   assetLibraryItems,
   img2imgStatus,
   autoPrompt,

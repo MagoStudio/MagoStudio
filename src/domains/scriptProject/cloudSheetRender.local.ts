@@ -14,12 +14,9 @@ import { backendApiClient } from "@/lib/backend-api-client";
 import { getLocalDesktopApi } from "@/platform/localDesktop";
 import { readProviderPreferences } from "@/platform/providerPreferences";
 
-import {
-  DEFAULT_SHEET_IMAGE_FILE_TYPE,
-  SHEET_RENDER_MODELS,
-  SheetRenderModel
-} from "./constants";
+import { DEFAULT_SHEET_IMAGE_FILE_TYPE, SheetRenderModel } from "./constants";
 import { DEFAULT_OUTPUT_SIZE } from "./utils/buildOutputSize";
+import { readStoredSheetRenderModel } from "./utils/isSheetRenderModel";
 
 /**
  * Renders a local project's reference sheets on a Mago Cloud image model.
@@ -33,14 +30,16 @@ import { DEFAULT_OUTPUT_SIZE } from "./utils/buildOutputSize";
 
 const POLL_INTERVAL_MS = 3_000;
 const MAX_POLL_ATTEMPTS = 100;
+type RecordedSheetModel = SheetRenderModel | "gpt_image_2_t2i";
 
 /** utils/img2img.py TEXT_TO_IMAGE_EDIT_MODEL: a key with references renders
  * through its model's edit sibling. */
 export const SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL: Record<
-  SheetRenderModel,
+  RecordedSheetModel,
   string
 > = {
   seedream_5_pro_t2i: "seedream_5_pro",
+  gpt_image_2_6_t2i: "gpt_image_2_6",
   gpt_image_2_t2i: "gpt_image_2",
   nanobanana_2_t2i: "nanobanana_2"
 };
@@ -69,10 +68,6 @@ const cloudApi: CloudApi = {
 
 export const canUseCloudSheetModels = (): boolean =>
   isCloudRenderAvailable() && readProviderPreferences()["mago-cloud"];
-
-const isCloudSheetModel = (value: unknown): value is SheetRenderModel =>
-  typeof value === "string" &&
-  (SHEET_RENDER_MODELS as readonly string[]).includes(value);
 
 const findRenderClip = (
   response: unknown
@@ -115,12 +110,16 @@ const waitForOutput = async (
 type CloudSheetTarget = {
   projectId: string;
   planId: string;
-  cloudProjectId: string;
-  cloudTimelineId: string;
+  getDestination: () => Promise<{ projectId: string; timelineId: string }>;
   renderModel: SheetRenderModel;
   outputSize: [number, number];
   target: JsonRecord;
-  existingCloudClip?: { assetId: string; clipId: string };
+  existingCloudClip?: {
+    assetId: string;
+    clipId: string;
+    model: RecordedSheetModel;
+    masterAssetId: string;
+  };
   mutateLocalProject: <T>(mutation: () => Promise<T>) => Promise<T>;
 };
 
@@ -147,44 +146,48 @@ const renderTarget = async (input: CloudSheetTarget): Promise<void> => {
   const desktop = getLocalDesktopApi();
   const { target } = input;
   const token = textValue(target.token);
-  const masterAssetId = await resolveMasterAssetId(
-    input.projectId,
-    typeof target.master_token === "string" ? target.master_token : null
-  );
+  const plannedSpec = target._local_spec as JsonRecord | undefined;
+  const masterAssetId = input.existingCloudClip
+    ? input.existingCloudClip.masterAssetId ||
+      textValue(plannedSpec?.master_asset_id) ||
+      null
+    : await resolveMasterAssetId(
+        input.projectId,
+        typeof target.master_token === "string" ? target.master_token : null
+      );
   const localSourceIds = [
     ...(masterAssetId ? [masterAssetId] : []),
     ...(Array.isArray(target._local_reference_asset_ids)
       ? target._local_reference_asset_ids.map(String)
       : [])
   ].filter((id, index, ids) => ids.indexOf(id) === index);
-  const cloudSourceIds = await Promise.all(
-    localSourceIds.map((assetId) =>
-      ensureCloudImageAsset(cloudApi, assetId, input.cloudProjectId)
-    )
-  );
-  const plannedSize = Array.isArray(
-    (target._local_spec as JsonRecord | undefined)?.output_size
-  )
-    ? ((target._local_spec as JsonRecord).output_size as number[])
+  const plannedSize = Array.isArray(plannedSpec?.output_size)
+    ? plannedSpec.output_size
     : input.outputSize;
   const [width, height] = plannedSize;
-  const [sourceAssetId, ...referenceImages] = cloudSourceIds;
   // As on the cloud, the first reference is the input image, the
   // rest ride as reference_images, and the render goes to the edit sibling.
-  const renderModel = sourceAssetId
-    ? SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL[input.renderModel]
-    : input.renderModel;
+  const sheetModel = input.existingCloudClip?.model ?? input.renderModel;
+  const isEdit = localSourceIds.length > 0 || Boolean(target.master_token);
+  const renderModel = isEdit
+    ? SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL[sheetModel]
+    : sheetModel;
   const prompt = textValue(
     target.kind === "character"
       ? (target._local_cloud_prompt ?? target._local_render_prompt)
       : target._local_render_prompt,
     textValue(target._local_prompt, textValue(target.prompt, token))
   );
-  const clip =
-    input.existingCloudClip ??
-    findRenderClip(
+  const submit = async () => {
+    const destination = await input.getDestination();
+    const [sourceAssetId, ...referenceImages] = await Promise.all(
+      localSourceIds.map((id) =>
+        ensureCloudImageAsset(cloudApi, id, destination.projectId)
+      )
+    );
+    return findRenderClip(
       await cloudApi.post<unknown>("/assets/img2img/render", {
-        timeline_id: input.cloudTimelineId,
+        timeline_id: destination.timelineId,
         sheet_token: token,
         sheet_name: textValue(target.name, token),
         ...(typeof target.kind === "string" ? { sheet_kind: target.kind } : {}),
@@ -212,6 +215,8 @@ const renderTarget = async (input: CloudSheetTarget): Promise<void> => {
         }
       })
     );
+  };
+  const clip = input.existingCloudClip ?? (await submit());
   if (!clip) throw new Error("Mago Cloud did not return an image render");
   await input.mutateLocalProject(() =>
     desktop.scriptProjects.update({
@@ -221,15 +226,13 @@ const renderTarget = async (input: CloudSheetTarget): Promise<void> => {
         planId: input.planId,
         token,
         cloudClipId: clip.clipId,
-        cloudAssetId: clip.assetId
+        cloudAssetId: clip.assetId,
+        renderModel: sheetModel,
+        masterAssetId
       }
     })
   );
   const outputUrl = await waitForOutput(clip.clipId, input.planId);
-  const plannedSpec =
-    target._local_spec && typeof target._local_spec === "object"
-      ? (target._local_spec as JsonRecord)
-      : null;
   await input.mutateLocalProject(() =>
     desktop.scriptProjects.update({
       projectId: input.projectId,
@@ -255,6 +258,9 @@ const renderTarget = async (input: CloudSheetTarget): Promise<void> => {
           ? {
               renderSpec: {
                 ...plannedSpec,
+                ...(plannedSpec.render_model
+                  ? { render_model: sheetModel }
+                  : {}),
                 ...(masterAssetId ? { master_asset_id: masterAssetId } : {})
               }
             }
@@ -276,6 +282,7 @@ export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
   let plan = await desktop.scriptProjects.getPlan(planId);
   if (!plan || plan.local_executor !== CLOUD_SHEET_EXECUTOR) return;
   if (
+    plan.status === "PENDING" ||
     records(plan.local_targets).some((target) => target.role === "storyboard")
   ) {
     while (plan?.status === "PENDING") {
@@ -298,7 +305,8 @@ export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
     });
   const firstToken = textValue(records(plan.local_targets)[0]?.token);
 
-  if (!isCloudSheetModel(settings.render_model)) {
+  const renderModel = readStoredSheetRenderModel(settings.render_model);
+  if (!renderModel) {
     await fail(firstToken, "Unknown Mago Cloud image model");
     return;
   }
@@ -306,7 +314,6 @@ export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
     await fail(firstToken, "Sign in to Mago Cloud to use this image model");
     return;
   }
-  const renderModel = settings.render_model;
   const outputSize: [number, number] =
     Array.isArray(request.outputSize) && request.outputSize.length === 2
       ? [Number(request.outputSize[0]), Number(request.outputSize[1])]
@@ -323,6 +330,7 @@ export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
   const submitted = new Map(
     steps.flatMap((step) => {
       const result = (step.result ?? {}) as JsonRecord;
+      const recordedModel = result.render_model ?? settings.render_model;
       return step.tool_name === "submit_img2img_batch" &&
         typeof result.cloud_clip_id === "string" &&
         result.cloud_clip_id &&
@@ -332,7 +340,13 @@ export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
               tokenOf(step),
               {
                 clipId: result.cloud_clip_id,
-                assetId: result.cloud_asset_id
+                assetId: result.cloud_asset_id,
+                model:
+                  recordedModel === "gpt_image_2_t2i"
+                    ? recordedModel
+                    : (readStoredSheetRenderModel(recordedModel) ??
+                      renderModel),
+                masterAssetId: textValue(result.master_asset_id)
               }
             ] as const
           ]
@@ -340,9 +354,7 @@ export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
     })
   );
 
-  let cloudProjectId: string;
-  let cloudTimelineId: string;
-  try {
+  const resolveDestination = async () => {
     const project = await desktop.projects.get(projectId);
     if (!project) throw new Error("Local script project not found");
     const snapshot = await desktop.scriptProjects.get(projectId);
@@ -352,23 +364,20 @@ export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
     );
     if (!sheetsTimelineId)
       throw new Error("Local script project has no sheet timeline");
-    cloudProjectId = await ensureCloudProject(cloudApi, {
+    const cloudProjectId = await ensureCloudProject(cloudApi, {
       localProjectId: projectId,
       name: project.name
     });
-    cloudTimelineId = await ensureCloudTimeline(cloudApi, {
+    const cloudTimelineId = await ensureCloudTimeline(cloudApi, {
       localShotId: sheetsTimelineId,
       localProjectId: projectId,
       cloudProjectId,
       name: "Reference sheets"
     });
-  } catch (error) {
-    await fail(
-      firstToken,
-      error instanceof Error ? error.message : "Mago Cloud is unavailable"
-    );
-    return;
-  }
+    return { projectId: cloudProjectId, timelineId: cloudTimelineId };
+  };
+  let destination: ReturnType<typeof resolveDestination> | undefined;
+  const getDestination = () => (destination ??= resolveDestination());
 
   // Step writes go one at a time: each rewrites the whole plan record.
   let queue: Promise<unknown> = Promise.resolve();
@@ -384,8 +393,10 @@ export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
   const pendingTokens = new Set(
     targets.map((target) => textValue(target.token))
   );
-  const dependents = targets.filter((target) =>
-    pendingTokens.has(textValue(target.master_token))
+  const dependents = targets.filter(
+    (target) =>
+      !submitted.has(textValue(target.token)) &&
+      pendingTokens.has(textValue(target.master_token))
   );
   const independents = targets.filter((target) => !dependents.includes(target));
   const failures: Array<{ token: string; error: unknown }> = [];
@@ -397,8 +408,7 @@ export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
           await renderTarget({
             projectId,
             planId,
-            cloudProjectId,
-            cloudTimelineId,
+            getDestination,
             renderModel,
             outputSize,
             target,

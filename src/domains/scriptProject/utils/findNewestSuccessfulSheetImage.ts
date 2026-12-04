@@ -26,3 +26,5 @@ export const findNewestSuccessfulSheetImage = (
     return candidateTime > newestTime ? candidate : newest;
   });
 };
+
+export const SHEET_IMAGE_SUCCESS_STATUS = "success";

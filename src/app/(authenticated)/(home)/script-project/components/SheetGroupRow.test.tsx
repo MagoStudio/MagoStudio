@@ -45,12 +45,14 @@ const setup = (
   const props = {
     group,
     imageUrlsByAssetId: new Map(),
+    isProjectOutputLandscape: false,
+    isNewTagShownOnSheetImage: () => false,
+    onSheetImageViewed: vi.fn(),
     changedPaths: undefined,
     isRendering: false,
     isBusy: false,
     isBusyWithAnythingButImageUploads: false,
     isUploadingImage: false,
-    isRunActive: false,
     onPin: vi.fn(),
     onSaveFields,
     onToggleEnabled: vi.fn(),
@@ -236,13 +238,6 @@ describe("asset text and references", () => {
         "Use these images as visual references for this entity."
     });
   });
-  it("says why the render button is disabled while a run is active", () => {
-    const screen = setup(false);
-    screen.rerender(<SheetGroupRow key="hero" {...screen.props} isRunActive />);
-    expect(
-      screen.getByTestId("sheet-group-render-blocked-hero")
-    ).toHaveTextContent("Wait for the current run to finish.");
-  });
   it("keeps the render button and the reference editor usable while the asset is rendering", () => {
     const screen = setup(true);
     screen.rerender(<SheetGroupRow key="hero" {...screen.props} isRendering />);
@@ -254,11 +249,6 @@ describe("asset text and references", () => {
     expect(screen.getByTestId("sheet-group-add-reference-hero")).toBeEnabled();
     fireEvent.click(render);
     expect(screen.onRerender).toHaveBeenCalledTimes(1);
-  });
-  it("disables the render button while a run is active", () => {
-    const screen = setup(false);
-    screen.rerender(<SheetGroupRow key="hero" {...screen.props} isRunActive />);
-    expect(screen.getByTestId("sheet-group-rerender-hero")).toBeDisabled();
   });
   it("reserves a reference slot for the master of a variant", () => {
     const screen = setup(false, "master");

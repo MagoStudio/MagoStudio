@@ -18,13 +18,12 @@ export const projectState = {
   shotsDryRun: (
     projectId: string | null | undefined,
     outputSize?: [number, number],
-    videoSettings?: Record<string, unknown>,
-    sequential?: Record<string, unknown>
+    videoSettings?: Record<string, unknown>
   ) =>
     [
       ...projectState.byProjectId(projectId),
       "shotsDryRun",
-      { outputSize, videoSettings, sequential }
+      { outputSize, videoSettings }
     ] as const,
   upscaleDryRun: (projectId: string | null | undefined) =>
     [...projectState.byProjectId(projectId), "upscaleDryRun"] as const,
@@ -67,4 +66,10 @@ export const scriptChatMessages = {
   all: ["scriptChatMessages"] as const,
   byProjectId: (projectId: string | null | undefined) =>
     [...scriptChatMessages.all, projectId] as const
+};
+
+export const projectSoundtrack = {
+  all: ["projectSoundtrack"] as const,
+  byProjectId: (projectId: string | null | undefined) =>
+    [...projectSoundtrack.all, projectId] as const
 };

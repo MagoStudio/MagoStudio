@@ -12,20 +12,24 @@ const MAX_POLL_ATTEMPTS = 100;
 export const waitForCutExportUrl = async ({
   projectId,
   planId,
+  variant = "plain",
   sleep = (durationMs: number) =>
     new Promise<void>((resolve) => setTimeout(resolve, durationMs))
 }: {
   projectId: string;
   planId: string;
+  variant?: "plain" | "with_soundtrack";
   sleep?: (durationMs: number) => Promise<void>;
 }): Promise<string | null> => {
   for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt += 1) {
     await sleep(POLL_INTERVAL_MS);
 
-    const cut = await getProjectCut(projectId);
-    const isThisExport = cut.export?.plan_id === planId;
+    const cut = await getProjectCut(projectId, { preferCache: false });
+    const exportOfVariant =
+      variant === "with_soundtrack" ? cut.export?.with_soundtrack : cut.export;
+    const isThisExport = exportOfVariant?.plan_id === planId;
 
-    if (isThisExport && cut.export?.url) return cut.export.url;
+    if (isThisExport && exportOfVariant?.url) return exportOfVariant.url;
   }
 
   return null;

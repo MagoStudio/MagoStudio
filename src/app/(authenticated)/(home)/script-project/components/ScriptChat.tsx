@@ -62,7 +62,7 @@ export const ScriptChat: React.FC<Props> = ({
   return (
     <div
       data-testid="script-project-chat"
-      className="flex h-full min-h-0 w-full flex-col gap-2 bg-surface-secondary p-3"
+      className="flex h-full min-h-0 w-full flex-col gap-2 bg-surface-secondary pt-3 pb-4"
     >
       {routeLabel && (
         <Text variant="xs" color="glyph-secondary">
@@ -71,7 +71,7 @@ export const ScriptChat: React.FC<Props> = ({
       )}
       <div
         ref={messageListRef}
-        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto scrollbar-custom"
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto scrollbar-custom px-4 wrap-anywhere"
       >
         {messages.map((message, messageIndex) => {
           const content = resolveTurnContent(message, t);
@@ -116,13 +116,15 @@ export const ScriptChat: React.FC<Props> = ({
         )}
       </div>
 
-      <ScriptChatInput
-        value={draft}
-        isSending={isWaitingForReply}
-        isScriptLockedAfterSending={isScriptLockedAfterSending}
-        onChange={onDraftChange}
-        onSubmit={onSubmit}
-      />
+      <div className="px-4">
+        <ScriptChatInput
+          value={draft}
+          isSending={isWaitingForReply}
+          isScriptLockedAfterSending={isScriptLockedAfterSending}
+          onChange={onDraftChange}
+          onSubmit={onSubmit}
+        />
+      </div>
     </div>
   );
 };

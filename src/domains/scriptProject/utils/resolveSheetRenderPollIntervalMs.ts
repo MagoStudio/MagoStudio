@@ -27,6 +27,17 @@ export const resolveSheetRenderPollIntervalMs = ({
   projectState: ProjectState | undefined;
   nowMs: number;
 }): number | false => {
+  const MAX_ESTIMATE_WAIT_MS = 60_000;
+  if (
+    projectState?.keys.some(
+      (key) =>
+        key.estimate_pending ||
+        (key.estimate_started_at &&
+          nowMs - Date.parse(key.estimate_started_at) < MAX_ESTIMATE_WAIT_MS)
+    )
+  ) {
+    return FRESH_RENDER_POLL_INTERVAL_MS;
+  }
   const renderingSheetImageStartTimes = (projectState?.keys ?? []).flatMap(
     (group) =>
       group.images

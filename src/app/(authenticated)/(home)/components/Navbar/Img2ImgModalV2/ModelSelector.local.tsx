@@ -1,6 +1,5 @@
 import { FieldSelect } from "@components/Form/Fields/FieldSelect";
 import { Text } from "@components/Text";
-import { useRelaxedBadgeLabel } from "@domains/payment/useRelaxedBadgeLabel";
 import React, { useCallback, useEffect, useState } from "react";
 import { Key } from "react-aria-components/Breadcrumbs";
 import { useFormContext, useWatch } from "react-hook-form";
@@ -18,7 +17,6 @@ import {
 } from "@/platform/renderTarget";
 import { useProviderPreferences } from "@/platform/useProviderPreferences";
 
-import { modelAdapters } from "./adapters";
 import { Img2ImgSchema, ModelSchemaMap, Img2ImgType } from "./schemas";
 
 const ALL_MODEL_OPTIONS = Object.values(ModelSchemaMap).map((model) => ({
@@ -27,10 +25,11 @@ const ALL_MODEL_OPTIONS = Object.values(ModelSchemaMap).map((model) => ({
   description: model.description
 }));
 
-export const ModelSelector: React.FC = () => {
+export const ModelSelector: React.FC<{
+  availableModels?: Img2ImgType["model"][];
+}> = ({ availableModels }) => {
   const { t } = useTranslation();
   const { reset, getValues, trigger } = useFormContext<Img2ImgType>();
-  const relaxedBadgeLabel = useRelaxedBadgeLabel();
   const providerPreferences = useProviderPreferences();
   const [modelWarning, setModelWarning] = useState<{
     model: string;
@@ -92,6 +91,9 @@ export const ModelSelector: React.FC = () => {
         (provider) => providerPreferences[provider]
       )
     )
+    .filter(
+      (option) => !availableModels || availableModels.includes(option.key)
+    )
     .filter((option) =>
       isImageModelAvailable(option.key, undefined, providerPreferences)
     );
@@ -105,11 +107,7 @@ export const ModelSelector: React.FC = () => {
     );
     return {
       ...option,
-      providerBadge: provider ? PROVIDER_LABEL[provider] : undefined,
-      badge: modelAdapters[option.key as Img2ImgType["model"]]
-        ?.availableInRelaxedMode
-        ? relaxedBadgeLabel
-        : undefined
+      providerBadge: provider ? PROVIDER_LABEL[provider] : undefined
     };
   });
   const fallbackModel =

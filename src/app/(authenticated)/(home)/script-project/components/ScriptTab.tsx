@@ -9,6 +9,8 @@ import { useProjectOutputSize } from "@domains/scriptProject/useProjectOutputSiz
 import { useProjectScriptVersions } from "@domains/scriptProject/useProjectScriptVersions";
 import { useScriptChat } from "@domains/scriptProject/useScriptChat";
 import { useScriptTextAccess } from "@domains/scriptProject/useScriptTextAccess";
+import { resolveScriptRunStatusLabelKey } from "@domains/scriptProject/utils/resolveScriptRunStatusLabelKey";
+import { ToolName } from "@schemas/plan";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -17,6 +19,8 @@ import { ScriptAgentSignInDialog } from "./ScriptAgentSignInDialog";
 import { ScriptBox } from "./ScriptBox";
 import { ScriptChat } from "./ScriptChat";
 import { ScriptIdeaCard } from "./ScriptIdeaCard";
+import { ScriptRunStatus } from "./ScriptRunStatus";
+import { TabToolbarWithCollapsibleSettings } from "./TabToolbarWithCollapsibleSettings";
 
 const SCRIPT_IDEA_LABEL_KEYS = [
   "script_project.script_idea_blood_cells.label",
@@ -26,14 +30,20 @@ const SCRIPT_IDEA_LABEL_KEYS = [
 
 type Props = {
   projectId: string;
+  tabToolbarContainer?: HTMLElement | null;
   isRunActive: boolean;
+  isRunFromThisTabActive?: boolean;
+  runCurrentStepToolName?: ToolName | null;
   isScriptSent: boolean;
   onRunStarted: (planId: string) => void;
 };
 
 export const ScriptTab: React.FC<Props> = ({
   projectId,
+  tabToolbarContainer = null,
   isRunActive,
+  isRunFromThisTabActive,
+  runCurrentStepToolName = null,
   isScriptSent,
   onRunStarted
 }) => {
@@ -88,7 +98,7 @@ export const ScriptTab: React.FC<Props> = ({
     agentScriptDraft.trim().length > 0 && !isScriptLockedAfterSending;
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-[360px_minmax(0,1fr)] gap-6 overflow-hidden p-6">
+    <div className="grid h-full min-h-0 grid-cols-[360px_minmax(0,1fr)] overflow-hidden">
       <ScriptChat
         routeLabel={isLocalProject ? textModel.routeLabel : undefined}
         messages={messages}
@@ -163,6 +173,58 @@ export const ScriptTab: React.FC<Props> = ({
                 />
               </div>
             </div>
+            <TabToolbarWithCollapsibleSettings
+              container={tabToolbarContainer}
+              settingsAriaLabel={t(
+                "script_project.script_settings_button.ariaLabel"
+              )}
+              settingsTestId="script-project-script-settings"
+              settings={
+                !isRunFromThisTabActive && (
+                  <ProjectOutputSizeControls
+                    isResolutionHidden
+                    outputSize={outputSize}
+                    isDisabled={
+                      isSavingOutputSize || isScriptLockedAfterSending
+                    }
+                    onChange={setOutputSize}
+                  />
+                )
+              }
+              actions={
+                <>
+                  {isRunFromThisTabActive && (
+                    <ScriptRunStatus
+                      statusLabel={t(
+                        resolveScriptRunStatusLabelKey(runCurrentStepToolName)
+                      )}
+                    />
+                  )}
+                  <MainButton
+                    colorScheme="primary"
+                    isDisabled={!canRunPipeline}
+                    loading={isCastingScript || isRunFromThisTabActive}
+                    data-testid="script-project-generate-from-script"
+                    onPress={() =>
+                      castScript(
+                        {
+                          projectId,
+                          script: agentScriptDraft,
+                          maxShots: DEFAULT_SCRIPT_MAX_SHOTS,
+                          isAtomicShotsRequested: true,
+                          targetDurationS
+                        },
+                        {
+                          onSuccess: (created) => onRunStarted(created.plan_id)
+                        }
+                      )
+                    }
+                  >
+                    {t("script_project.generate_from_script_button.label")}
+                  </MainButton>
+                </>
+              }
+            />
             {latestCastSummary?.length_warning ? (
               <Text
                 variant="sm"

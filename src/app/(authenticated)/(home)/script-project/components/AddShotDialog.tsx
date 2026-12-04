@@ -23,7 +23,12 @@ import { ShotReferenceList } from "./ShotReferenceList";
 
 const DIALOG_WIDTH_PX = 600;
 const DIALOG_HEIGHT_PX = 700;
-const NO_TAGS: ShotTags = { characters: [], environments: [], props: [] };
+const NO_TAGS: ShotTags = {
+  characters: [],
+  environments: [],
+  props: [],
+  crowds: []
+};
 
 type Props = {
   suggestedHeading: string;

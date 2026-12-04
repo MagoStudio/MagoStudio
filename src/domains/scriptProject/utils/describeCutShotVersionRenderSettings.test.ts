@@ -12,9 +12,26 @@ describe("describeCutShotVersionRenderSettings", () => {
         }
       })
     ).toEqual({
-      engineLabelKey: "script_project.shot_render_seedance_2_5.label",
+      engineLabelKey: "script_project.shot_render_engine_seedance_2_5.label",
       qualityLabel: "720p"
     });
+  });
+
+  it.each([
+    [
+      "runmux_seedance_2_5",
+      "script_project.shot_render_engine_runmux_seedance_2_5.label"
+    ],
+    [
+      "runmux_ark_seedance_2_5",
+      "script_project.shot_render_engine_runmux_ark_seedance_2_5.label"
+    ]
+  ])("names the Runmux engine %s", (engine, engineLabelKey) => {
+    expect(
+      describeCutShotVersionRenderSettings({
+        render_spec: { settings: { engine }, output_size: [1280, 720] }
+      }).engineLabelKey
+    ).toBe(engineLabelKey);
   });
 
   it("reads quality from the short side of a portrait output", () => {

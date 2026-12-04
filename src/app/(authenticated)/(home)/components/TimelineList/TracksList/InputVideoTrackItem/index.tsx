@@ -40,7 +40,7 @@ export const InputVideoTrackItem: React.FC<Props> = ({ track }) => {
       <div className="relative flex mb-3 bg-element-tertiary border-r-4 border-r-transparent">
         <div
           className={cn(
-            "relative h-20 flex justify-around items-center px-1 border-l-2 w-full",
+            "relative h-20 flex justify-around items-center px-1 border-l-2 w-track-widget shrink-0",
             isTrackSelected
               ? "border-l-glyph-action-main"
               : "border-l-transparent"
@@ -70,7 +70,7 @@ export const InputVideoTrackItem: React.FC<Props> = ({ track }) => {
           </Tooltip>
         </div>
         <div
-          className="flex flex-col w-full relative"
+          className="flex flex-col flex-1 min-w-0 relative"
           data-onboarding-id="pf-video-track"
         >
           <LayerPreview track={track} />

@@ -178,12 +178,10 @@ export const storyboardState = (
 
 export const storyboardReference = (shot: Row, keys: Row[]) => {
   const state = storyboardState(shot, keys);
-  return state.enabled &&
-    state.status === "ready" &&
-    typeof state.effective_asset_id === "string"
+  return state.enabled && typeof state.effective_asset_id === "string"
     ? {
         asset_id: state.effective_asset_id,
-        panel_count: Number(state.panel_count)
+        panel_count: Number(state.panel_count ?? 1)
       }
     : null;
 };

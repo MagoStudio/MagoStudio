@@ -11,7 +11,7 @@ describe("readSheetImageVersionSettings", () => {
         render_spec: {
           kind: "sheet",
           prompt: `a rugged sergeant\n\n${VISUAL_STYLE_INSTRUCTION_PREFIX}grainy 16mm`,
-          render_model: "gpt_image_2_t2i",
+          render_model: "gpt_image_2_6_t2i",
           output_size: [1024, 1536],
           reference_asset_ids: ["reference-1"],
           reference_instruction: "match the face",
@@ -20,12 +20,35 @@ describe("readSheetImageVersionSettings", () => {
       })
     ).toEqual({
       prompt: "a rugged sergeant",
-      sheetRenderModel: "gpt_image_2_t2i",
+      sheetRenderModel: "gpt_image_2_6_t2i",
       outputSize: [1024, 1536],
       referenceAssetIds: ["reference-1"],
       referenceInstruction: "match the face",
-      visualStyle: "grainy 16mm"
+      visualStyle: "grainy 16mm",
+      crowdHeadcount: null
     });
+  });
+
+  it("reads the headcount a Crowd version was rendered with", () => {
+    expect(
+      readSheetImageVersionSettings({ render_spec: { headcount: 4 } })
+        ?.crowdHeadcount
+    ).toBe(4);
+  });
+
+  it("reads a version rendered without a headcount as automatic sizing", () => {
+    expect(
+      readSheetImageVersionSettings({ render_spec: { prompt: "villagers" } })
+        ?.crowdHeadcount
+    ).toBeNull();
+  });
+
+  it("reads a version rendered with the retired GPT Image 2 as Sunburst", () => {
+    expect(
+      readSheetImageVersionSettings({
+        render_spec: { render_model: "gpt_image_2_t2i" }
+      })?.sheetRenderModel
+    ).toBe("gpt_image_2_6_t2i");
   });
 
   it("falls back to the image's reference list when a single render recorded only its prompt", () => {
@@ -36,7 +59,7 @@ describe("readSheetImageVersionSettings", () => {
             prompt: "a typed-over prompt",
             referenceInstruction: "match the face"
           }),
-          render_model: "gpt_image_2_edit"
+          render_model: "gpt_image_2_6_edit"
         },
         reference_asset_ids: ["reference-1"]
       })
@@ -46,7 +69,8 @@ describe("readSheetImageVersionSettings", () => {
       outputSize: undefined,
       referenceAssetIds: ["reference-1"],
       referenceInstruction: undefined,
-      visualStyle: undefined
+      visualStyle: undefined,
+      crowdHeadcount: null
     });
   });
 

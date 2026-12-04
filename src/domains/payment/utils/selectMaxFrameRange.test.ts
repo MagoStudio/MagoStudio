@@ -30,7 +30,8 @@ describe("selectMaxFrameRange", () => {
   it("returns the mocked plan's max frame range when a subscription override is applied", () => {
     const overridden = overrideBalanceSubscription(
       createComputedBalance(),
-      SubscriptionType.UNLIMITED_STUDIO
+      SubscriptionType.UNLIMITED_STUDIO,
+      undefined
     );
 
     expect(selectMaxFrameRange(overridden) ?? 0).toBeGreaterThan(0);

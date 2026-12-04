@@ -3,7 +3,6 @@ import { useIsOnboardingActive } from "@domains/onboarding/useIsOnboardingActive
 import { useBalance } from "@domains/payment/useBalance";
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
 import { useIsUnlimitedModeActive } from "@domains/payment/useIsUnlimitedModeActive";
-import { useRelaxedLimitState } from "@domains/payment/useRelaxedLimitState";
 import { isModelAllowedInRelaxedMode } from "@domains/payment/utils/isModelAllowedInRelaxedMode";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useRendersInProgress } from "@domains/renders/useRendersInProgress";
@@ -65,7 +64,6 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
   } = useCurrentSubscription();
   const relaxedAllowedModels = useRelaxedAllowedModels();
   const { isUnlimitedModeActive } = useIsUnlimitedModeActive();
-  const { isRateLimited } = useRelaxedLimitState();
   const isOnboardingActive = useIsOnboardingActive();
   const { isReferenceImageUploading } = useIsReferenceImageUploading();
   const { data: rendersInProgressData } = useRendersInProgress();
@@ -134,7 +132,6 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
     crop,
     tracks,
     isModelAllowedInMode,
-    isRateLimited,
     isReferenceImageUploading,
     simultaneousVideoRendersLimit:
       subscription?.features?.simultaneous_video_renders || 0,
@@ -147,7 +144,8 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
       isSubscriptionLoading,
       doesSubscriptionGrantAccess
     }),
-    sourceVideoFrameCount
+    sourceVideoFrameCount,
+    referenceImageSizes: []
   });
 
   const translateReasonKey = (reasonKey: string | undefined) =>
@@ -162,8 +160,7 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
         })
       : undefined;
 
-  const areNonCreditSubmissionGatesOpen =
-    !isUnlimitedModeActive && !isRateLimited && !isReferenceImageUploading;
+  const areNonCreditSubmissionGatesOpen = !isReferenceImageUploading;
 
   const isRenderBlockedByInsufficientCredits = (
     target: RenderSubmissionTargetState

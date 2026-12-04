@@ -39,11 +39,14 @@ export enum VideoEngine {
   seedance_2_5 = "seedance_2_5",
   seedance_2_i2v = "seedance_2_i2v",
   seedance_2_i2v_fast = "seedance_2_i2v_fast",
+  runmux_seedance_2_5 = "runmux_seedance_2_5",
+  runmux_seedance_2_5_flash = "runmux_seedance_2_5_flash",
   happy_horse_1 = "happy_horse_1",
   wan_animate_2_2 = "wan_animate_2_2",
   wan_vace_2_1 = "wan_vace_2_1",
   V7_0_0 = "v7.0.0",
   V8_0_0 = "v8.0.0",
+  minimax_h3_max = "minimax_h3_max",
   minimax_reference = "v9.1.0",
   mago_style_transfer_local = "mago_style_transfer_local",
   mago_animate = "mago_animate",
@@ -93,10 +96,15 @@ interface MagovRenderTimes {
   impactToShow: number;
 }
 
+export interface RenderEstimateSourceImages {
+  referenceImageSizes: ([number, number] | null)[];
+}
+
 export type CalcEstimatedRenderTimeFunction = (
   renderSettings: VideoSettings,
   frameRangeLength: number,
-  skipCnCount?: boolean
+  skipCnCount?: boolean,
+  sourceImages?: RenderEstimateSourceImages
 ) => MagovRenderTimes;
 
 export interface FrameBasedEffectiveLimits {
@@ -107,6 +115,7 @@ export interface FrameBasedEffectiveLimits {
 }
 
 export interface TimeBasedEffectiveLimits {
+  wholeSecondsOnly?: boolean;
   minSeconds: number;
   maxSeconds: number;
   minFrames?: undefined;
@@ -132,11 +141,7 @@ export interface FrameBasedModelLimits {
   maxSeconds?: undefined;
 }
 
-export interface TimeBasedModelLimits {
-  minSeconds: number;
-  maxSeconds: number;
-  minFrames?: undefined;
-  maxFrames?: undefined;
+export interface TimeBasedModelLimits extends TimeBasedEffectiveLimits {
   interpolationMinFrames?: undefined;
   interpolationMaxFrames?: undefined;
 }
@@ -189,6 +194,7 @@ export interface RenderDurationLimits {
 }
 
 export interface ComputedRenderLimits {
+  wholeSecondsOnly?: boolean;
   minFrames: number;
   maxFrames: number;
   modelHasTimeBasedDurationLimits: boolean;

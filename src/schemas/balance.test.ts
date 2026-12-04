@@ -53,7 +53,7 @@ describe("SubscriptionFeatures relaxed fields", () => {
         "kling_o1",
         "seedance_2",
         "happy_horse_1",
-        "gpt_image_2",
+        "gpt_image_2_6",
         "nanobanana_pro"
       ]
     });
@@ -65,13 +65,13 @@ describe("SubscriptionFeatures relaxed fields", () => {
   it("parses relaxed_mode_type 'relaxed' with a restricted engine_version + render_model list", () => {
     const result = SubscriptionFeatures.safeParse({
       relaxed_mode_type: RelaxedModeType.RELAXED,
-      relaxed_allowed_models: ["v5.0.0", "kling_o1", "gpt_image_2"]
+      relaxed_allowed_models: ["v5.0.0", "kling_o1", "gpt_image_2_6"]
     });
     expect(result.success).toBe(true);
     expect(result.data?.relaxed_allowed_models).toEqual([
       "v5.0.0",
       "kling_o1",
-      "gpt_image_2"
+      "gpt_image_2_6"
     ]);
   });
 
@@ -145,5 +145,46 @@ describe("BalanceSchema relaxed_usage", () => {
     const result = BalanceSchema.safeParse(baseBalance);
     expect(result.success).toBe(true);
     expect(result.data?.relaxed_usage).toBeUndefined();
+  });
+});
+
+describe("BalanceSchema after relaxed mode was removed from every plan", () => {
+  it("parses a null mode type, no allowed models and null usage", () => {
+    const result = BalanceSchema.safeParse({
+      ...baseBalance,
+      latest_subscription: {
+        ...baseSubscription,
+        features: { title: "unlimited_basic", relaxed_mode_type: null }
+      },
+      relaxed_usage: null
+    });
+    expect(result.success).toBe(true);
+    expect(
+      result.data?.latest_subscription?.features?.relaxed_mode_type
+    ).toBeNull();
+    expect(
+      result.data?.latest_subscription?.features?.relaxed_allowed_models
+    ).toBeUndefined();
+    expect(result.data?.relaxed_usage).toBeNull();
+  });
+});
+
+describe("SubscriptionFeatures unsafe field", () => {
+  it("parses unsafe: true", () => {
+    const result = SubscriptionFeatures.safeParse({ unsafe: true });
+    expect(result.success).toBe(true);
+    expect(result.data?.unsafe).toBe(true);
+  });
+
+  it("leaves unsafe undefined when the plan omits it", () => {
+    const result = SubscriptionFeatures.safeParse({});
+    expect(result.success).toBe(true);
+    expect(result.data?.unsafe).toBeUndefined();
+  });
+
+  it("rejects a non-boolean unsafe", () => {
+    expect(SubscriptionFeatures.safeParse({ unsafe: "yes" }).success).toBe(
+      false
+    );
   });
 });

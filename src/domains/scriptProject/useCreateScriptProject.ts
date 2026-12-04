@@ -4,8 +4,12 @@ import { useState } from "react";
 
 import { ProjectCreationTarget } from "@/domains/project/projectCreationTarget";
 
-import { NEW_PROJECT_SHOT_RENDER_ENGINE } from "./constants";
+import {
+  NEW_PROJECT_SHOT_RENDER_ENGINE,
+  MINIMAX_H3_MAX_SHOT_RENDER_ENGINE
+} from "./constants";
 import { useSaveProjectSettingsPatch } from "./useSaveProjectSettingsPatch";
+import { buildOutputSize } from "./utils/buildOutputSize";
 import { buildScriptProjectHref } from "./utils/buildScriptProjectHref";
 
 export const useCreateScriptProject = () => {
@@ -27,7 +31,12 @@ export const useCreateScriptProject = () => {
       if (!newProject) return;
 
       await saveProjectSettingsPatchAsync(
-        { shot_engine: NEW_PROJECT_SHOT_RENDER_ENGINE },
+        newProject.origin === "local"
+          ? { shot_engine: MINIMAX_H3_MAX_SHOT_RENDER_ENGINE }
+          : {
+              shot_engine: NEW_PROJECT_SHOT_RENDER_ENGINE,
+              output_size: buildOutputSize("9:16", "480p")
+            },
         newProject
       )?.catch(() => undefined);
 

@@ -1,8 +1,10 @@
+import { Badge } from "@components/Badge";
 import {
   readSheetImageVersionSettings,
   SheetImageVersionSettings
 } from "@domains/scriptProject/utils/readSheetImageVersionSettings";
 import { SheetImage } from "@schemas/scriptProject";
+import { useTranslation } from "react-i18next";
 
 import { SheetImageDescription } from "./SheetImageDescription";
 import { SheetImageVersionSettingsList } from "./SheetImageVersionSettingsList";
@@ -27,6 +29,7 @@ export const SheetImageInputsPanel: React.FC<Props> = ({
   onReuseSettings,
   onDescribeFromImage
 }) => {
+  const { t } = useTranslation();
   const versionSettings = readSheetImageVersionSettings(image);
 
   return (
@@ -42,6 +45,15 @@ export const SheetImageInputsPanel: React.FC<Props> = ({
         isReuseSettingsDisabled={isBusy}
         reuseSettingsTestId={`sheet-image-reuse-${image.asset_id}`}
       />
+      {image.source === "upload" && (
+        <Badge
+          glyphColor="glyph-primary"
+          className="h-auto min-w-0 self-start bg-element-primary px-1 text-2xs"
+          data-testid={`sheet-image-uploaded-${image.asset_id}`}
+        >
+          {t("script_project.uploaded_badge.label")}
+        </Badge>
+      )}
       <SheetImageVersionSettingsList versionSettings={versionSettings} />
       <SheetImageDescription
         assetId={image.asset_id}

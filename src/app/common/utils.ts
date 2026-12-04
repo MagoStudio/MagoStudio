@@ -1,6 +1,7 @@
 import { TRACK_WIDTH_WITHOUT_BORDER } from "@config/constants";
 import { DECIMAL_PRECISION } from "@constants";
 import { frameRangeOf } from "@domains/track/utils/frameCoordinates";
+import { getActiveRenderLayersInOrder } from "@domains/track/utils/getActiveRenderLayersInOrder";
 import { getTrackAssetData } from "@domains/track/utils/getTrackAssetData";
 import { getTrackClip } from "@domains/track/utils/getTrackClip";
 import { Layer, LayerType } from "@schemas/layer";
@@ -75,13 +76,7 @@ export const getFilteredAndSortedLayers = (layers?: Layer[]) => {
     return [];
   }
 
-  const renderLayers = filteredLayers
-    .filter(
-      (layer) =>
-        layer.type.toLowerCase() === LayerType.RENDER.toLowerCase() &&
-        layer.active
-    )
-    .sort((a, b) => a.layer_order - b.layer_order);
+  const renderLayers = getActiveRenderLayersInOrder(filteredLayers);
   return [latestVideoLayer, ...renderLayers];
 };
 
@@ -285,24 +280,18 @@ export const isFrameWithinPlayableRange = (
   return currentFrame >= effectiveStart && currentFrame <= effectiveEnd;
 };
 
-const getPixelOffsetFromFrames = (
-  frames: number,
-  timelineMaxFrames: number
-): number => {
-  if (timelineMaxFrames === 0) return 0;
-  return (frames / timelineMaxFrames) * TRACK_WIDTH_WITHOUT_BORDER;
-};
-
+// A timeline with last frame N has N + 1 frame intervals.
 export const getClipPositionAndSize = (
   offset: number,
-  duration: number,
-  timelineMaxFrames: number
+  lastClipFrame: number,
+  lastShotFrame: number,
+  trackWidthPx: number = TRACK_WIDTH_WITHOUT_BORDER
 ): { clipWidth: number; clipOffset: number } => {
-  const clipWidth = Math.ceil(
-    getPixelOffsetFromFrames(duration, timelineMaxFrames)
-  );
-  const clipOffset = getPixelOffsetFromFrames(offset, timelineMaxFrames);
-  return { clipWidth, clipOffset };
+  const pixelsPerFrame = trackWidthPx / (lastShotFrame + 1);
+  return {
+    clipWidth: (lastClipFrame + 1) * pixelsPerFrame,
+    clipOffset: offset * pixelsPerFrame
+  };
 };
 
 export const shouldShowDismissedAlert = (

@@ -5,17 +5,21 @@ import { trackRangeAtom } from "@store/atoms/trackRangeAtom";
 import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
 import { useAtomValue } from "jotai";
 
+import { useSnapWholeSecondFrameRange } from "./useSnapWholeSecondFrameRange";
+
 export const useAdjustedFrameRange = (): [number, number] => {
   const trackRange = useAtomValue(trackRangeAtom);
   const shotMaxFrames = useShotMaxFrames();
   const { renderSettingsValuesAtom } = useRenderSettingsAtoms();
   const renderSettingsValues = useAtomValue(renderSettingsValuesAtom);
-  const { minFrames } = useRenderDurationLimits();
+  const durationLimits = useRenderDurationLimits();
+  const snapRange = useSnapWholeSecondFrameRange(durationLimits);
+  if (snapRange) return snapRange(trackRange);
 
   return getAdjustedFrameRange({
     trackRange,
     shotMaxFrames,
-    minFrames,
+    minFrames: durationLimits.minFrames,
     isInterpolationEnabled: !!renderSettingsValues.enable_interpolation
   });
 };

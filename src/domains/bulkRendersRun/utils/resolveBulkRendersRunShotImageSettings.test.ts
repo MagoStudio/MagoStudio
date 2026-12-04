@@ -8,7 +8,7 @@ describe("resolveBulkRendersRunShotImageSettings", () => {
       shotId: "shot-1",
       runImg2ImgSettings: {
         prompt: "a run-level prompt",
-        render_model: "gpt-image-2",
+        render_model: "gpt_image_2_6",
         reference_images: ["run-reference-asset"]
       },
       shotOverridesById: undefined
@@ -16,9 +16,19 @@ describe("resolveBulkRendersRunShotImageSettings", () => {
 
     expect(settings).toEqual({
       prompt: "a run-level prompt",
-      model: "gpt-image-2",
+      model: "gpt_image_2_6",
       referenceAssetIds: ["run-reference-asset"]
     });
+  });
+
+  it("reads a run saved with the retired GPT Image 2 as Sunburst", () => {
+    const settings = resolveBulkRendersRunShotImageSettings({
+      shotId: "shot-1",
+      runImg2ImgSettings: { render_model: "gpt_image_2" },
+      shotOverridesById: undefined
+    });
+
+    expect(settings.model).toBe("gpt_image_2_6");
   });
 
   it("uses the Shot's own override when it overrode its prompt, model and references", () => {
@@ -26,7 +36,7 @@ describe("resolveBulkRendersRunShotImageSettings", () => {
       shotId: "shot-1",
       runImg2ImgSettings: {
         prompt: "a run-level prompt",
-        render_model: "gpt-image-2",
+        render_model: "gpt_image_2_6",
         reference_images: ["run-reference-asset"]
       },
       shotOverridesById: {
@@ -52,7 +62,7 @@ describe("resolveBulkRendersRunShotImageSettings", () => {
       shotId: "shot-1",
       runImg2ImgSettings: {
         prompt: "a run-level prompt",
-        render_model: "gpt-image-2",
+        render_model: "gpt_image_2_6",
         reference_images: ["run-reference-asset"]
       },
       shotOverridesById: {
@@ -66,7 +76,7 @@ describe("resolveBulkRendersRunShotImageSettings", () => {
 
     expect(settings).toEqual({
       prompt: "a Shot-specific prompt",
-      model: "gpt-image-2",
+      model: "gpt_image_2_6",
       referenceAssetIds: ["run-reference-asset"]
     });
   });

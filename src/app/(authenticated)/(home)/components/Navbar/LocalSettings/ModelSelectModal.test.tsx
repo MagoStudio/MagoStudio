@@ -44,10 +44,14 @@ it.each(["model", "component"])(
         name: kind === "model" ? /Model type/ : /Component/
       })
     );
-    const option = screen.getAllByRole("option")[kind === "model" ? 0 : 1];
+    const option = screen.getByRole("option", {
+      name: kind === "model" ? /^Qwen3\.8 27B/ : /^Video VAE/
+    });
     expect(modal).toContainElement(option);
     await user.dblClick(option);
-    expect(onChange).toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith(
+      kind === "model" ? "text" : "videoVae"
+    );
     expect(onClose).not.toHaveBeenCalled();
     await user.click(screen.getByTestId("modal-backdrop"));
     expect(onClose).toHaveBeenCalledTimes(1);

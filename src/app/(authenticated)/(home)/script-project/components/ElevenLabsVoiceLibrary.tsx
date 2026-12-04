@@ -1,38 +1,43 @@
 import { Dropdown } from "@components/Dropdown";
 import { Icon } from "@components/Icon";
-import { IconActionButton } from "@components/IconActionButton";
+import { Input } from "@components/Input";
 import { LoadingIndicator } from "@components/LoadingIndicator";
 import { Text } from "@components/Text";
 import { usePlayVoicePreview } from "@domains/voiceLibrary/usePlayVoicePreview";
 import { useVoiceLibrary } from "@domains/voiceLibrary/useVoiceLibrary";
 import { formatStockVoiceTags } from "@domains/voiceLibrary/utils/formatStockVoiceTags";
+import { pinSelectedStockVoice } from "@domains/voiceLibrary/utils/pinSelectedStockVoice";
+import { resolveVoiceDisplayName } from "@domains/voiceLibrary/utils/resolveVoiceDisplayName";
 import {
   ALL_VOICE_AGES_FILTER_KEY,
   ALL_VOICE_GENDERS_FILTER_KEY,
-  isStockVoiceMatchingFilters
-} from "@domains/voiceLibrary/utils/isStockVoiceMatchingFilters";
-import { resolveVoiceDisplayName } from "@domains/voiceLibrary/utils/resolveVoiceDisplayName";
+  VOICE_LIBRARY_AGES,
+  VOICE_LIBRARY_GENDERS
+} from "@domains/voiceLibrary/utils/toVoiceLibraryFilterParams";
 import { StockVoice } from "@schemas/voiceLibrary";
 import { cn } from "@utils";
 import { useRef, useState } from "react";
-import { Radio, RadioGroup } from "react-aria-components";
+import { RadioGroup } from "react-aria-components";
 import { useTranslation } from "react-i18next";
+import { useDebounceValue } from "usehooks-ts";
 
 import { VOICE_LIBRARY_LANGUAGE_CODES } from "./utils/voiceLibraryLanguageCodes";
+import { VoiceRadioCard } from "./VoiceRadioCard";
 
 const ALL_LANGUAGES_KEY = "all";
 const EVERY_LANGUAGE_BACKEND_CODE = "all";
 const DEFAULT_LIBRARY_LANGUAGE_CODE = "en";
+const SEARCH_DEBOUNCE_MS = 400;
 
 type Props = {
   isDisabled: boolean;
-  selectedVoiceId: string | null;
+  selectedStockVoice: StockVoice | null;
   onSelectStockVoice: (stockVoice: StockVoice) => void;
 };
 
 export const ElevenLabsVoiceLibrary = ({
   isDisabled,
-  selectedVoiceId,
+  selectedStockVoice,
   onSelectStockVoice
 }: Props) => {
   const { t, i18n } = useTranslation();
@@ -47,43 +52,44 @@ export const ElevenLabsVoiceLibrary = ({
   const [selectedAgeKey, setSelectedAgeKey] = useState(
     ALL_VOICE_AGES_FILTER_KEY
   );
+  const [searchText, setSearchText] = useState("");
+  const [debouncedSearchText] = useDebounceValue(
+    searchText,
+    SEARCH_DEBOUNCE_MS
+  );
   const {
     data: voiceLibrary,
-    isPending: isVoiceLibraryLoading,
+    isPending: isFirstVoiceLibraryLoad,
+    isPlaceholderData: isShowingPreviousFilterResults,
     isError: didVoiceLibraryRequestFail
   } = useVoiceLibrary({
     languageCode:
       selectedLanguageKey === ALL_LANGUAGES_KEY
         ? EVERY_LANGUAGE_BACKEND_CODE
-        : selectedLanguageKey
+        : selectedLanguageKey,
+    genderFilterKey: selectedGenderKey,
+    ageFilterKey: selectedAgeKey,
+    searchText: debouncedSearchText
   });
   const genderDropdownItems = [
     {
       key: ALL_VOICE_GENDERS_FILTER_KEY,
       label: t("script_project.voice.eleven_labs_library.all_genders")
     },
-    {
-      key: "male",
-      label: t("script_project.voice.eleven_labs_library.male_voices")
-    },
-    {
-      key: "female",
-      label: t("script_project.voice.eleven_labs_library.female_voices")
-    }
+    ...VOICE_LIBRARY_GENDERS.map((gender) => ({
+      key: gender,
+      label: t(`script_project.voice.eleven_labs_library.${gender}_voices`)
+    }))
   ];
   const ageDropdownItems = [
     {
       key: ALL_VOICE_AGES_FILTER_KEY,
       label: t("script_project.voice.eleven_labs_library.all_ages")
     },
-    {
-      key: "kids",
-      label: t("script_project.voice.eleven_labs_library.kids_voices")
-    },
-    {
-      key: "elderly",
-      label: t("script_project.voice.eleven_labs_library.elderly_voices")
-    }
+    ...VOICE_LIBRARY_AGES.map((age) => ({
+      key: age,
+      label: t(`script_project.voice.eleven_labs_library.${age}_voices`)
+    }))
   ];
   const languageDisplayNames = new Intl.DisplayNames([i18n.language], {
     type: "language"
@@ -98,20 +104,21 @@ export const ElevenLabsVoiceLibrary = ({
       label: languageDisplayNames.of(languageCode) ?? languageCode
     }))
   ];
-  const stockVoices = voiceLibrary?.library ?? [];
-  const isVoiceLibraryUnavailable =
-    (didVoiceLibraryRequestFail || !!voiceLibrary?.library_error) &&
-    stockVoices.length === 0;
-  const stockVoicesMatchingFilters = stockVoices.filter((stockVoice) =>
-    isStockVoiceMatchingFilters(stockVoice, {
-      genderFilterKey: selectedGenderKey,
-      ageFilterKey: selectedAgeKey
-    })
+  const isVoiceLibraryLoading =
+    isFirstVoiceLibraryLoad || isShowingPreviousFilterResults;
+  const matchingStockVoices = voiceLibrary?.library ?? [];
+  const stockVoices = pinSelectedStockVoice(
+    matchingStockVoices,
+    selectedStockVoice
   );
+  const isVoiceLibraryUnavailable =
+    !isVoiceLibraryLoading &&
+    (didVoiceLibraryRequestFail || !!voiceLibrary?.library_error) &&
+    matchingStockVoices.length === 0;
   const hasNoMatchingVoices =
     !isVoiceLibraryLoading &&
     !isVoiceLibraryUnavailable &&
-    stockVoicesMatchingFilters.length === 0;
+    matchingStockVoices.length === 0;
 
   const playStockVoicePreview = (stockVoice: StockVoice) => {
     const previewAudio = previewAudioRef.current;
@@ -134,6 +141,22 @@ export const ElevenLabsVoiceLibrary = ({
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-element-primary bg-surface-primary p-3">
       <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="min-w-40 flex-1">
+          <Input
+            type="text"
+            aria-label={t(
+              "script_project.voice.eleven_labs_library.search_input.ariaLabel"
+            )}
+            placeholder={t(
+              "script_project.voice.eleven_labs_library.search_input.placeholder"
+            )}
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            disabled={isDisabled}
+            endIcon={<Icon iconSet="16" iconName="search" />}
+            data-testid="voice-library-search"
+          />
+        </div>
         <div className="flex items-center gap-2">
           <Dropdown
             className="w-32"
@@ -169,10 +192,14 @@ export const ElevenLabsVoiceLibrary = ({
       </div>
       <RadioGroup
         aria-label={t("script_project.voice.eleven_labs_library.title")}
-        value={selectedVoiceId}
+        value={selectedStockVoice?.voice_id ?? null}
         onChange={selectStockVoice}
-        isDisabled={isDisabled}
-        className="relative flex max-h-96 flex-col gap-1.5 overflow-y-auto pr-1 scrollbar-custom"
+        isDisabled={isDisabled || isShowingPreviousFilterResults}
+        aria-busy={isVoiceLibraryLoading}
+        className={cn(
+          "relative flex max-h-96 flex-col gap-1.5 overflow-y-auto pr-1 scrollbar-custom",
+          isShowingPreviousFilterResults && "opacity-50"
+        )}
       >
         {isVoiceLibraryLoading && (
           <div className="flex justify-center py-6">
@@ -180,7 +207,7 @@ export const ElevenLabsVoiceLibrary = ({
           </div>
         )}
         {isVoiceLibraryUnavailable && (
-          <Text variant="xs" color="glyph-warning" className="py-6 text-center">
+          <Text variant="xs" color="glyph-error" className="py-6 text-center">
             {t("script_project.voice.eleven_labs_library.library_unavailable")}
           </Text>
         )}
@@ -193,61 +220,21 @@ export const ElevenLabsVoiceLibrary = ({
             {t("script_project.voice.eleven_labs_library.no_matching_voices")}
           </Text>
         )}
-        {stockVoicesMatchingFilters.map((stockVoice) => {
+        {stockVoices.map((stockVoice) => {
           const stockVoiceName = resolveVoiceDisplayName(stockVoice);
           return (
-            <Radio
+            <VoiceRadioCard
               key={stockVoice.voice_id}
               value={stockVoice.voice_id}
-              className={({ isSelected, isHovered, isFocusVisible }) =>
-                cn(
-                  "flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 outline-hidden transition-colors",
-                  isSelected
-                    ? "border-glyph-action-main bg-element-primary-active"
-                    : "border-element-primary bg-surface-secondary",
-                  isHovered && !isSelected && "bg-element-primary",
-                  isFocusVisible && "ring-1 ring-glyph-secondary ring-offset-1"
-                )
-              }
-            >
-              {({ isSelected }) => (
-                <>
-                  <span
-                    className={cn(
-                      "flex size-[1.125rem] shrink-0 items-center justify-center rounded-full border",
-                      isSelected
-                        ? "border-transparent bg-element-tertiary-active"
-                        : "border-glyph-tertiary"
-                    )}
-                  >
-                    {isSelected && (
-                      <span className="size-1.5 rounded-full bg-glyph-primary" />
-                    )}
-                  </span>
-                  <span className="flex min-w-0 flex-col">
-                    <Text variant="xs" weight="semibold">
-                      {stockVoiceName}
-                    </Text>
-                    <Text variant="2xs" color="glyph-tertiary">
-                      {formatStockVoiceTags(stockVoice.tags)}
-                    </Text>
-                  </span>
-                  <span className="ml-auto shrink-0">
-                    <IconActionButton
-                      size="xs"
-                      variant="transparent"
-                      icon={<Icon iconSet="16" iconName="volume-up" />}
-                      aria-label={t(
-                        "script_project.voice.eleven_labs_library.play_preview_button.ariaLabel",
-                        { name: stockVoiceName }
-                      )}
-                      onPress={() => playStockVoicePreview(stockVoice)}
-                      data-testid={`library-voice-play-${stockVoice.voice_id}`}
-                    />
-                  </span>
-                </>
+              title={stockVoiceName}
+              subtitle={formatStockVoiceTags(stockVoice.tags)}
+              playPreviewAriaLabel={t(
+                "script_project.voice.eleven_labs_library.play_preview_button.ariaLabel",
+                { name: stockVoiceName }
               )}
-            </Radio>
+              onPlayPreview={() => playStockVoicePreview(stockVoice)}
+              playPreviewButtonTestId={`library-voice-play-${stockVoice.voice_id}`}
+            />
           );
         })}
       </RadioGroup>

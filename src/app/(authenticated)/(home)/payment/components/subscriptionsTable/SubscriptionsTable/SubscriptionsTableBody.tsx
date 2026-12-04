@@ -2,11 +2,8 @@ import { Icon } from "@components/Icon";
 import { MainButton } from "@components/MainButton";
 import { Text } from "@components/Text";
 import { TooltipIcon } from "@components/TooltipIcon";
-import {
-  CREDIT_MODE_SIMULTANEOUS_VIDEO_RENDERS,
-  MAX_CREDITS_MODE
-} from "@config/constants";
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
+import { estimateRenderCountsFromCredits } from "@domains/payment/utils/estimateRenderCountsFromCredits";
 import { useCancelModal } from "@hooks/payment/useCancelModal";
 import { useCancelSubscription } from "@hooks/payment/useCancelSubscription";
 import { useChangeSubscription } from "@hooks/payment/useChangeSubscription";
@@ -14,7 +11,7 @@ import { useDowngradeModal } from "@hooks/payment/useDowngradeModal";
 import { enrichWithLegacyPlan, usePrices } from "@hooks/payment/usePrices";
 import { trackingUtils } from "@hooks/tracking/trackingUtils";
 import { useTooltip } from "@hooks/useTooltip";
-import { RelaxedModeType, SubscriptionType } from "@schemas/balance";
+import { SubscriptionType } from "@schemas/balance";
 import { PriceOption } from "@schemas/price";
 import { cn } from "@utils";
 import { formatCreditCount } from "@utils/formatCreditCount";
@@ -28,6 +25,7 @@ import {
 } from "../../helpers/formatPrice";
 import { getCurrencySymbol } from "../../helpers/getCurrencySymbol";
 import { getPlanTierLevel } from "../../helpers/getPlanTierLevel";
+import { isUnsafeEnabledForPlan } from "../../helpers/isUnsafeEnabledForPlan";
 import { PaymentSubscriptionButtons } from "../PaymentSubscriptionButtons";
 
 import { CancelSubscriptionModal } from "./CancelSubscriptionModal";
@@ -44,7 +42,6 @@ interface DisplayPlan {
   title: string;
   isCurrentPlan: boolean;
   planType: string;
-  tooltipKey: string | undefined;
 }
 
 const getBasePlanName = (planTitle: string): string => {
@@ -60,16 +57,6 @@ const getDisplayPlanName = (plan: PriceOption): string | undefined => {
   if (!planTitle) return undefined;
   const baseName = getBasePlanName(planTitle);
   return plan.features?.archived ? `${baseName} (deprecated)` : baseName;
-};
-
-const getPlanTooltipKey = (planType: string): string | undefined => {
-  const lower = planType.toLowerCase();
-  if (lower.includes("basic"))
-    return "payment.basic_mounthly_tooltip.description";
-  if (lower.includes("pro")) return "payment.pro_mounthly_tooltip.description";
-  if (lower.includes("studio"))
-    return "payment.studio_monthly_tooltip.description";
-  return undefined;
 };
 
 const selectPlanVariant = (
@@ -126,8 +113,7 @@ const buildDisplayPlans = (
       plan,
       title: getDisplayPlanName(plan) ?? planType,
       isCurrentPlan,
-      planType,
-      tooltipKey: getPlanTooltipKey(planType)
+      planType
     });
   }
 
@@ -394,8 +380,11 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
                         : undefined
                     }
                     tooltip={
-                      dp.tooltipKey
-                        ? t(dp.tooltipKey, { count: dp.plan.credits })
+                      dp.plan.credits
+                        ? t("payment.plan_credits_tooltip.description", {
+                            credits: formatCreditCount(dp.plan.credits),
+                            ...estimateRenderCountsFromCredits(dp.plan.credits)
+                          })
                         : undefined
                     }
                   />
@@ -409,7 +398,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
             <tr>
               <td>
                 <TextWithTooltip
-                  text={t("payment.relaxed_mode.description")}
+                  text={t("payment.nsfw_generations.description")}
                   className="justify-start"
                 />
               </td>
@@ -417,14 +406,12 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
                 <Cross />
               </td>
               {displayPlans.map((dp) => (
-                <td
-                  key={`relaxed-${dp.planType}`}
-                  data-testid={`relaxed-cell-${dp.planType}`}
-                >
-                  <RelaxedModeCell
-                    relaxedModeType={dp.plan.features?.relaxed_mode_type}
-                    frames={dp.plan.features?.maximum_frame_range}
-                  />
+                <td key={`nsfw-${dp.planType}`}>
+                  {isUnsafeEnabledForPlan(dp.plan.features) ? (
+                    <Check />
+                  ) : (
+                    <Cross />
+                  )}
                 </td>
               ))}
               <td>
@@ -435,84 +422,15 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
             <tr>
               <td>
                 <TextWithTooltip
-                  text={t("payment.simultaneous_video_renders.description")}
-                  className="justify-start pl-5"
-                />
-              </td>
-              <td>
-                <Cross />
-              </td>
-              {displayPlans.map((dp) => (
-                <td key={`vid-${dp.planType}`}>
-                  <TextWithTooltip
-                    text={dp.plan.features?.simultaneous_video_renders}
-                  />
-                </td>
-              ))}
-              <td>
-                <TextWithTooltip text={t("payment.custom.description")} />
-              </td>
-            </tr>
-
-            <tr>
-              <td>
-                <TextWithTooltip
-                  text={t("payment.simultaneous_image_renders.description")}
-                  className="justify-start pl-5"
-                />
-              </td>
-              <td>
-                <Cross />
-              </td>
-              {displayPlans.map((dp) => (
-                <td key={`img-${dp.planType}`}>
-                  <TextWithTooltip
-                    text={dp.plan.features?.simultaneous_image_renders}
-                  />
-                </td>
-              ))}
-              <td>
-                <TextWithTooltip text={t("payment.custom.description")} />
-              </td>
-            </tr>
-
-            <tr>
-              <td>
-                <TextWithTooltip
-                  text={t("payment.max_frames_in_a_single_run.description")}
-                  className="justify-start pl-5"
-                />
-              </td>
-              <td>
-                <Cross />
-              </td>
-              {displayPlans.map((dp) => (
-                <td key={`frames-${dp.planType}`}>
-                  <TextWithTooltip
-                    text={dp.plan.features?.maximum_frame_range}
-                  />
-                </td>
-              ))}
-              <td>
-                <TextWithTooltip text={t("payment.custom.description")} />
-              </td>
-            </tr>
-
-            <tr>
-              <td>
-                <TextWithTooltip
-                  text={t("payment.credit_mode.description")}
-                  tooltip={t("payment.credit_mode_tooltip.description", {
-                    frames: MAX_CREDITS_MODE
-                  })}
+                  text={t("payment.cloud_storage.description")}
                   className="justify-start"
                 />
               </td>
               <td>
-                <Check />
+                <Cross />
               </td>
               {displayPlans.map((dp) => (
-                <td key={`credit-mode-${dp.planType}`}>
+                <td key={`cloud-storage-${dp.planType}`}>
                   <Check />
                 </td>
               ))}
@@ -524,78 +442,20 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
             <tr>
               <td>
                 <TextWithTooltip
-                  text={t("payment.simultaneous_video_renders.description")}
-                  className="justify-start pl-5"
+                  text={t("payment.unlimited_llms.description")}
+                  className="justify-start"
                 />
               </td>
               <td>
-                <TextWithTooltip
-                  text={CREDIT_MODE_SIMULTANEOUS_VIDEO_RENDERS}
-                />
+                <Cross />
               </td>
               {displayPlans.map((dp) => (
-                <td key={`credit-vid-${dp.planType}`}>
-                  <TextWithTooltip
-                    text={CREDIT_MODE_SIMULTANEOUS_VIDEO_RENDERS}
-                  />
+                <td key={`unlimited-llms-${dp.planType}`}>
+                  <Check />
                 </td>
               ))}
               <td>
-                <TextWithTooltip
-                  text={CREDIT_MODE_SIMULTANEOUS_VIDEO_RENDERS}
-                />
-              </td>
-            </tr>
-
-            <tr>
-              <td>
-                <TextWithTooltip
-                  text={t("payment.simultaneous_image_renders.description")}
-                  className="justify-start pl-5"
-                />
-              </td>
-              <td>
-                <TextWithTooltip text={t("payment.unlimited.label")} />
-              </td>
-              {displayPlans.map((dp) => (
-                <td key={`credit-img-${dp.planType}`}>
-                  <TextWithTooltip text={t("payment.unlimited.label")} />
-                </td>
-              ))}
-              <td>
-                <TextWithTooltip text={t("payment.unlimited.label")} />
-              </td>
-            </tr>
-
-            <tr>
-              <td>
-                <TextWithTooltip
-                  text={t("payment.max_frames_in_a_single_run.description")}
-                  className="justify-start pl-5"
-                />
-              </td>
-              <td>
-                <TextWithTooltip
-                  text={t("payment.frames_count.description", {
-                    count: MAX_CREDITS_MODE
-                  })}
-                />
-              </td>
-              {displayPlans.map((dp) => (
-                <td key={`credit-frames-${dp.planType}`}>
-                  <TextWithTooltip
-                    text={t("payment.frames_count.description", {
-                      count: MAX_CREDITS_MODE
-                    })}
-                  />
-                </td>
-              ))}
-              <td>
-                <TextWithTooltip
-                  text={t("payment.frames_count.description", {
-                    count: MAX_CREDITS_MODE
-                  })}
-                />
+                <Check />
               </td>
             </tr>
 
@@ -889,69 +749,13 @@ const CancelButton = ({
 };
 
 const Check = () => (
-  <div className="flex justify-center">
+  <div className="flex justify-center" data-testid="pricing-table-check">
     <Icon iconSet="16" iconName="checkmark" className="text-glyph-success" />
   </div>
 );
 
-const CheckWithFrameLimit = ({ frames }: { frames?: number }) => {
-  const { t } = useTranslation();
-  const { visible, showTooltip, hideTooltip } = useTooltip();
-
-  return (
-    <div
-      className="flex justify-center gap-2"
-      data-testid={`relaxed-mode-check-${frames}`}
-      onMouseEnter={showTooltip}
-      onMouseLeave={hideTooltip}
-    >
-      <Icon iconSet="16" iconName="checkmark" className="text-glyph-success" />
-      {frames != null && (
-        <TooltipIcon
-          icon="help"
-          iconColor="glyph-tertiary"
-          iconSize="sm"
-          isVisible={visible}
-        >
-          {t("payment.relaxed_mode_plan_tooltip.description", { frames })}
-        </TooltipIcon>
-      )}
-    </div>
-  );
-};
-
-const RelaxedModeCell = ({
-  relaxedModeType,
-  frames
-}: {
-  relaxedModeType?: RelaxedModeType | null;
-  frames?: number;
-}) => {
-  const { t } = useTranslation();
-
-  if (relaxedModeType === RelaxedModeType.RELAXED) {
-    return (
-      <TextWithTooltip
-        text={t("payment.relaxed_mode_cell.description")}
-        tooltip={t("payment.relaxed_mode_cell_tooltip.description")}
-      />
-    );
-  }
-
-  if (relaxedModeType === RelaxedModeType.UNLIMITED) {
-    return (
-      <TextWithTooltip
-        text={t("payment.unlimited_mode_cell.description")}
-        tooltip={t("payment.unlimited_mode_cell_tooltip.description")}
-      />
-    );
-  }
-
-  return <CheckWithFrameLimit frames={frames} />;
-};
-
 const Cross = () => (
-  <div className="flex justify-center">
+  <div className="flex justify-center" data-testid="pricing-table-cross">
     <Icon iconSet="16" iconName="cross" className="text-glyph-tertiary" />
   </div>
 );

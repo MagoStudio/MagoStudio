@@ -9,6 +9,14 @@ import { useCountdown } from "usehooks-ts";
 
 const DEFAULT_DURATION_SECONDS = 6;
 
+export type ToastActionAppearance = "danger" | "neutral" | "primary";
+
+const toastActionButtonProps = {
+  danger: { variant: "outlined", colorScheme: "danger" },
+  neutral: { variant: "outlined", colorScheme: "onColor" },
+  primary: { variant: "solid", colorScheme: "primary" }
+} as const;
+
 type ToastProps = {
   children: React.ReactNode;
   onCancel?: () => void;
@@ -19,6 +27,8 @@ type ToastProps = {
   showTimer?: boolean;
   autoDismiss?: boolean;
   invertedSubmitAndCancelColors?: boolean;
+  cancelActionAppearance?: ToastActionAppearance;
+  submitActionAppearance?: ToastActionAppearance;
   duration?: number;
 };
 
@@ -34,6 +44,8 @@ export const Toast: React.FC<ToastProps> = ({
   showTimer = true,
   autoDismiss = showTimer,
   invertedSubmitAndCancelColors = false,
+  cancelActionAppearance = invertedSubmitAndCancelColors ? "danger" : "neutral",
+  submitActionAppearance = invertedSubmitAndCancelColors ? "neutral" : "danger",
   duration = DEFAULT_DURATION_SECONDS
 }) => {
   const [count, { startCountdown, stopCountdown, resetCountdown }] =
@@ -114,10 +126,7 @@ export const Toast: React.FC<ToastProps> = ({
             <div className="flex items-center gap-2 mt-4 pointer-events-auto">
               {onCancelText && (
                 <MainButton
-                  variant="outlined"
-                  colorScheme={
-                    invertedSubmitAndCancelColors ? "danger" : "onColor"
-                  }
+                  {...toastActionButtonProps[cancelActionAppearance]}
                   onPress={handleCancel}
                 >
                   {onCancelText}
@@ -125,10 +134,7 @@ export const Toast: React.FC<ToastProps> = ({
               )}
               {onSubmitText && (
                 <MainButton
-                  variant="outlined"
-                  colorScheme={
-                    invertedSubmitAndCancelColors ? "onColor" : "danger"
-                  }
+                  {...toastActionButtonProps[submitActionAppearance]}
                   onPress={onSubmit}
                 >
                   {onSubmitText}

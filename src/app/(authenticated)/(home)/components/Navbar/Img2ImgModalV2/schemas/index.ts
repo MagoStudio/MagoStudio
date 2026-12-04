@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { GptImage2Schema } from "./gptImage2.schema";
+import { GptImage26Schema } from "./gptImage26.schema";
 import { Nanobanana2Schema } from "./nanobanana2.schema";
 import { NanobananaProSchema } from "./nanobananaPro.schema";
 import { QwenSchema } from "./qwen.schema";
@@ -11,7 +11,7 @@ export const Img2ImgSchema = z.discriminatedUnion("model", [
   NanobananaProSchema,
   Nanobanana2Schema,
   QwenSchema,
-  GptImage2Schema
+  GptImage26Schema
 ]);
 export type Img2ImgType = z.infer<typeof Img2ImgSchema>;
 
@@ -32,9 +32,9 @@ export const ModelSchemaMap: Record<
     value: "nanobanana_pro",
     description: "Edit your image"
   },
-  gpt_image_2: {
-    label: "GPT Image 2",
-    value: "gpt_image_2",
+  gpt_image_2_6: {
+    label: "GPT Image 2.6 Sunburst",
+    value: "gpt_image_2_6",
     description: "Edit your image"
   },
   seedream_5_pro: {
@@ -43,7 +43,7 @@ export const ModelSchemaMap: Record<
     description: "Edit or stylize your image"
   },
   qwen: {
-    label: "Qwen Image Edit 2511",
+    label: "Qwen Image Edit +",
     value: "qwen",
     description: "Edit your image"
   },

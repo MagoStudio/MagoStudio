@@ -26,7 +26,9 @@ export const ScriptChatInput: React.FC<Props> = ({
     <div className="relative shadow-2xl">
       <Textarea
         data-testid="script-chat-input"
-        className="field-sizing-content h-auto min-h-24 max-h-64 rounded-xl border-glyph-stroke py-3 pr-11 pl-3 text-glyph-primary"
+        autoResize
+        rows={1}
+        className="max-h-64 rounded-xl border-glyph-stroke py-3 pr-11 pl-3 text-glyph-primary"
         placeholder={t("script_project.chat.input_placeholder.label")}
         value={value}
         disabled={isSending || isScriptLockedAfterSending}

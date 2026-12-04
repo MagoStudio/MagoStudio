@@ -85,13 +85,13 @@ describe("BulkRendersRunSchema echoed pricing fields", () => {
       ...BASE_RUN,
       input_settings: {
         img2img_settings: {
-          render_model: "gpt_image_2"
+          render_model: "gpt_image_2_6"
         }
       }
     });
 
     expect(result.input_settings?.img2img_settings?.render_model).toBe(
-      "gpt_image_2"
+      "gpt_image_2_6"
     );
   });
 
@@ -116,7 +116,7 @@ describe("BulkRendersRunSchema echoed pricing fields", () => {
       ...BASE_RUN,
       input_settings: {
         img2img_settings: {
-          render_model: "gpt_image_2",
+          render_model: "gpt_image_2_6",
           quality: "high"
         }
       }

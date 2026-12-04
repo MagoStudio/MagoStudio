@@ -16,7 +16,7 @@ const SKIP_CN_COUNT = true;
 export interface RenderSubmissionInputs extends RenderValidationInputs {
   fullClipRange: [number, number];
   isModelAllowedInMode: boolean;
-  isRateLimited: boolean;
+  isRateLimited?: boolean;
   isReferenceImageUploading: boolean;
   simultaneousVideoRendersLimit: number;
   unlimitedCurrentGenerationCount: number;
@@ -24,6 +24,7 @@ export interface RenderSubmissionInputs extends RenderValidationInputs {
   skipCreditCheck: boolean;
   isPaywallEligible: boolean;
   sourceVideoFrameCount?: number;
+  referenceImageSizes?: ([number, number] | null)[];
 }
 
 export interface RenderSubmissionTargetState {
@@ -110,7 +111,10 @@ export const evaluateRenderSubmission = (
     return inputs.model.calcEstimatedRenderTime(
       submittedSettings,
       getFrameRangeLength(submittedFrameRange),
-      SKIP_CN_COUNT
+      SKIP_CN_COUNT,
+      ...(inputs.referenceImageSizes
+        ? ([{ referenceImageSizes: inputs.referenceImageSizes }] as const)
+        : ([] as const))
     ).impactToShow;
   };
 

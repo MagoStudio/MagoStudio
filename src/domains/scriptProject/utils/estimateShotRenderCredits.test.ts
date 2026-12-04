@@ -1,13 +1,21 @@
 import { VideoEngine } from "@models/video/types";
 import { describe, expect, it } from "vitest";
 
-import { MINIMAX_H3_MAX_SHOT_RENDER_ENGINE } from "../constants";
+import {
+  MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  ShotRenderEngine
+} from "../constants";
 
 import { estimateShotRenderCredits } from "./estimateShotRenderCredits";
 
 const OUTPUT_SIZE_768P: [number, number] = [1368, 768];
 const OUTPUT_SIZE_1080P: [number, number] = [1920, 1080];
 const FIVE_SECOND_SHOT_FRAMES = 124;
+const FIVE_SECOND_TRACK_FRAMES_AT_24_FPS = 120;
 const FIVE_AND_A_HALF_SECOND_SHOT_FRAMES = 132;
 const SIX_SECOND_DEFAULT_SHOT_FRAMES = 158;
 const TEN_SECOND_SHOT_FRAMES = 240;
@@ -23,17 +31,20 @@ const wideImages = (count: number) =>
 const priceMinimaxH3Max = ({
   outputSize = OUTPUT_SIZE_768P,
   shotFrames = FIVE_SECOND_SHOT_FRAMES,
-  referenceImageSizes = []
+  referenceImageSizes = [],
+  sourceVideoFrames = 0
 }: {
   outputSize?: [number, number];
   shotFrames?: number;
   referenceImageSizes?: ([number, number] | null)[];
+  sourceVideoFrames?: number;
 }) =>
   estimateShotRenderCredits({
     shotEngine: MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
     outputSize,
     shotFrames,
-    referenceImageSizes
+    referenceImageSizes,
+    sourceVideoFrames
   });
 
 describe("estimateShotRenderCredits", () => {
@@ -49,6 +60,94 @@ describe("estimateShotRenderCredits", () => {
         referenceImageSizes: squareImages(9)
       })
     ).toBe(expected);
+  });
+
+  it("keeps fal Seedance 2.5 at 5660 credits for 10 s at 720p", () => {
+    expect(
+      estimateShotRenderCredits({
+        shotEngine: VideoEngine.seedance_2_5,
+        outputSize: [1280, 720],
+        shotFrames: TEN_SECOND_SHOT_FRAMES,
+        referenceImageSizes: []
+      })
+    ).toBe(5660);
+  });
+
+  describe.each<ShotRenderEngine>([
+    RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+    RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE
+  ])("on %s", (shotEngine) => {
+    it.each([
+      [[854, 480], TEN_SECOND_SHOT_FRAMES, 1246],
+      [[1280, 720], TEN_SECOND_SHOT_FRAMES, 2785],
+      [OUTPUT_SIZE_768P, TEN_SECOND_SHOT_FRAMES, 2785],
+      [OUTPUT_SIZE_1080P, TEN_SECOND_SHOT_FRAMES, 6837],
+      [[1280, 720], 192, 2231]
+    ])(
+      "prices a %s canvas over %s frames at the Runmux rate",
+      (outputSize, shotFrames, credits) => {
+        expect(
+          estimateShotRenderCredits({
+            shotEngine,
+            outputSize: outputSize as [number, number],
+            shotFrames,
+            referenceImageSizes: squareImages(9)
+          })
+        ).toBe(credits);
+      }
+    );
+
+    it.each([
+      [134, 1676],
+      [130, 1399]
+    ])(
+      "rounds %s frames half to even before pricing",
+      (shotFrames, credits) => {
+        expect(
+          estimateShotRenderCredits({
+            shotEngine,
+            outputSize: [1280, 720],
+            shotFrames,
+            referenceImageSizes: []
+          })
+        ).toBe(credits);
+      }
+    );
+
+    it("costs nothing without a canvas or frames", () => {
+      expect(
+        estimateShotRenderCredits({
+          shotEngine,
+          outputSize: [0, 0],
+          shotFrames: TEN_SECOND_SHOT_FRAMES,
+          referenceImageSizes: []
+        })
+      ).toBe(0);
+    });
+  });
+
+  describe.each<ShotRenderEngine>([
+    RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+    RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
+  ])("on %s", (shotEngine) => {
+    it.each([
+      [[854, 480], 815],
+      [[1280, 720], 1822],
+      [OUTPUT_SIZE_768P, 1822],
+      [OUTPUT_SIZE_1080P, 1822]
+    ])(
+      "prices a %s canvas over 10 s at the Flash rate, capped at 720p",
+      (outputSize, credits) => {
+        expect(
+          estimateShotRenderCredits({
+            shotEngine,
+            outputSize: outputSize as [number, number],
+            shotFrames: TEN_SECOND_SHOT_FRAMES,
+            referenceImageSizes: squareImages(9)
+          })
+        ).toBe(credits);
+      }
+    );
   });
 
   it("prices a 5 s 768p Shot on v9.1.0 (Slow)", () => {
@@ -109,6 +208,15 @@ describe("estimateShotRenderCredits", () => {
     expect(priceMinimaxH3Max({ referenceImageSizes: squareImages(5) })).toBe(
       858
     );
+  });
+
+  it("adds the timeline track's reference tokens to H3 Max's price", () => {
+    expect(
+      priceMinimaxH3Max({
+        referenceImageSizes: squareImages(2),
+        sourceVideoFrames: FIVE_SECOND_TRACK_FRAMES_AT_24_FPS
+      })
+    ).toBe(2048);
   });
 
   it("prices an image of unknown size as square", () => {

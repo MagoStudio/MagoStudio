@@ -10,9 +10,10 @@ import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
 import { cn } from "@utils";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useState, useRef, useMemo } from "react";
-import { Slider, SliderThumb, SliderTrack } from "react-aria-components/Slider";
+import { Slider, SliderTrack } from "react-aria-components/Slider";
 import { useTranslation } from "react-i18next";
 
+import { FrameRangeThumbs } from "./FrameRangeThumbs";
 import { useIsRangeOutOfBounds } from "./helpers/useIsRangeOutOfBounds";
 import { useRangeManagement } from "./helpers/useRangeManagement";
 import { useRangeSideEffects } from "./helpers/useRangeSideEffects";
@@ -31,6 +32,7 @@ interface Props {
 export const RangeSlider: React.FC<Props> = ({ disabled }) => {
   const rangeConfig = useRangeManagement();
   const shotMaxFrames = useShotMaxFrames();
+  const frameCount = shotMaxFrames + 1;
   const selectedProjectId = useSelectedProjectId();
   const { selectedShotId } = useSelectedShotId();
   const setCurrentVideoFrame = useSetAtom(currentVideoFrameAtom);
@@ -41,24 +43,22 @@ export const RangeSlider: React.FC<Props> = ({ disabled }) => {
     shotMaxFrames,
     selectedProjectId,
     selectedShotId,
-    onRangeChange: setTrackRange,
     ...rangeConfig
   });
 
-  const {
-    isTrackDragOn,
-    setIsTrackDragOn,
-    handleTrackDragStart,
-    handleTrackDragMove
-  } = useTrackDrag({
-    trackRange,
-    shotMaxFrames,
-    onRangeChange: setTrackRange,
-    onFrameChange: setCurrentVideoFrame
-  });
+  const sliderRef = useRef<HTMLDivElement | null>(null);
+  const { handleTrackDragEnd, handleTrackDragStart, handleTrackDragMove } =
+    useTrackDrag({
+      sliderRef,
+      trackRange,
+      shotMaxFrames,
+      snapRange: rangeConfig.snapRange,
+      onRangeChange: setTrackRange,
+      onFrameChange: setCurrentVideoFrame
+    });
 
   const [isMouseDown, setIsMouseDown] = useState(false);
-  const sliderRef = useRef<HTMLDivElement | null>(null);
+  const keyboardStep = useRef(false);
 
   const { invalidRange, validateAndSetRange } = useRangeValidation({
     trackRange,
@@ -91,13 +91,14 @@ export const RangeSlider: React.FC<Props> = ({ disabled }) => {
   const sliderValue = useMemo(
     () => [
       constrainedRangeMin,
-      disabled ? DEFAULT_DISABLED_RANGE_MAX : constrainedRangeMax
+      disabled ? DEFAULT_DISABLED_RANGE_MAX : constrainedRangeMax + 1
     ],
     [constrainedRangeMin, constrainedRangeMax, disabled]
   );
 
-  const onSliderChange = (newValue: number[]) => {
+  const onSliderChange = ([start, endExclusive]: number[]) => {
     if (!selectedProjectId) return;
+    const newValue = [start, endExclusive - 1];
 
     const changedHandle =
       newValue[0] !== trackRange[0]
@@ -107,6 +108,15 @@ export const RangeSlider: React.FC<Props> = ({ disabled }) => {
           : null;
 
     if (!changedHandle) return;
+
+    if (keyboardStep.current && rangeConfig.snapRange) {
+      const index = changedHandle === "start" ? 0 : 1;
+      const delta = newValue[index] - trackRange[index];
+      if (Math.abs(delta) === 1) {
+        newValue[index] =
+          trackRange[index] + delta * Math.round(rangeConfig.fps);
+      }
+    }
 
     const result = validateAndSetRange(
       newValue,
@@ -153,25 +163,30 @@ export const RangeSlider: React.FC<Props> = ({ disabled }) => {
     setCurrentVideoFrame
   ]);
 
-  const handleTrackDragEnd = () => {
-    setIsTrackDragOn(false);
-  };
-
   const trackLeftPercent =
-    shotMaxFrames > 0
-      ? (sliderValue[0] / shotMaxFrames) * PERCENT_MULTIPLIER
-      : 0;
+    shotMaxFrames > 0 ? (sliderValue[0] / frameCount) * PERCENT_MULTIPLIER : 0;
   const trackWidthPercent =
     shotMaxFrames > 0
-      ? ((sliderValue[1] - sliderValue[0]) / shotMaxFrames) * PERCENT_MULTIPLIER
+      ? ((sliderValue[1] - sliderValue[0]) / frameCount) * PERCENT_MULTIPLIER
       : 0;
 
   return (
-    <>
+    <div
+      className="contents"
+      onKeyDownCapture={() => {
+        keyboardStep.current = true;
+      }}
+      onKeyUpCapture={() => {
+        keyboardStep.current = false;
+      }}
+      onPointerDownCapture={() => {
+        keyboardStep.current = false;
+      }}
+    >
       <Slider
         aria-label="Range slider"
         isDisabled={disabled}
-        maxValue={shotMaxFrames}
+        maxValue={frameCount}
         minValue={0}
         onChange={onSliderChange}
         onChangeEnd={handleChangeEnd}
@@ -197,33 +212,15 @@ export const RangeSlider: React.FC<Props> = ({ disabled }) => {
               }}
             >
               <div
-                className={cn(
-                  "absolute left-2 right-2 z-30 top-[-7px] bottom-[-7px] h-[calc(100%+14px)] cursor-grab",
-                  isTrackDragOn && "fixed left-0 cursor-grabbing"
-                )}
+                className="absolute left-2 right-2 z-30 top-[-7px] bottom-[-7px] cursor-grab active:cursor-grabbing"
                 onPointerDown={handleTrackDragStart}
                 onPointerUp={handleTrackDragEnd}
-                onPointerLeave={handleTrackDragEnd}
+                onLostPointerCapture={handleTrackDragEnd}
                 onPointerMove={handleTrackDragMove}
               />
             </div>
           )}
-          <SliderThumb
-            index={0}
-            className={cn(
-              "absolute z-0 flex items-center justify-center h-4 w-4 top-[12px] -translate-y-1/2 cursor-grab data-[dragging]:cursor-grabbing",
-              "bg-[url('/assets/icons/16-technical/range-selector.svg')] bg-cover bg-center bg-no-repeat",
-              disabled && "hidden"
-            )}
-          />
-          <SliderThumb
-            index={1}
-            className={cn(
-              "absolute z-0 flex items-center justify-center h-4 w-4 top-[12px] -translate-y-1/2 cursor-grab data-[dragging]:cursor-grabbing",
-              "bg-[url('/assets/icons/16-technical/range-selector.svg')] bg-cover bg-center bg-no-repeat",
-              disabled && "hidden"
-            )}
-          />
+          <FrameRangeThumbs endFrame={constrainedRangeMax} />
         </SliderTrack>
       </Slider>
       {invalidRange && (
@@ -253,6 +250,6 @@ export const RangeSlider: React.FC<Props> = ({ disabled }) => {
           )}
         </Message>
       )}
-    </>
+    </div>
   );
 };

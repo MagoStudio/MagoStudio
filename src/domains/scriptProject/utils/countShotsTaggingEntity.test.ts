@@ -12,7 +12,7 @@ const shot = (
   sequence_id: sequenceId,
   heading: null,
   video_prompt: null,
-  tags: { characters: [], environments: [], props: [], ...tags },
+  tags: { characters: [], environments: [], props: [], crowds: [], ...tags },
   references: {},
   missing_references: [],
   dialogue_untagged_speakers: [],

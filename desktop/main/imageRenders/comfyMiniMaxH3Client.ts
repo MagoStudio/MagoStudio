@@ -325,6 +325,7 @@ export type MiniMaxH3RenderRequest = {
   steps: MiniMaxH3StepLoraSteps;
   referenceImagePaths: string[];
   referenceVideoPath?: string;
+  allowTextOnly?: boolean;
   useReferenceVideoAudio: boolean;
   seed?: number;
   vfxMode: MiniMaxH3VfxMode;
@@ -347,7 +348,7 @@ export const planMiniMaxH3Render = (
 ): MiniMaxH3RenderPlan => {
   const hasAnyReference =
     request.referenceImagePaths.length > 0 || !!request.referenceVideoPath;
-  if (!hasAnyReference)
+  if (!hasAnyReference && !request.allowTextOnly)
     throw new Error("MiniMax H3 needs a source video or a reference image");
   const vfxLora = resolveMiniMaxH3VfxLora(
     request.vfxMode,

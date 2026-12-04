@@ -32,7 +32,7 @@ describe("SidebarProjectTypeLinks", () => {
 
     expect(
       screen.getAllByRole("listitem").map((item) => item.textContent)
-    ).toEqual(["Video to Video", "Mago Director"]);
+    ).toEqual(["Video to Video", "Mago Director", "Generate image"]);
     screen.getAllByRole("listitem").forEach((item) => {
       expect(within(item).queryByRole("img")).toBeNull();
       expect(item.querySelector("svg")).toBeNull();
@@ -42,17 +42,35 @@ describe("SidebarProjectTypeLinks", () => {
   it("links each available project type to its list page", () => {
     renderAt("/");
 
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
     expect(screen.getByRole("link", { name: "Mago Director" })).toHaveAttribute(
       "href",
       "/projects?type=script_to_shots"
     );
+    expect(
+      screen.getByRole("link", { name: "Generate image" })
+    ).toHaveAttribute("href", "/projects?type=image");
   });
 
-  it("leaves Coming soon project types out of the sidebar", () => {
+  it("shows Image to users who are not team members too", () => {
+    window.localStorage.setItem(
+      "mago_dev_force_non_team_member_override",
+      "true"
+    );
     renderAt("/");
 
-    expect(screen.queryByText("Generate image")).toBeNull();
+    expect(
+      screen.getAllByRole("listitem").map((item) => item.textContent)
+    ).toEqual(["Video to Video", "Mago Director", "Generate image"]);
+    window.localStorage.removeItem("mago_dev_force_non_team_member_override");
+  });
+
+  it("marks Image as the current page on the Image project page", () => {
+    renderAt("/image-project", "projectId=project-1");
+
+    expect(
+      screen.getByRole("link", { name: "Generate image" })
+    ).toHaveAttribute("aria-current", "page");
   });
 
   it("marks the list page's type as the current page", () => {
