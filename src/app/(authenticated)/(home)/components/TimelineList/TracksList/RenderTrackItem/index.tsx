@@ -1,15 +1,16 @@
 import { Icon } from "@components/Icon";
 import { IconActionButton } from "@components/IconActionButton";
 import { Tooltip } from "@components/Tooltip";
+import { useIsSelectedProjectATextToVideoProject } from "@domains/project/useIsSelectedProjectATextToVideoProject";
 import { useProject } from "@domains/project/useProject";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useUpdatePinnedTrackIds } from "@domains/project/useUpdatePinnedTrackIds";
 import { useResolvedQueueStatus } from "@domains/queue/useResolvedQueueStatus";
+import type { InputTrackFrameBounds } from "@domains/renders/types";
 import { parseSourcesForFrontend } from "@domains/renders/utils/parseRenderDataForFrontend";
 import { reconstructLocalVideoReferenceSources } from "@domains/renders/utils/reconstructLocalVideoReferenceSources";
 import { useSelectedTrackIds } from "@domains/track/useSelectedTrackIds";
 import { useSetSelectedTrackIds } from "@domains/track/useSetSelectedTrackIds";
-import { frameRangeOf } from "@domains/track/utils/frameCoordinates";
 import { getTrackAssetData } from "@domains/track/utils/getTrackAssetData";
 import { getTrackRenderSettings } from "@domains/track/utils/getTrackRenderSettings";
 import { getTrackSources } from "@domains/track/utils/getTrackSources";
@@ -39,16 +40,22 @@ import { TrackDetails } from "./TrackDetails";
 import { TimelineTrackSettings } from "./TrackDetails/TimelineTrackSettings";
 interface TrackItemProps {
   track: Layer;
+  getInputTrackRange: (track: Layer) => InputTrackFrameBounds;
   trackIdWithDoneStatus: Layer["id"] | undefined | null;
   setRenamingTrackId: (id: Layer["id"] | null) => void;
 }
 
 export const RenderTrackItem: React.FC<TrackItemProps> = ({
   track,
+  getInputTrackRange,
   trackIdWithDoneStatus,
   setRenamingTrackId
 }) => {
   const [isHiddenWhileDeleting, setIsHiddenWhileDeleting] = useState(false);
+  const isSelectedProjectATextToVideoProject =
+    useIsSelectedProjectATextToVideoProject();
+  const isPinButtonShown = !isSelectedProjectATextToVideoProject;
+  const isUseAsInputButtonShown = !isSelectedProjectATextToVideoProject;
 
   const setSelectedTrackIds = useSetSelectedTrackIds();
   const setIsSettingsEditorOpen = useSetAtom(useIsSettingsEditorOpenAtom());
@@ -111,7 +118,11 @@ export const RenderTrackItem: React.FC<TrackItemProps> = ({
     setInputTrackId(track.id);
     setSelectedTrackIds([track.id]);
     setIsSettingsEditorOpen(true);
-    setTrackRange(frameRangeOf(track));
+    const { firstFrame, endFrameExclusive } = getInputTrackRange(track);
+    setTrackRange([
+      firstFrame,
+      Math.max(firstFrame, Math.ceil(endFrameExclusive) - 1)
+    ]);
     setIsIteratedTooltipVisible(true);
   };
 
@@ -159,7 +170,7 @@ export const RenderTrackItem: React.FC<TrackItemProps> = ({
       <div className="relative flex mb-3">
         <div
           className={cn(
-            "relative h-20 flex justify-around items-center px-1 border-l-2 w-full",
+            "relative h-20 flex justify-around items-center px-1 border-l-2 w-track-widget shrink-0",
             isTrackSelected || isSourceOfSelectedTrack
               ? "border-l-glyph-action-main"
               : "border-l-transparent"
@@ -172,28 +183,30 @@ export const RenderTrackItem: React.FC<TrackItemProps> = ({
               className="absolute top-1 left-2 text-code-200"
             />
           )}
-          <Tooltip
-            textContent={
-              canPin || isPinned
-                ? t("buttonTooltips.pin_to_global_preview.label")
-                : t("buttonTooltips.pin_to_global_preview.disabledTooltip")
-            }
-            placement="top"
-          >
-            <IconActionButton
-              icon={
-                <Icon
-                  iconSet={isPinned ? "16-filled" : "16"}
-                  iconName="pin"
-                  className={isPinned ? "text-glyph-warning" : undefined}
-                />
+          {isPinButtonShown && (
+            <Tooltip
+              textContent={
+                canPin || isPinned
+                  ? t("buttonTooltips.pin_to_global_preview.label")
+                  : t("buttonTooltips.pin_to_global_preview.disabledTooltip")
               }
-              onPress={handlePin}
-              isDisabled={!canPin && !isPinned}
-              aria-label={t("actions.pin_track.label")}
-              aria-pressed={isPinned}
-            />
-          </Tooltip>
+              placement="top"
+            >
+              <IconActionButton
+                icon={
+                  <Icon
+                    iconSet={isPinned ? "16-filled" : "16"}
+                    iconName="pin"
+                    className={isPinned ? "text-glyph-warning" : undefined}
+                  />
+                }
+                onPress={handlePin}
+                isDisabled={!canPin && !isPinned}
+                aria-label={t("actions.pin_track.label")}
+                aria-pressed={isPinned}
+              />
+            </Tooltip>
+          )}
           <Tooltip
             textContent={t("buttonTooltips.reuse_settings.label")}
             placement="top"
@@ -205,19 +218,21 @@ export const RenderTrackItem: React.FC<TrackItemProps> = ({
               onPress={handleReuse}
             />
           </Tooltip>
-          <Tooltip
-            textContent={t("buttonTooltips.iterate_render.label")}
-            placement="top"
-          >
-            <IconActionButton
-              aria-label="Use track as input"
-              icon={<Icon iconSet="16" iconName="edit-video" />}
-              onPress={handleIterate}
-              isDisabled={!isIterable}
-            />
-          </Tooltip>
+          {isUseAsInputButtonShown && (
+            <Tooltip
+              textContent={t("buttonTooltips.iterate_render.label")}
+              placement="top"
+            >
+              <IconActionButton
+                aria-label="Use track as input"
+                icon={<Icon iconSet="16" iconName="edit-video" />}
+                onPress={handleIterate}
+                isDisabled={!isIterable}
+              />
+            </Tooltip>
+          )}
         </div>
-        <div className="flex flex-col w-full relative">
+        <div className="flex flex-col flex-1 min-w-0 relative">
           <div
             data-testid="track-settings-details"
             className="absolute flex flex-col h-full justify-end z-10 pt-1.5 pl-6 gap-1 pb-8 pointer-events-none"

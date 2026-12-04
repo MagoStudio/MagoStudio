@@ -12,15 +12,20 @@ type JsonRecord = Record<string, unknown>;
 
 export const CHARACTER_SLOT_CAP = 7;
 
-const KIND_KEYS = ["characters", "environments", "props"] as const;
+const KIND_KEYS = ["characters", "environments", "crowds", "props"] as const;
 export type EntityKind = (typeof KIND_KEYS)[number];
 const KIND_LABEL: Record<EntityKind, string> = {
   characters: "character",
   environments: "environment",
+  crowds: "crowd",
   props: "prop"
 };
 
-type AliasMap = Record<EntityKind, Record<string, JsonRecord[]>>;
+type AliasMap = Record<
+  Exclude<EntityKind, "crowds">,
+  Record<string, JsonRecord[]>
+> &
+  Partial<Record<"crowds", Record<string, JsonRecord[]>>>;
 
 export type NormalizedCasting = {
   title: unknown;
@@ -29,6 +34,7 @@ export type NormalizedCasting = {
   characters: Record<string, JsonRecord>;
   environments: Record<string, JsonRecord>;
   props: Record<string, JsonRecord>;
+  crowds: Record<string, JsonRecord>;
   _alias_map: AliasMap;
 };
 
@@ -62,7 +68,8 @@ export const normalizeCasting = (casting: unknown): NormalizedCasting => {
     characters: {},
     environments: {},
     props: {},
-    _alias_map: { characters: {}, environments: {}, props: {} }
+    crowds: {},
+    _alias_map: { characters: {}, environments: {}, props: {}, crowds: {} }
   };
   const seen = new Set<string>();
   const uniqueToken = (token: string): string => {
@@ -82,8 +89,9 @@ export const normalizeCasting = (casting: unknown): NormalizedCasting => {
       if (typeof original !== "string" || !original) continue;
       const token = uniqueToken(original);
       const renamed = { ...entity, token_name: token };
-      result[kind][token] = renamed;
-      (result._alias_map[kind][original] ??= []).push(renamed);
+      (result[kind] ??= {})[token] = renamed;
+      const aliases = (result._alias_map[kind] ??= {});
+      (aliases[original] ??= []).push(renamed);
     }
   }
   return result;
@@ -175,6 +183,7 @@ export type BreakdownShot = {
   character_tokens: string[];
   environment_tokens: string[];
   prop_tokens: string[];
+  crowd_tokens?: string[];
   needs_previous_frame: unknown;
   camera: unknown;
   dialogue: JsonRecord[];
@@ -211,12 +220,14 @@ export const buildBreakdown = (
   const aliasMap = normalizedCasting._alias_map ?? {
     characters: {},
     environments: {},
-    props: {}
+    props: {},
+    crowds: {}
   };
   const pools = {
     characters: normalizedCasting.characters ?? {},
     environments: normalizedCasting.environments ?? {},
-    props: normalizedCasting.props ?? {}
+    props: normalizedCasting.props ?? {},
+    crowds: normalizedCasting.crowds ?? {}
   };
 
   const atomicItems = normalizedCasting.shots ?? [];
@@ -277,6 +288,7 @@ export const buildBreakdown = (
       : (item.heading ?? null);
     const charTokensAll = resolveAll("characters", item.characters, sequenceId);
     const envTokens = resolveAll("environments", item.environments, sequenceId);
+    const crowdTokens = resolveAll("crowds", item.crowds, sequenceId);
     const propTokens = resolveAll("props", item.props, sequenceId);
 
     const charTokens = charTokensAll.slice(0, CHARACTER_SLOT_CAP);
@@ -324,6 +336,7 @@ export const buildBreakdown = (
       const descriptions = [
         ...charTokens.map((token) => entityDescription("characters", token)),
         ...envTokens.map((token) => entityDescription("environments", token)),
+        ...crowdTokens.map((token) => entityDescription("crowds", token)),
         ...propTokens.map((token) => entityDescription("props", token))
       ];
       videoPrompt = [heading, action, ...descriptions]
@@ -342,6 +355,7 @@ export const buildBreakdown = (
       character_tokens: charTokens,
       environment_tokens: envTokens,
       prop_tokens: propTokens,
+      crowd_tokens: crowdTokens,
       needs_previous_frame: item.needs_previous_frame ?? null,
       camera: item.camera ?? null,
       dialogue: resolvedDialogue,
@@ -354,6 +368,7 @@ export const buildBreakdown = (
     for (const [kind, tokens] of [
       ["characters", charTokens],
       ["environments", envTokens],
+      ["crowds", crowdTokens],
       ["props", propTokens]
     ] as const) {
       for (const token of tokens) usedTokens.add(`${kind}\u0000${token}`);
@@ -370,6 +385,16 @@ export const buildBreakdown = (
         name: entity.name ?? null,
         description: entity.description ?? null,
         t2i_prompt: entity.t2i_prompt || entity.description || token,
+        ...(kind === "crowds" &&
+        typeof entity.size_estimate === "number" &&
+        typeof entity.density === "string"
+          ? {
+              estimated_headcount: {
+                size: entity.size_estimate,
+                density: entity.density
+              }
+            }
+          : {}),
         ...(kind === "characters"
           ? Object.fromEntries(
               ["body_plan", "distinctive_features"]

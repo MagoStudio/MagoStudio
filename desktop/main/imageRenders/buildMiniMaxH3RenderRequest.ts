@@ -20,7 +20,7 @@ export const buildMiniMaxH3RenderRequest = ({
   settings: Record<string, unknown>;
   durationSeconds: number;
   referenceImagePaths: string[];
-  sourceVideoPath: string;
+  sourceVideoPath?: string;
   doesSourceVideoHaveAudio: boolean;
 }): MiniMaxH3RenderRequest => {
   const vfxMode = resolveMiniMaxH3VfxMode(settings.vfx_mode);
@@ -33,6 +33,7 @@ export const buildMiniMaxH3RenderRequest = ({
     steps: resolveMiniMaxH3QualitySteps(settings.h3_quality),
     referenceImagePaths,
     referenceVideoPath: sourceVideoPath,
+    ...(!sourceVideoPath ? { allowTextOnly: true } : {}),
     useReferenceVideoAudio:
       doesMiniMaxH3VfxModeTakeSourceAudio(vfxMode) &&
       settings.use_video_audio !== false &&

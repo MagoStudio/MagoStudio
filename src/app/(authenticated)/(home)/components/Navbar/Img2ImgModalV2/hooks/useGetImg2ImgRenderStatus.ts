@@ -1,3 +1,6 @@
+import { toDesktopCloudStorageUrl } from "@domains/asset/utils/toDesktopCloudStorageUrl";
+import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
+import { isCloudProject } from "@domains/shot/utils/isCloudProject";
 import { Img2ImgRenderStatus } from "@models/img2img/types";
 import { useQuery } from "@tanstack/react-query";
 
@@ -23,28 +26,43 @@ interface Img2ImgRenderStatusResponse {
   thumbnail_url?: string;
 }
 
-const getImg2ImgRenderStatus = async (
-  clipId: string
+export const getImg2ImgRenderStatus = async (
+  clipId: string,
+  projectId?: string
 ): Promise<Img2ImgRenderStatusResponse> => {
-  if (typeof window !== "undefined" && window.mago) {
+  const desktop = typeof window !== "undefined" ? window.mago : undefined;
+  if (desktop) {
     const localQueueItem =
-      (await window.mago.imageRenders.listQueue()).find(
+      (await desktop.imageRenders.listQueue()).find(
         (candidate) => candidate.clip_id === clipId
       ) ??
-      (await window.mago.cloud.renders.listQueue()).find(
+      (await desktop.cloud.renders.listQueue()).find(
         (candidate) => candidate.clip_id === clipId
       );
-    if (!localQueueItem) throw new Error("Local image render not found");
-    const localRenderStatus = toLocalImg2ImgRenderStatus(localQueueItem);
-    return {
-      ...localRenderStatus,
-      data: localRenderStatus.data as Img2ImgRenderStatusResponse["data"]
-    };
+    if (localQueueItem) {
+      const localRenderStatus = toLocalImg2ImgRenderStatus(localQueueItem);
+      return {
+        ...localRenderStatus,
+        data: localRenderStatus.data as Img2ImgRenderStatusResponse["data"]
+      };
+    }
+    if (
+      desktop.account.mode !== "cloud" ||
+      !(await isCloudProject(projectId))
+    ) {
+      throw new Error("Local image render not found");
+    }
   }
-  const response = await backendApiClient.get(
+  const { data } = await backendApiClient.get<Img2ImgRenderStatusResponse>(
     `/assets/img2img/status/${clipId}`
   );
-  return response.data;
+  if (!desktop) return data;
+  return {
+    ...data,
+    output_url: data.output_url && toDesktopCloudStorageUrl(data.output_url),
+    thumbnail_url:
+      data.thumbnail_url && toDesktopCloudStorageUrl(data.thumbnail_url)
+  };
 };
 
 const completedStatuses = [
@@ -61,9 +79,10 @@ export const useGetImg2ImgRenderStatus = ({
   clipId?: string;
   enabled?: boolean;
 }) => {
+  const projectId = useSelectedProjectId();
   const queryResult = useQuery({
     queryKey: queryKeys.img2imgStatus.byClipId(clipId),
-    queryFn: () => getImg2ImgRenderStatus(clipId!),
+    queryFn: () => getImg2ImgRenderStatus(clipId!, projectId),
     enabled: enabled && !!clipId,
     refetchInterval: (query) => {
       if (

@@ -2,11 +2,13 @@
 
 import { Divider } from "@components/Divider";
 import { useAspectRatio } from "@context/AspectRatioContext";
+import { useIsSelectedProjectATextToVideoProject } from "@domains/project/useIsSelectedProjectATextToVideoProject";
 import { Shot } from "@schemas/shot";
 import { useEffect } from "react";
 
 import { TimelineControls } from "./TimelineControls";
 import { TimePanel } from "./TimePanel";
+import { TextToVideoProjectTimePanel } from "./TimePanel/TextToVideoProjectTimePanel";
 import { TracksList } from "./TracksList";
 
 interface Props {
@@ -15,10 +17,28 @@ interface Props {
 
 export function TimelineListWithContent({ currentShot }: Props) {
   const { updateFromShot } = useAspectRatio();
+  const isSelectedProjectATextToVideoProject =
+    useIsSelectedProjectATextToVideoProject();
 
   useEffect(() => {
     updateFromShot(currentShot);
   }, [currentShot, updateFromShot]);
+
+  if (isSelectedProjectATextToVideoProject) {
+    return (
+      <div className="relative flex h-full w-full flex-col">
+        <div className="relative shrink-0 w-timeline">
+          <TextToVideoProjectTimePanel />
+        </div>
+        <div
+          className="relative min-h-0 flex-1 overflow-y-auto scrollbar-custom bg-surface-secondary"
+          style={{ scrollbarGutter: "stable" }}
+        >
+          <TracksList />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

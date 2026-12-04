@@ -1,9 +1,11 @@
 import { backendCloudApi } from "@domains/cloud/backendCloudApi";
 import { MirrorProgress } from "@domains/cloud/mirrorService";
+import { refreshProjectAfterCloudRender } from "@domains/cloud/refreshProjectAfterCloudRender";
 import { resolveImageToVideoRenderContext } from "@domains/cloud/resolveImageToVideoRenderContext";
 import { resolveRenderContext } from "@domains/cloud/resolveRenderContext";
 import { submitCloudImageToVideoRender } from "@domains/cloud/submitCloudImageToVideoRender";
 import { submitCloudRender } from "@domains/cloud/submitCloudRender";
+import { isCloudProject } from "@domains/shot/utils/isCloudProject";
 import { Layer } from "@schemas/layer";
 
 import { backendApiClient } from "@/lib/backend-api-client";
@@ -26,7 +28,9 @@ import {
   BuildRenderPayloadInput
 } from "./buildRenderPayload";
 
-export type PostRenderParams = BuildRenderPayloadInput;
+export type PostRenderParams = BuildRenderPayloadInput & {
+  textToVideoProjectId?: string;
+};
 
 /**
  * Reads the track back out of the local library after a submit, so callers get
@@ -84,7 +88,7 @@ export const postRender = async (
     const api = getLocalDesktopApi();
     await api.videoRenders.submit({
       outputTrackId: params.parentLayerId,
-      ...(doesLocalModelRenderFromSourceVideo
+      ...(doesLocalModelRenderFromSourceVideo && params.inputTrackId
         ? { inputTrackId: params.inputTrackId }
         : {}),
       frameRange,
@@ -93,6 +97,33 @@ export const postRender = async (
       referenceImageIds,
       estimatedCostUsd: 0,
       settings: localRenderSettings
+    });
+    return reloadLocalTrack(params.parentLayerId);
+  }
+
+  if (isLocalApp && params.textToVideoProjectId && !params.inputTrackId) {
+    if (await isCloudProject(params.textToVideoProjectId)) {
+      const { data } = await backendApiClient.post<Layer>(
+        "/assets/add_render",
+        body
+      );
+      await refreshProjectAfterCloudRender(params.textToVideoProjectId);
+      return data;
+    }
+    const project = await getLocalDesktopApi().projects.get(
+      params.textToVideoProjectId
+    );
+    const context = resolveImageToVideoRenderContext([project], {
+      outputTrackId: params.parentLayerId
+    });
+    if (!context) throw new Error("The video project could not be found");
+    await submitCloudRender(backendCloudApi(), {
+      payload: body,
+      local: context,
+      model: requestedModel ?? "",
+      fps: params.fps,
+      frameRange: params.frameRange as [number, number],
+      onProgress
     });
     return reloadLocalTrack(params.parentLayerId);
   }

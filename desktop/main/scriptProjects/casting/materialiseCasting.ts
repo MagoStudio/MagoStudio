@@ -97,7 +97,8 @@ const shotSettings = (shot: CastShot, scriptVersion: number): JsonRecord => {
     tags: {
       characters: [...(shot.character_tokens ?? [])],
       environments: [...(shot.environment_tokens ?? [])],
-      props: [...(shot.prop_tokens ?? [])]
+      props: [...(shot.prop_tokens ?? [])],
+      ...(shot.crowd_tokens?.length ? { crowds: [...shot.crowd_tokens] } : {})
     },
     script_version: scriptVersion,
     atomic_duration_s: shot.duration_short_s ?? null,
@@ -179,6 +180,7 @@ export type MaterialisedCasting = {
     sequence_warnings: Array<{ key: unknown; warnings: string[] }>;
     planned_total_s: number | null;
     target_duration_s: number | null;
+    target_source?: "request" | "script";
     length_warning: string | null;
   };
 };
@@ -201,7 +203,22 @@ export const materialiseCasting = (input: {
   const scriptVersion = input.scriptVersion ?? 1;
   const normalized = normalizeCasting(input.casting);
   const breakdown = buildBreakdown(normalized, maxShots);
-  const targetDurationS = input.targetDurationS ?? null;
+  const statedLengths = normalized.sequences.map(
+    (sequence) => sequence.stated_duration_s
+  );
+  const explicitDuration = (input.casting as JsonRecord | undefined)
+    ?.stated_total_s;
+  const scriptDuration =
+    typeof explicitDuration === "number" && explicitDuration > 0
+      ? explicitDuration
+      : statedLengths.length &&
+          statedLengths.every(
+            (duration): duration is number =>
+              typeof duration === "number" && duration > 0
+          )
+        ? statedLengths.reduce((total, duration) => total + duration, 0)
+        : null;
+  const targetDurationS = input.targetDurationS ?? scriptDuration;
   let shots: CastShot[] = breakdown.shots;
   let sequenceWarnings: Array<{ key: unknown; warnings: string[] }> = [];
   let plannedTotalS: number | null = null;
@@ -243,7 +260,11 @@ export const materialiseCasting = (input: {
       const existing = keysByToken.get(token);
       if (existing) {
         existing.enabled = true;
-        for (const field of ["body_plan", "distinctive_features"]) {
+        for (const field of [
+          "body_plan",
+          "distinctive_features",
+          "estimated_headcount"
+        ]) {
           if (!(field in existing) && entity[field])
             existing[field] = entity[field];
         }
@@ -255,7 +276,7 @@ export const materialiseCasting = (input: {
         name: (textOf(entity.name) || token).slice(0, MAX_LAYER_NAME_LENGTH),
         kind: entity.kind ?? null,
         ...Object.fromEntries(
-          ["body_plan", "distinctive_features"]
+          ["body_plan", "distinctive_features", "estimated_headcount"]
             .filter((field) => entity[field])
             .map((field) => [field, entity[field]])
         ),
@@ -355,6 +376,9 @@ export const materialiseCasting = (input: {
       sequence_warnings: sequenceWarnings,
       planned_total_s: plannedTotalS,
       target_duration_s: targetDurationS,
+      ...(scriptDuration && input.targetDurationS == null
+        ? { target_source: "script" as const }
+        : {}),
       length_warning: lengthWarning(plannedTotalS, targetDurationS)
     }
   };

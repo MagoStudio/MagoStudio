@@ -1,4 +1,3 @@
-import { CloseButton } from "@components/CloseButton";
 import { Divider } from "@components/Divider";
 import { Icon } from "@components/Icon";
 import { IconActionButton } from "@components/IconActionButton";
@@ -14,9 +13,10 @@ import {
 } from "@domains/scriptProject/utils/isFocusMovingToDraftSavingAction";
 import { SheetImageVersionSettings } from "@domains/scriptProject/utils/readSheetImageVersionSettings";
 import { resolveSheetRenderBlockedReasonKey } from "@domains/scriptProject/utils/resolveSheetRenderBlockedReasonKey";
+import { useLibraryVoice } from "@domains/voiceLibrary/useVoiceDesign";
 import { buildVoiceSignatureFromStockVoice } from "@domains/voiceLibrary/utils/buildVoiceSignatureFromStockVoice";
 import { useDraftValue } from "@hooks/useDraftValue";
-import { SheetGroup, VoiceSignature } from "@schemas/scriptProject";
+import { SheetGroup, SheetImage, VoiceSignature } from "@schemas/scriptProject";
 import { StockVoice } from "@schemas/voiceLibrary";
 import { cn } from "@utils";
 import { useState } from "react";
@@ -25,6 +25,11 @@ import { useTranslation } from "react-i18next";
 import { AddImageDropTile } from "./AddImageDropTile";
 import { ChangedFieldsNote } from "./ChangedFieldsNote";
 import { CharacterVoiceCard } from "./CharacterVoiceCard";
+import {
+  CharacterVoiceDialogContent,
+  VoiceSourceMode
+} from "./CharacterVoiceDialogContent";
+import { CrowdHeadcountField } from "./CrowdHeadcountField";
 import { ElevenLabsVoiceLibrary } from "./ElevenLabsVoiceLibrary";
 import { RenderCostLabel, ScriptProjectRenderCost } from "./RenderCostLabel";
 import { RenderingBadge } from "./RenderingBadge";
@@ -34,14 +39,21 @@ import {
 } from "./SheetGroupReferences";
 import { SheetImageCard } from "./SheetImageCard";
 import { SheetImageInputsButton } from "./SheetImageInputsButton";
+import { resolveSheetImageFrameAspectClassName } from "./utils/resolveSheetImageFrameAspectClassName";
+import { VoiceDesignPanel } from "./VoiceDesignPanel";
+import { VoiceSamplePanel } from "./VoiceSamplePanel";
 
 const VOICE_DIALOG_MAX_WIDTH_PX = 720;
 
 type Props = {
+  isRunActive?: boolean;
   projectId?: string;
   timelineId?: string;
   group: SheetGroup;
   imageUrlsByAssetId: Map<string, SheetImageUrls>;
+  isProjectOutputLandscape: boolean;
+  isNewTagShownOnSheetImage: (image: SheetImage) => boolean;
+  onSheetImageViewed: (assetId: string) => void;
   isRendering: boolean;
   changedPaths: string[] | undefined;
   onPin: (assetId: string | null) => void;
@@ -51,6 +63,7 @@ type Props = {
     prompt?: string;
     referenceAssetIds?: string[] | null;
     referenceInstruction?: string | null;
+    headcount?: number | null;
   }) => void;
   onToggleEnabled: () => void;
   onRerender: (draft: {
@@ -61,7 +74,6 @@ type Props = {
     referenceInstruction: string;
   }) => void;
   onUploadReference: (file: File) => Promise<string | undefined>;
-  isRunActive: boolean;
   onUploadImage: (file: File) => void;
   onDescribeFromImage: (assetId: string) => void;
   describingAssetId?: string;
@@ -79,6 +91,9 @@ export const SheetGroupRow: React.FC<Props> = ({
   timelineId,
   group,
   imageUrlsByAssetId,
+  isProjectOutputLandscape,
+  isNewTagShownOnSheetImage,
+  onSheetImageViewed,
   isRendering,
   changedPaths,
   onPin,
@@ -113,8 +128,27 @@ export const SheetGroupRow: React.FC<Props> = ({
   const savedVoiceSignature = group.voice_signature ?? null;
   const [draftVoiceSignature, setDraftVoiceSignature] =
     useState<VoiceSignature | null>(null);
+  const savedLibraryVoiceAssetId =
+    savedVoiceSignature?.library_voice_asset_id ?? null;
+  const { data: savedLibraryVoice } = useLibraryVoice(
+    isVoiceDialogOpen ? savedLibraryVoiceAssetId : null
+  );
+  const voiceSourceModeBySavedVoiceSource: Partial<
+    Record<string, VoiceSourceMode>
+  > = {
+    designed: "design",
+    cloned: "sample"
+  };
+  const savedVoiceSourceMode =
+    voiceSourceModeBySavedVoiceSource[savedLibraryVoice?.source ?? ""] ??
+    "library";
+  const [pickedVoiceSourceMode, setPickedVoiceSourceMode] =
+    useState<VoiceSourceMode | null>(null);
+  const voiceSourceMode: VoiceSourceMode =
+    pickedVoiceSourceMode ?? savedVoiceSourceMode;
   const openVoiceDialog = () => {
     setDraftVoiceSignature(savedVoiceSignature);
+    setPickedVoiceSourceMode(null);
     setIsVoiceDialogOpen(true);
   };
   const chooseDraftStockVoice = (stockVoice: StockVoice) =>
@@ -179,12 +213,25 @@ export const SheetGroupRow: React.FC<Props> = ({
       JSON.stringify(reusedReferenceAssetIds) ===
         JSON.stringify(group.reference_asset_ids ?? []) &&
       reusedReferenceInstruction === (group.reference_instruction ?? "");
-    if (!areReusedReferencesAlreadySaved)
-      commitReferences(reusedReferenceAssetIds, reusedReferenceInstruction);
+    const isReusedCrowdHeadcountAlreadySaved =
+      group.kind !== "crowd" ||
+      versionSettings.crowdHeadcount === (group.headcount ?? null);
+    if (areReusedReferencesAlreadySaved && isReusedCrowdHeadcountAlreadySaved)
+      return;
+    onSaveFields({
+      ...(!areReusedReferencesAlreadySaved && {
+        referenceAssetIds: reusedReferenceAssetIds,
+        referenceInstruction: reusedReferenceAssetIds.length
+          ? reusedReferenceInstruction.trim()
+          : null
+      }),
+      ...(!isReusedCrowdHeadcountAlreadySaved && {
+        headcount: versionSettings.crowdHeadcount
+      })
+    });
   };
 
   const renderBlockedReasonKey = resolveSheetRenderBlockedReasonKey({
-    isRunActive,
     isUploadingReference
   });
 
@@ -207,6 +254,7 @@ export const SheetGroupRow: React.FC<Props> = ({
   const hasPinnedResultOrVoiceRow = !!pinnedImage || isCharacterVoiceAvailable;
   const hasPinnedResultAndVoice = !!pinnedImage && isCharacterVoiceAvailable;
   const hasOtherVersions = unpinnedImages.length > 0;
+  const doesSheetGroupFollowProjectFormat = group.kind === "environment";
   const renderSheetImageCard = (image: SheetGroup["images"][number]) => (
     <SheetImageCard
       key={image.asset_id}
@@ -214,6 +262,13 @@ export const SheetGroupRow: React.FC<Props> = ({
       imageUrls={imageUrlsByAssetId.get(image.asset_id)}
       isPinned={group.selected_asset_id === image.asset_id}
       isEffective={group.effective_asset_id === image.asset_id}
+      imageFrameAspectClassName={resolveSheetImageFrameAspectClassName({
+        isPinned: group.selected_asset_id === image.asset_id,
+        isProjectOutputLandscape,
+        doesSheetGroupFollowProjectFormat
+      })}
+      isNewTagShown={isNewTagShownOnSheetImage(image)}
+      onViewed={() => onSheetImageViewed(image.asset_id)}
       versionInputsButton={
         <SheetImageInputsButton
           image={image}
@@ -286,6 +341,16 @@ export const SheetGroupRow: React.FC<Props> = ({
         </div>
       )}
 
+      {group.kind === "crowd" && (
+        <CrowdHeadcountField
+          token={group.token}
+          headcount={group.headcount ?? null}
+          estimatedHeadcount={group.estimated_headcount?.size ?? null}
+          isDisabled={isBusy || !group.enabled}
+          onSave={(headcount) => onSaveFields({ headcount })}
+        />
+      )}
+
       {hasPinnedResultOrVoiceRow && (
         <div
           className={cn(
@@ -311,7 +376,12 @@ export const SheetGroupRow: React.FC<Props> = ({
           <Text component="h4" variant="xs" weight="semibold">
             {t("script_project.all_versions.label")}
           </Text>
-          <div className="grid grid-cols-2 gap-2">
+          <div
+            className={cn(
+              "grid gap-2",
+              isProjectOutputLandscape ? "grid-cols-3" : "grid-cols-4"
+            )}
+          >
             {unpinnedImages.map(renderSheetImageCard)}
           </div>
         </>
@@ -447,38 +517,48 @@ export const SheetGroupRow: React.FC<Props> = ({
           size={{ mode: "hug", maxWidthPx: VOICE_DIALOG_MAX_WIDTH_PX }}
           className="overflow-y-auto scrollbar-custom"
         >
-          <div
-            className="relative flex w-[720px] max-w-full flex-col gap-3 p-6"
-            data-testid={`sheet-group-voice-dialog-${group.token}`}
+          <CharacterVoiceDialogContent
+            characterName={group.name}
+            sheetGroupToken={group.token}
+            voiceSourceMode={voiceSourceMode}
+            isSaveVoiceButtonDisabled={!draftVoiceSignature}
+            onVoiceSourceModeChange={setPickedVoiceSourceMode}
+            onSaveVoice={saveDraftVoiceSignature}
+            onClose={() => setIsVoiceDialogOpen(false)}
           >
-            <div className="absolute right-4 top-4 z-10">
-              <CloseButton onPress={() => setIsVoiceDialogOpen(false)} />
-            </div>
-            <div className="flex flex-col gap-1 pr-10">
-              <Text component="h4" variant="lg" weight="semibold">
-                {t("script_project.voice.eleven_labs_library.title")}
-              </Text>
-              <Text variant="sm" color="glyph-secondary">
-                {group.name}
-              </Text>
-            </div>
-            <ElevenLabsVoiceLibrary
-              isDisabled={isBusy || !group.enabled || isRunActive}
-              selectedVoiceId={draftVoiceSignature?.voice_id ?? null}
-              onSelectStockVoice={chooseDraftStockVoice}
-            />
-            <div className="flex pb-2">
-              <MainButton
-                size="md"
-                colorScheme="primary"
-                isDisabled={!draftVoiceSignature}
-                onPress={saveDraftVoiceSignature}
-                data-testid={`sheet-group-save-voice-${group.token}`}
-              >
-                {t("script_project.voice.save_voice_button.label")}
-              </MainButton>
-            </div>
-          </div>
+            {voiceSourceMode === "library" && (
+              <ElevenLabsVoiceLibrary
+                isDisabled={isBusy || !group.enabled}
+                selectedStockVoice={
+                  draftVoiceSignature && {
+                    ...draftVoiceSignature,
+                    tags: draftVoiceSignature.tags ?? []
+                  }
+                }
+                onSelectStockVoice={chooseDraftStockVoice}
+              />
+            )}
+            {voiceSourceMode === "design" && (
+              <VoiceDesignPanel
+                characterName={group.name}
+                characterLayerId={group.layer_id}
+                defaultDescription={group.voice_profile ?? ""}
+                savedLibraryVoiceAssetId={savedLibraryVoiceAssetId}
+                selectedVoiceId={draftVoiceSignature?.voice_id ?? null}
+                isDisabled={isBusy || !group.enabled}
+                onChooseVoice={setDraftVoiceSignature}
+              />
+            )}
+            {voiceSourceMode === "sample" && (
+              <VoiceSamplePanel
+                characterName={group.name}
+                savedLibraryVoiceAssetId={savedLibraryVoiceAssetId}
+                selectedVoiceId={draftVoiceSignature?.voice_id ?? null}
+                isDisabled={isBusy || !group.enabled}
+                onChooseVoice={setDraftVoiceSignature}
+              />
+            )}
+          </CharacterVoiceDialogContent>
         </OverlayDialog>
       )}
     </div>

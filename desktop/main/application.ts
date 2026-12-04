@@ -105,7 +105,8 @@ const localScriptProjectService = new LocalScriptProjectService(
   () => librarySettings.getScriptTextModel(),
   (sourcePath, kind) => vlmService.describeEntityImage(sourcePath, kind),
   textModelBridge.run,
-  (input) => vlmService.evaluateShotVideo(input)
+  (input) => vlmService.evaluateShotVideo(input),
+  (prompt) => vlmService.estimateCrowdSize(prompt)
 );
 const localScriptChatService = new LocalScriptChatService(
   new ScriptChatMessageRepository(databaseManager),

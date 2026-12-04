@@ -18,6 +18,11 @@ export const imageAsset = {
   byId: (assetId: string | undefined) => ["imageAsset", assetId] as const
 };
 
+export const measuredImageSize = {
+  byUrl: (imageUrl: string | undefined) =>
+    ["measuredImageSize", imageUrl] as const
+};
+
 export const assetPrompt = {
   byId: (assetId: string | undefined) => ["assetPrompt", assetId] as const
 };

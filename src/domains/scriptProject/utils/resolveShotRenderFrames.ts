@@ -1,7 +1,6 @@
-import { VideoEngine } from "@models/video/types";
-
 import { ShotRenderEngine } from "../constants";
 
+import { isSeedance2_5ShotRenderEngine } from "./isSeedance2_5ShotRenderEngine";
 import { roundHalfToEven } from "./roundHalfToEven";
 import { SHOT_FPS, snapShotSecondsToFrames } from "./snapShotFrames";
 
@@ -22,7 +21,7 @@ export const resolveShotRenderFrames = ({
   const hasOwnDuration =
     typeof shotDurationSeconds === "number" && shotDurationSeconds > 0;
 
-  if (shotEngine === VideoEngine.seedance_2_5) {
+  if (isSeedance2_5ShotRenderEngine(shotEngine)) {
     const seconds = hasOwnDuration
       ? shotDurationSeconds
       : projectShotFrames / SHOT_FPS;

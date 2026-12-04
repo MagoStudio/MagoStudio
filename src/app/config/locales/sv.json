@@ -434,6 +434,10 @@
     "script_to_shots": {
       "label": "Mago Director",
       "description": "Gör en idé till ett manus, besätt rollerna och rendera varje scen."
+    },
+    "image": {
+      "label": "Generate image",
+      "description": "Generate an image from a prompt, or edit your own with any image model."
     }
   },
   "credits_menu": {
@@ -598,7 +602,8 @@
     }
   },
   "hints": {
-    "privacy_notice": "Mago använder inte ditt innehåll för att träna sina modeller. Dina videor är privata och delas inte utanför dina projekt."
+    "privacy_notice": "Mago använder inte ditt innehåll för att träna sina modeller. Dina videor är privata och delas inte utanför dina projekt.",
+    "pricing_promotional_notice": "All credits, plan prices, and generation costs are promotional and are subject to change."
   },
   "actions": {
     "open_mago": {
@@ -1045,6 +1050,12 @@
     },
     "toggle_presets_list": {
       "label": "Visa/dölj förinställningar"
+    },
+    "switch_on": {
+      "label": "On"
+    },
+    "switch_off": {
+      "label": "Off"
     }
   },
   "buttonTooltips": {
@@ -2005,6 +2016,9 @@
     "upload_button_file_corrupted": {
       "description": "Filen är skadad"
     },
+    "upload_button_too_many_images": {
+      "description": "Du kan lägga till högst {{max}} bilder i det här fältet."
+    },
     "upload_button_file_read_error": {
       "description": "Det gick inte att läsa filen. Filen kan vara för stor"
     },
@@ -2161,10 +2175,12 @@
       "description": "Den här modellen är inte tillgänglig i Relaxed mode"
     },
     "payment_flow_daily_limit_reached": {
+      "description": "Du har nått din dagliga gräns. Du kan fortfarande rendera med krediter.",
       "description_one": "Du har nått din dagliga gräns. Den återställs om {{count}} timme. Du kan fortfarande rendera med krediter",
       "description_other": "Du har nått din dagliga gräns. Den återställs om {{count}} timmar. Du kan fortfarande rendera med krediter"
     },
     "payment_flow_weekly_limit_reached": {
+      "description": "Du har nått din veckogräns. Du kan fortfarande rendera med krediter.",
       "description_one": "Du har nått din veckogräns. Den återställs om {{count}} timme. Du kan fortfarande rendera med krediter",
       "description_other": "Du har nått din veckogräns. Den återställs om {{count}} timmar. Du kan fortfarande rendera med krediter"
     },
@@ -2222,7 +2238,8 @@
       "description": "Du behöver krediter eller en prenumeration för att generera fler videor",
       "buy_credits": "Köp krediter",
       "try_relaxed": "Visa planer",
-      "enable_relaxed": "Aktivera Relaxed mode"
+      "enable_relaxed": "Aktivera Relaxed mode",
+      "see_plans": "See plans"
     },
     "timeline_hide_from_timeline": {
       "description": "Renderingen pågår. Vi kan dölja den från tidslinjen och ta bort den när processen är klar. Krediterna återbetalas dock inte"
@@ -2332,6 +2349,9 @@
     "share_project": {
       "description": "Du håller på att dela det här projektet med ditt team"
     },
+    "project_stats_failed": {
+      "description": "Det gick inte att ladda projektstatistiken."
+    },
     "no_stats_available": {
       "description": "Ingen statistik tillgänglig"
     },
@@ -2343,6 +2363,12 @@
     },
     "bulk_upload_complete_with_errors": {
       "description": "Uppladdningen slutfördes med fel – {{successCount}} av {{totalCount}} lyckades"
+    },
+    "paste_settings_from_another_project_type": {
+      "description": "These settings come from another type of project and can't be pasted here."
+    },
+    "upload_button_notification_audio_file_format": {
+      "description": "We don't support this file format yet. You can use MP3, WAV, M4A, FLAC or OGG"
     }
   },
   "bulk_upload": {
@@ -2883,7 +2909,9 @@
     },
     "generate_shots_button": {
       "label": "Generera",
-      "count": "({{count}})"
+      "count": "({{count}})",
+      "count_with_voices_one": "({{shots}} + voices for {{count}} scene)",
+      "count_with_voices_other": "({{shots}} + voices for {{count}} scenes)"
     },
     "generate_storyboards_button": {
       "label": "Generera",
@@ -3561,7 +3589,8 @@
     "new_entity_default_name": {
       "character": "Ny karaktär",
       "environment": "Ny miljö",
-      "prop": "Ny rekvisita"
+      "prop": "Ny rekvisita",
+      "crowd": "New Crowd"
     },
     "add_entity_token_taken": {
       "label": "Rollbesättningen har redan en entitet med det här namnet."
@@ -3658,7 +3687,95 @@
           "ariaLabel": "Röstens ålder"
         },
         "no_matching_voices": "Inga röster matchar de här filtren.",
-        "library_unavailable": "Röstbiblioteket är inte tillgängligt just nu. Försök igen senare."
+        "library_unavailable": "Röstbiblioteket är inte tillgängligt just nu. Försök igen senare.",
+        "neutral_voices": "Neutral",
+        "young_voices": "Young",
+        "middle_aged_voices": "Middle aged",
+        "old_voices": "Old",
+        "search_input": {
+          "ariaLabel": "Search voices",
+          "placeholder": "Search, e.g. raspy villain"
+        }
+      },
+      "source": {
+        "library": "Choose from the library",
+        "design": "Create",
+        "sample": "Upload a sample"
+      },
+      "sample": {
+        "label": "Voice samples",
+        "hint": "Recordings of one person speaking. At least {{minSeconds}} seconds of speech in total, up to {{maxSamples}} files.",
+        "drop_zone": {
+          "label": "Upload recordings",
+          "description": "MP3, WAV, M4A, FLAC or OGG"
+        },
+        "samples": {
+          "ariaLabel": "Voice samples"
+        },
+        "status": {
+          "uploading": "Uploading…",
+          "listening": "Listening…",
+          "speech": "{{seconds}} s of speech",
+          "several_speakers": "More than one person speaks in this file.",
+          "unreadable": "This file couldn't be read."
+        },
+        "play_sample_button": {
+          "ariaLabel": "Play {{fileName}}"
+        },
+        "remove_sample_button": {
+          "ariaLabel": "Remove {{fileName}}"
+        },
+        "speech_meter": {
+          "progress": "{{seconds}} s of {{neededSeconds}} s of speech",
+          "enough": "Enough speech to create the voice"
+        },
+        "consent": {
+          "label": "I have the right to use this voice, and the person speaking agreed to it being cloned."
+        },
+        "create_button": {
+          "label": "Create voice"
+        },
+        "cloned_voice": {
+          "title": "{{name}}'s voice",
+          "subtitle": "Cloned voice",
+          "ariaLabel": "Cloned voice"
+        },
+        "play_cloned_voice_button": {
+          "ariaLabel": "Play {{name}}'s voice"
+        },
+        "clone_refused": "The voice couldn't be created: {{reasons}}",
+        "request_failed": "The request failed. Try again.",
+        "library_unavailable": "The voice library is unavailable right now. Try again later."
+      },
+      "design": {
+        "description": {
+          "label": "Describe the voice",
+          "placeholder": "e.g. A warm, raspy old fisherman with a slow Irish lilt and a smile in his voice",
+          "hint": "{{min}}–{{max}} characters. Age, accent, tone and pace work best.",
+          "too_short": "The prompt is too short.",
+          "too_long": "The prompt is too long."
+        },
+        "enhance": {
+          "label": "Auto-improve prompt"
+        },
+        "generate_button": {
+          "label": "Generate voice"
+        },
+        "version": {
+          "label": "Version {{number}}",
+          "generating": "Generating, about 20 seconds…",
+          "failed": "These voices couldn't be generated: {{error}}"
+        },
+        "preview": {
+          "label": "Voice {{number}}"
+        },
+        "previews": {
+          "ariaLabel": "Generated voices"
+        },
+        "play_preview_button": {
+          "ariaLabel": "Play voice {{number}}"
+        },
+        "request_failed": "The request failed. Try again."
       }
     },
     "generate_asset_version_button": {
@@ -3712,6 +3829,203 @@
       "pika_flex_8_step": "Pika Flex · 8 steg",
       "minimax_turbo_4_step": "MiniMax Turbo · 4 steg (föråldrad)",
       "pdd_acc_8_step": "PDD Accelerator · 8 steg (föråldrad)"
+    },
+    "soundtrack": {
+      "duration": {
+        "exceeds_maximum": {
+          "label": "Music can last at most {{max}}. The last {{missing}} of the video will have no music."
+        }
+      },
+      "prompt": {
+        "char_count": {
+          "label": "{{count}} / {{max}}"
+        }
+      },
+      "tips_toggle": {
+        "show": "Show prompt tips",
+        "hide": "Hide prompt tips"
+      },
+      "tips": {
+        "five_things": "Decide five things: genre, mood, instruments, tempo (BPM) and era or production style. Weak: \"epic music\". Better: \"dark orchestral, 70 BPM, low strings and taiko, sparse, modern film score\".",
+        "unfolds": "Describe how it unfolds, in order: what starts, what comes in, when it drops out. You can use times like \"around 0:40\".",
+        "keep_out": "Say what to keep out: \"not: vocals, melody, triumphant brass\".",
+        "dialogue": "Leave space for dialogue: sparse and low under talking scenes, with no lead melody.",
+        "no_artists": "No artist names or copyrighted songs. Describe the style instead."
+      },
+      "enhance_failed": {
+        "label": "Could not enhance the music prompt. Try again."
+      },
+      "pin_failed": {
+        "label": "Could not change the soundtrack in use. Try again."
+      },
+      "delete_failed": {
+        "label": "Could not delete this soundtrack version. Try again."
+      },
+      "version_pending": {
+        "label": "Composing…"
+      },
+      "version_failed": {
+        "label": "Failed"
+      },
+      "none_option": {
+        "label": "No soundtrack"
+      },
+      "player": {
+        "ariaLabel": "Play soundtrack version {{number}}"
+      }
+    },
+    "post_download": {
+      "volume": {
+        "label": "Music volume"
+      }
+    },
+    "combined_video_waits_for_soundtrack": {
+      "label": "Combined video is available once the soundtrack is generated"
+    },
+    "download_combined_video": {
+      "label": "Combined video"
+    },
+    "download_separate_files": {
+      "label": "Separate files"
+    },
+    "soundtrack_download_button": {
+      "label": "Download soundtrack"
+    },
+    "soundtrack_lane_empty": {
+      "label": "No soundtrack yet"
+    },
+    "soundtrack_lane_generating": {
+      "label": "Generating soundtrack…"
+    },
+    "soundtrack_out_of_date": {
+      "label": "Out of date: the video length changed"
+    },
+    "soundtrack_delete_button": {
+      "label": "Delete soundtrack"
+    },
+    "soundtrack_delete_confirm": {
+      "description": "Delete soundtrack {{name}}? This cannot be undone."
+    },
+    "soundtrack_missing_at_video_end": {
+      "label": "No music for the last {{duration}}"
+    },
+    "soundtrack_versions_section": {
+      "title": "Versions",
+      "description": "Every generation is kept. Pin the version the video uses; unpin it to turn the music off."
+    },
+    "unpin_soundtrack_version_button": {
+      "label": "Unpin"
+    },
+    "soundtrack_version_length": {
+      "label": "Made for a {{length}} video"
+    },
+    "soundtrack_prompt_dialog": {
+      "title": "Soundtrack"
+    },
+    "soundtrack_prompt": {
+      "label": "Soundtrack prompt",
+      "placeholder": "Describe the music: mood, genre, instruments, tempo"
+    },
+    "soundtrack_no_visible_scenes": {
+      "label": "Add or show a scene first"
+    },
+    "generate_soundtrack_button": {
+      "label": "Generate soundtrack"
+    },
+    "regenerate_soundtrack_button": {
+      "label": "Regenerate soundtrack"
+    },
+    "soundtrack_generation_failed": {
+      "description": "Could not generate the soundtrack."
+    },
+    "soundtrack_insufficient_credits": {
+      "description": "Not enough credits to generate the soundtrack."
+    },
+    "soundtrack_edit_prompt_button": {
+      "label": "Edit prompt"
+    },
+    "soundtrack_prompt_refused": {
+      "description": "This prompt was refused. Prompts are usually refused when they name a real artist or song, quote song lyrics, or describe violent, hateful or sexual content. Edit it and generate again."
+    },
+    "shot_engine_unavailable": {
+      "description": "{{engine}} is unavailable right now. Please try again later."
+    },
+    "script_run_status": {
+      "reading": {
+        "label": "Reading the script…"
+      },
+      "planning": {
+        "label": "Planning assets and scenes…"
+      },
+      "creating": {
+        "label": "Creating assets and scenes…"
+      }
+    },
+    "section_crowd": {
+      "label": "Crowds"
+    },
+    "crowd_headcount_input": {
+      "label": "Headcount",
+      "placeholder": "Any",
+      "estimate_placeholder": "about {{count}}",
+      "hint": "Up to {{max}} are drawn one by one. Leave it empty to size the crowd from its description.",
+      "error": "Enter a whole number from {{min}} to {{max}}, or leave it empty."
+    },
+    "generate_price_short": {
+      "label": "cr. {{credits}}"
+    },
+    "regenerate_voices_button": {
+      "label": "Regenerate voices",
+      "count": "({{count}})"
+    },
+    "regenerate_voices_insufficient_credits": {
+      "description": "You don't have enough credits to regenerate voices. Top up and try again."
+    },
+    "sheet_render_model_gpt_image_2_6_t2i": {
+      "label": "GPT Image 2.6 Sunburst"
+    },
+    "shot_render_engine_input": {
+      "label": "Video model"
+    },
+    "shot_render_engine_minimax_reference": {
+      "label": "MiniMax basic"
+    },
+    "shot_render_engine_minimax_h3_max": {
+      "label": "MiniMax"
+    },
+    "shot_render_engine_seedance_2_5": {
+      "label": "Seedance 2.5 (deprecated)"
+    },
+    "shot_render_engine_runmux_seedance_2_5": {
+      "label": "Seedance 2.5"
+    },
+    "shot_render_engine_runmux_ark_seedance_2_5": {
+      "label": "Seedance 2.5 Ark"
+    },
+    "shot_render_engine_runmux_seedance_2_5_flash": {
+      "label": "Seedance 2.5 Flash"
+    },
+    "shot_render_engine_runmux_ark_seedance_2_5_flash": {
+      "label": "Seedance 2.5 Flash Ark"
+    },
+    "runmux_safe_mode_input": {
+      "label": "Safety",
+      "studio_plan_required_tooltip": "Subscribe to the Studio plan for NSFW generations"
+    },
+    "assets_settings_button": {
+      "ariaLabel": "Asset settings"
+    },
+    "script_settings_button": {
+      "ariaLabel": "Script settings"
+    },
+    "storyboard_settings_button": {
+      "ariaLabel": "Storyboard settings"
+    },
+    "scenes_settings_button": {
+      "ariaLabel": "Scene settings"
+    },
+    "regenerate_scene_voices_button": {
+      "label": "Regenerate voices"
     }
   },
   "bulk_rendering": {
@@ -4576,6 +4890,25 @@
     },
     "custom_moderation_and_safeguards": {
       "description": "Anpassad moderering och skyddsåtgärder"
+    },
+    "nsfw_generations": {
+      "description": "NSFW generations"
+    },
+    "cloud_storage": {
+      "description": "Cloud storage"
+    },
+    "unlimited_llms": {
+      "description": "Unlimited LLMs (chat bot, cast, …)"
+    },
+    "plan_credits_tooltip": {
+      "description": "{{credits}} credits ≈ {{videos}} videos (5 sec, 720p, 24fps)\n{{credits}} credits ≈ {{images}} images (GPT Image 2.6 Sunburst)"
+    },
+    "credits_card": {
+      "videos_one": "{{formattedCount}} video (5 seconds, 720p, 24fps)",
+      "videos_other": "{{formattedCount}} videos (5 seconds, 720p, 24fps)",
+      "images_one": "{{formattedCount}} image",
+      "images_other": "{{formattedCount}} images",
+      "price_per_second": "{{currency}}{{price}} per second"
     }
   },
   "modals": {
@@ -4713,6 +5046,11 @@
       },
       "image_style_reference": {
         "description": "Du kan använda upp till nio bilder för att ge mer sammanhang för stilen"
+      }
+    },
+    "gpt_image_2_6": {
+      "prompt": {
+        "tooltip": "Describe the edit you want to apply. Always renders at high quality with high reasoning."
       }
     }
   },
@@ -5865,5 +6203,129 @@
     "updateComfyUi": "Uppdatera ComfyUI",
     "speedup": "Accelerations-LoRA",
     "speedupChoices": "Accelerationsval"
+  },
+  "sidebar_credits": {
+    "open_credits_page": {
+      "label": "Open credits page"
+    }
+  },
+  "generate_video_page": {
+    "model_unavailable": "Videomodellen är inte tillgänglig i det här projektet. Välj en tillgänglig modell.",
+    "title": {
+      "label": "Generate video"
+    },
+    "home_card": {
+      "description": "Describe a shot and generate a video clip."
+    },
+    "model": {
+      "label": "Model"
+    },
+    "prompt": {
+      "label": "Prompt",
+      "placeholder": "Describe the shot: subject, action, camera, light.",
+      "default_value": "a serene, ethereal underwater portrait. Depict the woman floating weightlessly in crystal-clear, sunlit turquoise water, wearing a flowing, floor-length pink satin gown drifting around the woman. Surround the woman with floating pink, purple, and white roses scattered underwater and across the surface, maintaining a peaceful, joyful expression on the woman's face as bright sunbeams filter through the water."
+    },
+    "resolution": {
+      "label": "Resolution"
+    },
+    "duration": {
+      "label": "Duration",
+      "option": {
+        "label": "{{seconds}} s"
+      }
+    },
+    "aspect_ratio": {
+      "label": "Aspect ratio"
+    },
+    "reference_images": {
+      "minimax_required": "Add at least one reference image to generate with MiniMax H3 Max.",
+      "tag_out_of_range": "Use @Image1 through @Image{{maxReferenceImageCount}} instead of @Image{{slot}}",
+      "tag_without_image": "Please add @Image{{slot}} or remove it from your prompt",
+      "image_without_tag": "Add @Image{{slot}} to your prompt or remove the image",
+      "label": "Reference (up to {{maxReferenceImageCount}} images)",
+      "tooltip": "Scenery, style or atmosphere references"
+    },
+    "generate": {
+      "label": "Generate",
+      "ariaLabel": "Generate the video"
+    },
+    "not_enough_credits": {
+      "description": "You need more credits to generate this video."
+    },
+    "projects": {
+      "create_video": {
+        "label": "Create a video"
+      },
+      "videos_count": {
+        "label": "{{count}} video",
+        "label_other": "{{count}} videos",
+        "label_one": "{{count}} video"
+      }
+    },
+    "empty_state": {
+      "description": "Describe your shot and press Generate. Your video shows up here."
+    }
+  },
+  "image_project": {
+    "cloud_render_pending": {
+      "description": "Mago kontrollerar fortfarande om den föregående bildrenderingen skickades. Om du startar en ny rendering kan fler krediter användas.",
+      "start_another": "Starta en ny rendering"
+    },
+    "too_many_local_inputs": "Använd högst {{count}} bilder totalt, inklusive bilden som ska redigeras.",
+    "images_count": {
+      "label": "{{count}} image",
+      "label_other": "{{count}} images",
+      "label_one": "{{count}} bild"
+    },
+    "new_project_name": {
+      "label": "Untitled"
+    },
+    "settings_tabs": {
+      "create": {
+        "label": "Create"
+      },
+      "edit": {
+        "label": "Edit"
+      }
+    },
+    "image_to_edit": {
+      "label": "Image to edit",
+      "tooltip": "Add the image you want to change. Your prompt describes the edit.",
+      "upload_text": "Drag and drop or click to upload an image"
+    },
+    "aspect_ratio": {
+      "label": "Aspect ratio",
+      "auto": {
+        "label": "Auto"
+      },
+      "edit_tooltip": "Auto keeps the shape of the image to edit. Pick a ratio to change it, for example to extend the image."
+    },
+    "result": {
+      "edit_this_image": {
+        "label": "Edit this image"
+      },
+      "reuse_settings": {
+        "label": "Re-use settings"
+      }
+    },
+    "generate_failed": {
+      "label": "Couldn't start the image. Try again."
+    },
+    "rename_failed": {
+      "label": "Couldn't rename the project to \"{{projectName}}\"."
+    },
+    "image_to_edit_required": {
+      "label": "Add an image to edit. To create a new image, use the Create tab."
+    },
+    "image_to_edit_size_unreadable": {
+      "label": "Couldn't read the size of the image to edit. Pick an aspect ratio instead of Auto."
+    },
+    "input_image_required": {
+      "label": "{{modelName}} needs an image. Add an image to edit or a style reference."
+    },
+    "empty_state": {
+      "title": "No images yet",
+      "guidance": "Write a prompt to generate an image, or add an image to edit. Try one of these examples:"
+    }
   }
 }

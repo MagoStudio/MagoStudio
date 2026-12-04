@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   SCRIPT_TO_SHOTS_PROJECT_TYPE
 } from "../constants";
 
@@ -49,10 +51,21 @@ describe("doesProjectUseRetiredShotRenderEngine", () => {
     ).toBe(false);
   });
 
-  it("leaves a script project on Seedance 2.5 alone", () => {
+  it("flags a script project stored on the retired fal Seedance 2.5 engine", () => {
     expect(
       doesProjectUseRetiredShotRenderEngine(
         scriptProjectWithShotEngine(VideoEngine.seedance_2_5)
+      )
+    ).toBe(true);
+  });
+
+  it.each([
+    RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+    RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE
+  ])("leaves a script project on %s alone", (shotEngine) => {
+    expect(
+      doesProjectUseRetiredShotRenderEngine(
+        scriptProjectWithShotEngine(shotEngine)
       )
     ).toBe(false);
   });

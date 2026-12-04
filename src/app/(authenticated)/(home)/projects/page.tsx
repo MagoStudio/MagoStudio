@@ -1,15 +1,22 @@
 "use client";
 
+import { ROUTES } from "@config/constants";
 import { resolveProjectTypeFromSearchParam } from "@domains/project/utils/resolveProjectTypeFromSearchParam";
+import { TEXT_TO_VIDEO_PROJECT_TYPE } from "@domains/scriptProject/constants";
 import { ProjectsOfTypeCardGrid } from "@home/projects/components/ProjectsOfTypeCardGrid";
 import { ProjectsOfTypeFolderTree } from "@home/projects/components/ProjectsOfTypeFolderTree";
-import { useSearchParams } from "next/navigation";
+import { redirect, useSearchParams } from "next/navigation";
 
 export default function ProjectsByTypePage() {
   const searchParams = useSearchParams();
   const projectType = resolveProjectTypeFromSearchParam(
     searchParams.get("type")
   );
+
+  if (projectType === TEXT_TO_VIDEO_PROJECT_TYPE) {
+    redirect(ROUTES.GENERATE_VIDEO_PROJECTS);
+  }
+
   const listsProjectsAsFolderTree = projectType === "timeline";
 
   return (

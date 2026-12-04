@@ -38,7 +38,12 @@ import { requireTrustedSender } from "./trustedSender";
  * the bridge.
  */
 
-const KINDS: CloudLinkKind[] = ["project", "timeline", "asset"];
+const KINDS: CloudLinkKind[] = [
+  "project",
+  "timeline",
+  "asset",
+  "image-render-submission"
+];
 
 const requireKind = (value: unknown): CloudLinkKind => {
   if (typeof value !== "string" || !KINDS.includes(value as CloudLinkKind)) {
@@ -296,7 +301,10 @@ export const registerCloudHandlers = (options: {
     }
     return renderSubmits.register({
       outputTrackId: requireId(value.outputTrackId, "outputTrackId"),
-      sourceAssetId: requireId(value.sourceAssetId, "sourceAssetId"),
+      sourceAssetId:
+        value.sourceAssetId === undefined
+          ? undefined
+          : requireId(value.sourceAssetId, "sourceAssetId"),
       model: requireId(value.model, "model"),
       frameRange: [range[0] as number, range[1] as number],
       fps,
@@ -334,7 +342,10 @@ export const registerCloudHandlers = (options: {
       return renderSubmits.registerImage({
         projectId: requireId(value.projectId, "projectId"),
         shotId: requireId(value.shotId, "shotId"),
-        sourceAssetId: requireId(value.sourceAssetId, "sourceAssetId"),
+        sourceAssetId:
+          value.sourceAssetId === undefined
+            ? undefined
+            : requireId(value.sourceAssetId, "sourceAssetId"),
         model: requireId(value.model, "model"),
         frame,
         name: requireId(value.name, "name"),

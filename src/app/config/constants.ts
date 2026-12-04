@@ -5,8 +5,6 @@ const LANDSCAPE_WIDTH = 1024;
 const LANDSCAPE_HEIGHT = 512;
 
 export const PRICE_CENTS_DIVISOR = 100;
-export const MAX_CREDITS_MODE = 2000;
-export const CREDIT_MODE_SIMULTANEOUS_VIDEO_RENDERS = 5;
 
 export const CREDITS_PER_SECOND = 1;
 
@@ -25,7 +23,10 @@ export const ROUTES = {
   PROJECT: "/project/",
   PROJECT_TIMELINE: "/project-timeline/",
   SCRIPT_PROJECT: "/script-project",
+  IMAGE_PROJECT: "/image-project",
   PROJECTS_BY_TYPE: "/projects/",
+  GENERATE_VIDEO: "/generate-video/",
+  GENERATE_VIDEO_PROJECTS: "/generate-video/projects/",
   PLAN: "/plan/",
   ONBOARDING: "/onboarding/"
 };

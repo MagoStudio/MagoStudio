@@ -1,4 +1,5 @@
 import { PERCENTAGE_MULTIPLIER } from "@constants";
+import { useIsSelectedProjectATextToVideoProject } from "@domains/project/useIsSelectedProjectATextToVideoProject";
 import { CropCorner } from "@domains/renders/utils/cropRect";
 import { getInputVideoDimensions } from "@domains/renders/utils/getInputVideoDimensions";
 import { isCropCapableEngine } from "@domains/renders/utils/isCropCapableEngine";
@@ -32,6 +33,8 @@ interface CropOverlayProps {
 export const CropOverlay: React.FC<CropOverlayProps> = ({ selectedTrack }) => {
   const contentBoxRef = useRef<HTMLDivElement>(null);
   const { crop, isCropToolActive, setCrop } = useShotCrop();
+  const isSelectedProjectATextToVideoProject =
+    useIsSelectedProjectATextToVideoProject();
   const { selectedModelAtom } = useRenderSettingsAtoms();
   const selectedModel = useAtomValue(selectedModelAtom);
   const viewport = useAtomValue(viewportPanZoomAtom);
@@ -50,6 +53,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({ selectedTrack }) => {
   });
 
   const shouldRender =
+    !isSelectedProjectATextToVideoProject &&
     isCropToolActive &&
     !!crop &&
     isCropCapableEngine(selectedModel.name) &&

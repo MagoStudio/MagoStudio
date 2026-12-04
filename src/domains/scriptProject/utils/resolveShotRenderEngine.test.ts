@@ -25,9 +25,9 @@ describe("resolveShotRenderEngine", () => {
       );
     }
   );
-  it("keeps selectable cloud engines", () => {
+  it("migrates the retired Seedance cloud engine", () => {
     expect(resolveShotRenderEngine("seedance_2_5", "cloud")).toBe(
-      "seedance_2_5"
+      "runmux_seedance_2_5"
     );
   });
 });

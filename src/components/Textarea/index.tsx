@@ -110,8 +110,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, Props>(
             "py-1.5 px-2 w-full outline-0 outline-offset-0 text-sm font-normal",
             "appearance-none relative flex items-center h-9 min-w-0 rounded border border-element-primary bg-element-primary text-glyph-secondary",
             "placeholder:text-glyph-tertiary",
-            "hover:border-transparent hover:outline-1 hover:outline-glyph-action-main hover:-outline-offset-0 hover:text-glyph-primary",
-            "focus-visible:border-transparent focus-visible:outline-1 focus-visible:outline-glyph-action-main focus-visible:-outline-offset-0 focus-visible:text-glyph-primary",
+            "hover:text-glyph-primary",
+            "focus-visible:border-transparent focus-visible:outline-1 focus-visible:outline-glyph-stroke-2 focus-visible:-outline-offset-0 focus-visible:text-glyph-primary",
             "scrollbar-custom",
             autoResize && "overflow-y-hidden",
             isVerticallyResizable

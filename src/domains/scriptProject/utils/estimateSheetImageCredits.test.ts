@@ -9,14 +9,31 @@ const SMALLEST_SCRIPT_PROJECT_SIZE = buildOutputSize("1:1", "768p");
 describe("estimateSheetImageCredits", () => {
   it("prices every model, so switching the dropdown never blanks the estimate", () => {
     for (const renderModel of [
+      "gpt_image_2_6_t2i",
       "seedream_5_pro_t2i",
-      "gpt_image_2_t2i",
       "nanobanana_2_t2i"
     ] as const) {
       expect(
         estimateSheetImageCredits(renderModel, LARGEST_SCRIPT_PROJECT_SIZE)
       ).toBeGreaterThan(0);
     }
+  });
+
+  describe("gpt_image_2_6_t2i", () => {
+    it.each([
+      [[1088, 1928]],
+      [[1024, 1024]],
+      [[1448, 1448]],
+      [LARGEST_SCRIPT_PROJECT_SIZE],
+      [SMALLEST_SCRIPT_PROJECT_SIZE]
+    ] as [[number, number]][])(
+      "charges a flat 190 at %o, since the backend always renders 2 MP",
+      (outputSize) => {
+        expect(estimateSheetImageCredits("gpt_image_2_6_t2i", outputSize)).toBe(
+          190
+        );
+      }
+    );
   });
 
   describe("seedream_5_pro_t2i", () => {
@@ -39,29 +56,6 @@ describe("estimateSheetImageCredits", () => {
           LARGEST_SCRIPT_PROJECT_SIZE
         )
       ).toBe(60);
-    });
-  });
-
-  describe("gpt_image_2_t2i", () => {
-    it("quotes the high-quality standard tier, which is what an absent quality bills", () => {
-      expect(estimateSheetImageCredits("gpt_image_2_t2i", [2560, 1440])).toBe(
-        190
-      );
-    });
-
-    it("quotes the larger tier above a 2560x1440 area", () => {
-      expect(estimateSheetImageCredits("gpt_image_2_t2i", [3840, 2160])).toBe(
-        344
-      );
-    });
-
-    it("stays on the standard tier for every size a script project can produce", () => {
-      expect(
-        estimateSheetImageCredits(
-          "gpt_image_2_t2i",
-          LARGEST_SCRIPT_PROJECT_SIZE
-        )
-      ).toBe(190);
     });
   });
 

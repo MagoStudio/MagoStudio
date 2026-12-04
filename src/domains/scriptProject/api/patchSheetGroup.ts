@@ -18,6 +18,7 @@ export type EditSheetGroupRequest = {
   bodyPlan?: "upright" | "four_legged" | null;
   referenceAssetIds?: string[] | null;
   referenceInstruction?: string | null;
+  headcount?: number | null;
 };
 
 export const patchSheetGroup = async ({
@@ -30,7 +31,8 @@ export const patchSheetGroup = async ({
   enabled,
   bodyPlan,
   referenceAssetIds,
-  referenceInstruction
+  referenceInstruction,
+  headcount
 }: EditSheetGroupRequest): Promise<SheetGroup> => {
   const response = await backendApiClient.patch(
     `/timelines/${timelineId}/sheets/${encodeURIComponent(token)}/edit`,
@@ -48,7 +50,8 @@ export const patchSheetGroup = async ({
         : { reference_asset_ids: referenceAssetIds }),
       ...(referenceInstruction === undefined
         ? {}
-        : { reference_instruction: referenceInstruction })
+        : { reference_instruction: referenceInstruction }),
+      ...(headcount === undefined ? {} : { headcount })
     }
   );
   return SheetGroupSchema.parse(response.data);

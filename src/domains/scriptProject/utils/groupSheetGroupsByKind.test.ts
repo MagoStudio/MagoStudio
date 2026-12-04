@@ -49,6 +49,20 @@ describe("groupSheetGroupsByKind", () => {
     ]);
   });
 
+  it("puts crowds right after characters", () => {
+    const sections = groupSheetGroupsByKind([
+      sheetGroup("rifle", "prop", 0),
+      sheetGroup("audience", "crowd", 1),
+      sheetGroup("sergeant", "character", 2)
+    ]);
+
+    expect(sections.map((section) => section.kind)).toEqual([
+      "character",
+      "crowd",
+      "prop"
+    ]);
+  });
+
   it("omits a section with no rows", () => {
     const sections = groupSheetGroupsByKind([
       sheetGroup("sergeant", "character", 0)

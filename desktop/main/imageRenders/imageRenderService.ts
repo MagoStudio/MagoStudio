@@ -12,6 +12,7 @@ import type {
   LocalQueueItem,
   LocalVideoRenderInput
 } from "../../shared/contracts";
+import { assertLocalImageEditInputCount } from "../../shared/localImageEditInputs";
 import type { ComfyLivePrompt } from "../comfy/ComfyProgressMonitor";
 import {
   comfyProgressMonitorFor,
@@ -35,6 +36,11 @@ import {
 } from "../libraryHealth";
 import { doesVideoHaveAudioStream } from "../media/doesVideoHaveAudioStream";
 import { validateVideo } from "../media/validateVideo";
+import {
+  ComfyScriptProjectClient,
+  isLocalScriptImageModel,
+  type LocalScriptImageModel
+} from "../scriptProjects/comfyScriptProjectClient";
 import {
   atomicWriteFile,
   atomicCopyFile,
@@ -487,13 +493,12 @@ export class ImageRenderService {
         input.model,
         input.settings
       );
-      if (input.referenceImageIds.length > 2)
-        throw new Error("Qwen Image Edit supports up to two reference images");
-    } else {
+    } else if (!isLocalScriptImageModel(input.model)) {
       throw new Error(
         "This model requires Mago Cloud. Personal fal.ai keys are no longer supported."
       );
     }
+    assertLocalImageEditInputCount(input.referenceImageIds.length + 1);
     const root = await this.requireLibraryRoot();
     const jobId = randomUUID();
     const jobDirectory = path.join(root, "renders", "images", jobId);
@@ -651,38 +656,34 @@ export class ImageRenderService {
         `Wan VACE renders must be at least ${WAN_VACE_MIN_FRAMES} frames`
       );
     }
-    const { inputTrackId } = input;
-    if (!inputTrackId) throw new Error("The input track has no video clip");
     const database = this.manager.get();
-    const [[outputTrack], [inputTrack]] = await Promise.all([
-      database
-        .select()
-        .from(tracks)
-        .where(eq(tracks.id, input.outputTrackId))
-        .limit(1),
-      database.select().from(tracks).where(eq(tracks.id, inputTrackId)).limit(1)
-    ]);
-    if (
-      !outputTrack ||
-      !inputTrack ||
-      outputTrack.shotId !== inputTrack.shotId
-    ) {
-      throw new Error("Local render tracks are unavailable");
+    const [outputTrack] = await database
+      .select()
+      .from(tracks)
+      .where(eq(tracks.id, input.outputTrackId))
+      .limit(1);
+    if (!outputTrack) throw new Error("Local render track is unavailable");
+    const { inputTrackId } = input;
+    const source = inputTrackId
+      ? await this.getVideoSource(inputTrackId, outputTrack.shotId)
+      : undefined;
+    if (!source) {
+      const [project] = await database
+        .select({ settingsJson: projects.settingsJson })
+        .from(projects)
+        .where(eq(projects.id, outputTrack.projectId))
+        .limit(1);
+      if (
+        input.model !== "minimax_h3_local" ||
+        !project ||
+        parseJson<Record<string, unknown>>(project.settingsJson).type !==
+          "text_to_video"
+      ) {
+        throw new Error("The input track has no video clip");
+      }
     }
-    const [sourceClip] = await database
-      .select()
-      .from(clips)
-      .where(eq(clips.trackId, inputTrackId))
-      .limit(1);
-    if (!sourceClip) throw new Error("The input track has no video clip");
-    const [sourceAsset] = await database
-      .select()
-      .from(assets)
-      .where(eq(assets.id, sourceClip.assetId))
-      .limit(1);
-    if (!sourceAsset || sourceAsset.type === "image")
-      throw new Error("The input track has no local video");
-
+    const sourceAsset = source?.asset;
+    const sourceClip = source?.clip;
     const root = await this.requireLibraryRoot();
     const jobId = randomUUID();
     const assetId = randomUUID();
@@ -699,20 +700,22 @@ export class ImageRenderService {
     const durationMs = Math.round((inputFrameCount / input.fps) * 1000);
     const settingsWidth = input.settings.width;
     const settingsHeight = input.settings.height;
-    const croppedRender = planSettingsCrop(input.settings, [
-      sourceAsset.width ?? 0,
-      sourceAsset.height ?? 0
-    ]);
+    const croppedRender = sourceAsset
+      ? planSettingsCrop(input.settings, [
+          sourceAsset.width ?? 0,
+          sourceAsset.height ?? 0
+        ])
+      : undefined;
     const requestedOutputWidth = croppedRender
       ? croppedRender.plan.requested.w
       : typeof settingsWidth === "number" && Number.isFinite(settingsWidth)
         ? settingsWidth
-        : sourceAsset.width;
+        : (sourceAsset?.width ?? null);
     const requestedOutputHeight = croppedRender
       ? croppedRender.plan.requested.h
       : typeof settingsHeight === "number" && Number.isFinite(settingsHeight)
         ? settingsHeight
-        : sourceAsset.height;
+        : (sourceAsset?.height ?? null);
     const isMiniMaxH3Render = input.model === "minimax_h3_local";
     const outputWidth =
       isMiniMaxH3Render && typeof requestedOutputWidth === "number"
@@ -723,10 +726,11 @@ export class ImageRenderService {
         ? clampMiniMaxH3Dimension(requestedOutputHeight)
         : requestedOutputHeight;
     const sourceStartSeconds =
-      (sourceClip.trimStart ?? 0) / 1000 +
+      (sourceClip?.trimStart ?? 0) / 1000 +
       Math.max(
         0,
-        input.frameRange[0] / input.fps - sourceClip.timelineOffset / 1000
+        input.frameRange[0] / input.fps -
+          (sourceClip?.timelineOffset ?? 0) / 1000
       );
     const now = new Date();
     const storedRequest: StoredVideoRequest = {
@@ -734,12 +738,12 @@ export class ImageRenderService {
       kind: "video",
       projectId: outputTrack.projectId,
       shotId: outputTrack.shotId,
-      sourceAssetId: sourceAsset.id,
-      sourcePath: sourceAsset.sourcePath,
+      sourceAssetId: sourceAsset?.id ?? "",
+      sourcePath: sourceAsset?.sourcePath ?? "",
       sourceStartSeconds,
       sourceEndSeconds: sourceStartSeconds + inputFrameCount / input.fps,
       sourceThumbnailRelativePath:
-        sourceAsset.thumbnailRelativePath ?? undefined,
+        sourceAsset?.thumbnailRelativePath ?? undefined,
       name: outputTrack.name,
       inputRelativePath,
       inputCrop: croppedRender?.plan.inputCrop ?? undefined,
@@ -778,7 +782,7 @@ export class ImageRenderService {
         dataJson: JSON.stringify({
           status: "created",
           settings: input.settings,
-          source: sourceAsset.id,
+          ...(sourceAsset ? { source: sourceAsset.id } : {}),
           frame_range: input.frameRange,
           ...(croppedRender
             ? {
@@ -814,6 +818,30 @@ export class ImageRenderService {
     });
     this.scheduleKick();
     return { jobId };
+  }
+
+  private async getVideoSource(inputTrackId: string, shotId: string) {
+    const database = this.manager.get();
+    const [inputTrack] = await database
+      .select()
+      .from(tracks)
+      .where(and(eq(tracks.id, inputTrackId), eq(tracks.shotId, shotId)))
+      .limit(1);
+    if (!inputTrack) throw new Error("Local render tracks are unavailable");
+    const [clip] = await database
+      .select()
+      .from(clips)
+      .where(eq(clips.trackId, inputTrackId))
+      .limit(1);
+    if (!clip) throw new Error("The input track has no video clip");
+    const [asset] = await database
+      .select()
+      .from(assets)
+      .where(eq(assets.id, clip.assetId))
+      .limit(1);
+    if (!asset || asset.type === "image")
+      throw new Error("The input track has no local video");
+    return { asset, clip };
   }
 
   async listQueue(): Promise<LocalQueueItem[]> {
@@ -946,22 +974,42 @@ export class ImageRenderService {
 
   async cancel(jobId: string): Promise<void> {
     const database = this.manager.get();
-    const [job] = await database
+    const [activeJob] = await database
       .select()
       .from(imageRenderJobs)
       .where(eq(imageRenderJobs.id, jobId))
       .limit(1);
-    if (!job || !ACTIVE_STATUSES.includes(job.status)) return;
+    if (!activeJob || !ACTIVE_STATUSES.includes(activeJob.status)) return;
+    const isDirectorImage = isLocalScriptImageModel(activeJob.model);
+    const job = isDirectorImage
+      ? await this.finishWithStatus(
+          jobId,
+          activeJob.assetId,
+          activeJob.clipId,
+          "CANCELLED",
+          "cancelled",
+          undefined,
+          true
+        )
+      : activeJob;
+    if (!job) return;
     if (job.providerRequestId) {
       try {
         const request = parseJson<StoredRequest>(job.requestJson);
-        if (isComfyRenderModel(job.model)) {
+        if (
+          isComfyRenderModel(job.model) ||
+          isLocalScriptImageModel(job.model)
+        ) {
           const storedComfyEndpoint =
             "comfyEndpoint" in request ? request.comfyEndpoint : undefined;
           const endpoint = storedComfyEndpoint
             ? storedComfyEndpoint
             : await this.getComfyEndpoint();
-          if (job.model === "wan_animate_2_2")
+          if (isLocalScriptImageModel(job.model))
+            await new ComfyScriptProjectClient(endpoint).cancelImage(
+              job.providerRequestId
+            );
+          else if (job.model === "wan_animate_2_2")
             await new ComfyWanAnimateClient(endpoint).cancel(
               job.providerRequestId
             );
@@ -990,19 +1038,20 @@ export class ImageRenderService {
         }
       } catch (error) {
         console.warn(
-          "Unable to cancel provider request; marking it cancelled locally",
+          "Unable to cancel provider request after marking it cancelled locally",
           error
         );
       }
     }
     this.comfyStatusCheckedAtByJobId.delete(job.id);
-    await this.finishWithStatus(
-      job.id,
-      job.assetId,
-      job.clipId,
-      "CANCELLED",
-      "cancelled"
-    );
+    if (!isDirectorImage)
+      await this.finishWithStatus(
+        job.id,
+        job.assetId,
+        job.clipId,
+        "CANCELLED",
+        "cancelled"
+      );
   }
 
   async markInteracted(jobId: string): Promise<void> {
@@ -1041,7 +1090,8 @@ export class ImageRenderService {
               (error as NodeJS.ErrnoException).code ?? ""
             );
           if (
-            isComfyRenderModel(job.model) &&
+            (isComfyRenderModel(job.model) ||
+              isLocalScriptImageModel(job.model)) &&
             job.providerRequestId &&
             !permanent
           ) {
@@ -1061,7 +1111,8 @@ export class ImageRenderService {
             job.clipId,
             "ERROR",
             "failed",
-            message
+            message,
+            true
           );
         }
       }
@@ -1075,6 +1126,10 @@ export class ImageRenderService {
     job: typeof imageRenderJobs.$inferSelect
   ): Promise<void> {
     readRenderRequest(job.requestJson);
+    if (isLocalScriptImageModel(job.model)) {
+      await this.processComfyDirectorImage(job, job.model);
+      return;
+    }
     if (job.model === "qwen") {
       await this.processComfyQwen(job);
       return;
@@ -1105,6 +1160,70 @@ export class ImageRenderService {
     }
     throw new Error(
       "This saved render used a personal fal.ai key. Submit a new render through Mago Cloud."
+    );
+  }
+
+  private async processComfyDirectorImage(
+    job: typeof imageRenderJobs.$inferSelect,
+    model: LocalScriptImageModel
+  ): Promise<void> {
+    const request = parseJson<StoredImageRequest>(job.requestJson);
+    const endpoint = request.comfyEndpoint ?? (await this.getComfyEndpoint());
+    const client = new ComfyScriptProjectClient(endpoint);
+    if (!job.providerRequestId) {
+      const sourceAssetId = request.sourceAssetId;
+      const referenceImageIds = request.referenceImageIds ?? [];
+      assertLocalImageEditInputCount(referenceImageIds.length + 1);
+      const width = Number(request.settings.width);
+      const height = Number(request.settings.height);
+      const prompt = readStringSetting(request.settings.prompt);
+      const promptId = sourceAssetId
+        ? await client.submitImageEdit({
+            model,
+            sourcePath: await this.assetPath(sourceAssetId),
+            referencePaths: await Promise.all(
+              referenceImageIds.map((id) => this.assetPath(id))
+            ),
+            prompt,
+            outputSize: [width, height]
+          })
+        : await client.submitImage({ model, prompt, width, height });
+      const now = new Date();
+      const saved = await this.manager.transaction(async (database) => {
+        const [updatedJob] = await database
+          .update(imageRenderJobs)
+          .set({
+            providerRequestId: promptId,
+            status: "INQUEUE",
+            progress: QUEUED_PROGRESS,
+            requestJson: JSON.stringify({
+              ...request,
+              comfyEndpoint: endpoint
+            }),
+            startedAt: now,
+            updatedAt: now
+          })
+          .where(
+            and(
+              eq(imageRenderJobs.id, job.id),
+              eq(imageRenderJobs.status, "PENDING")
+            )
+          )
+          .returning({ id: imageRenderJobs.id });
+        if (!updatedJob) return false;
+        await database
+          .update(assets)
+          .set({ status: "INQUEUE", updatedAt: now })
+          .where(eq(assets.id, job.assetId));
+        return true;
+      });
+      if (!saved) await client.cancelImage(promptId);
+      return;
+    }
+
+    const promptId = job.providerRequestId;
+    await this.pollComfyImage(job, promptId, endpoint, () =>
+      client.pollImage(promptId, model, !!request.sourceAssetId)
     );
   }
 
@@ -1167,9 +1286,18 @@ export class ImageRenderService {
       return;
     }
     const promptId = job.providerRequestId;
-    const result = await this.readComfyJobResult(job, promptId, endpoint, () =>
+    await this.pollComfyImage(job, promptId, endpoint, () =>
       client.poll(promptId)
     );
+  }
+
+  private async pollComfyImage(
+    job: typeof imageRenderJobs.$inferSelect,
+    promptId: string,
+    endpoint: string,
+    poll: () => Promise<ComfyPollResult>
+  ): Promise<void> {
+    const result = await this.readComfyJobResult(job, promptId, endpoint, poll);
     if (result.state === "finished") {
       await this.completeImageBytes(job, result.bytes, "ComfyUI");
       return;
@@ -1181,7 +1309,8 @@ export class ImageRenderService {
         job.clipId,
         "ERROR",
         "failed",
-        result.message
+        result.message,
+        true
       );
       return;
     }
@@ -1805,7 +1934,11 @@ export class ImageRenderService {
   private liveComfyPrompt(
     job: typeof imageRenderJobs.$inferSelect
   ): ComfyLivePrompt | null {
-    if (!isComfyRenderModel(job.model) || !job.providerRequestId) return null;
+    if (
+      (!isComfyRenderModel(job.model) && !isLocalScriptImageModel(job.model)) ||
+      !job.providerRequestId
+    )
+      return null;
     const { comfyEndpoint } = parseJson<{ comfyEndpoint?: string }>(
       job.requestJson
     );
@@ -1822,26 +1955,30 @@ export class ImageRenderService {
     const endpoint = request.comfyEndpoint ?? (await this.getComfyEndpoint());
     const client = new ComfyMiniMaxH3Client(endpoint);
     if (!job.providerRequestId) {
-      const root = await this.requireLibraryRoot();
-      const inputPath = path.join(root, request.inputRelativePath);
-      try {
-        const inputStats = await stat(inputPath);
-        if (!inputStats.isFile())
-          throw new Error("Prepared video is unavailable");
-      } catch {
-        await this.trimVideo(
-          request.sourcePath,
-          inputPath,
-          request.sourceStartSeconds,
-          request.sourceEndSeconds,
-          MINIMAX_H3_FPS
-        );
+      let inputPath: string | undefined;
+      if (request.sourcePath) {
+        const root = await this.requireLibraryRoot();
+        inputPath = path.join(root, request.inputRelativePath);
+        try {
+          const inputStats = await stat(inputPath);
+          if (!inputStats.isFile())
+            throw new Error("Prepared video is unavailable");
+        } catch {
+          await this.trimVideo(
+            request.sourcePath,
+            inputPath,
+            request.sourceStartSeconds,
+            request.sourceEndSeconds,
+            MINIMAX_H3_FPS
+          );
+        }
       }
       const referenceImagePaths = await Promise.all(
         request.referenceImageIds.map((assetId) => this.assetPath(assetId))
       );
-      const doesSourceVideoHaveAudio =
-        await doesVideoHaveAudioStream(inputPath);
+      const doesSourceVideoHaveAudio = inputPath
+        ? await doesVideoHaveAudioStream(inputPath)
+        : false;
       const promptId = await client.submitMiniMaxH3(
         buildMiniMaxH3RenderRequest({
           settings: request.settings,
@@ -1979,10 +2116,17 @@ export class ImageRenderService {
         : QUEUED_PROGRESS;
     const now = new Date();
     await this.manager.transaction(async (database) => {
-      await database
+      const [updatedJob] = await database
         .update(imageRenderJobs)
         .set({ status, progress, updatedAt: now })
-        .where(eq(imageRenderJobs.id, job.id));
+        .where(
+          and(
+            eq(imageRenderJobs.id, job.id),
+            inArray(imageRenderJobs.status, ACTIVE_STATUSES)
+          )
+        )
+        .returning({ id: imageRenderJobs.id });
+      if (!updatedJob) return;
       await database
         .update(assets)
         .set({ status, updatedAt: now })
@@ -2159,8 +2303,8 @@ export class ImageRenderService {
       )
     ]);
     const now = new Date();
-    await this.manager.transaction(async (database) => {
-      await database
+    const completed = await this.manager.transaction(async (database) => {
+      const [updatedJob] = await database
         .update(imageRenderJobs)
         .set({
           status: "FINISHED",
@@ -2168,7 +2312,14 @@ export class ImageRenderService {
           finishedAt: now,
           updatedAt: now
         })
-        .where(eq(imageRenderJobs.id, job.id));
+        .where(
+          and(
+            eq(imageRenderJobs.id, job.id),
+            inArray(imageRenderJobs.status, ACTIVE_STATUSES)
+          )
+        )
+        .returning({ id: imageRenderJobs.id });
+      if (!updatedJob) return false;
       await database
         .update(assets)
         .set({
@@ -2201,8 +2352,9 @@ export class ImageRenderService {
           updatedAt: now
         })
         .where(eq(clips.id, job.clipId));
+      return true;
     });
-    this.onImageAvailable?.(job.assetId);
+    if (completed) this.onImageAvailable?.(job.assetId);
   }
 
   private async completeVideoFile(
@@ -2350,11 +2502,12 @@ export class ImageRenderService {
     clipId: string,
     status: string,
     clipStatus: string,
-    error?: string
-  ): Promise<void> {
+    error?: string,
+    requireActive = false
+  ): Promise<typeof imageRenderJobs.$inferSelect | undefined> {
     const now = new Date();
-    await this.manager.transaction(async (database) => {
-      await database
+    return this.manager.transaction(async (database) => {
+      const [job] = await database
         .update(imageRenderJobs)
         .set({
           status,
@@ -2363,7 +2516,16 @@ export class ImageRenderService {
           finishedAt: now,
           updatedAt: now
         })
-        .where(eq(imageRenderJobs.id, jobId));
+        .where(
+          and(
+            eq(imageRenderJobs.id, jobId),
+            requireActive
+              ? inArray(imageRenderJobs.status, ACTIVE_STATUSES)
+              : undefined
+          )
+        )
+        .returning();
+      if (!job) return;
       await database
         .update(assets)
         .set({ status, updatedAt: now })
@@ -2385,7 +2547,7 @@ export class ImageRenderService {
             assetId,
             message: `Saved clip ${clip.id} is damaged. Original data has been kept.`
           });
-          return;
+          return job;
         }
       }
       await database
@@ -2395,6 +2557,7 @@ export class ImageRenderService {
           updatedAt: now
         })
         .where(eq(clips.id, clipId));
+      return job;
     });
   }
 

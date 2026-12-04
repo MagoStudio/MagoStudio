@@ -23,7 +23,7 @@ describe("script project API contracts", () => {
         expect.objectContaining({
           sheet_token: "hero",
           sheet_name: "Hero",
-          render_model: "gpt_image_2",
+          render_model: "gpt_image_2_6",
           settings: expect.objectContaining({
             input_image_id: "face",
             reference_images: ["outfit"],
@@ -45,7 +45,7 @@ describe("script project API contracts", () => {
       prompt: "Hero portrait",
       referenceAssetIds: ["face", "outfit"],
       referenceInstruction: "Keep the face",
-      renderModel: "gpt_image_2_t2i",
+      renderModel: "gpt_image_2_6_t2i",
       renderMode: RenderMode.CREDITS,
       outputSize: [1024, 1024]
     });
@@ -127,8 +127,8 @@ describe("script project API contracts", () => {
     );
   });
   it.each([
+    ["gpt_image_2_6_t2i", "gpt_image_2_6"],
     ["seedream_5_pro_t2i", "seedream_5_pro"],
-    ["gpt_image_2_t2i", "gpt_image_2"],
     ["nanobanana_2_t2i", "nanobanana_2"]
   ] as const)(
     "rerenders references with %s without stale-input skipping",
@@ -189,7 +189,7 @@ describe("script project API contracts", () => {
       timelineId: "sheets",
       token: "hero",
       prompt: "Hero portrait, face from image 1",
-      renderModel: "gpt_image_2_t2i",
+      renderModel: "gpt_image_2_6_t2i",
       renderMode: RenderMode.CREDITS,
       outputSize: [1024, 1024],
       referenceAssetIds: ["image"],
@@ -217,7 +217,7 @@ describe("script project API contracts", () => {
         timelineId: "sheets",
         token: "hero",
         prompt: "Hero portrait",
-        renderModel: "gpt_image_2_t2i",
+        renderModel: "gpt_image_2_6_t2i",
         renderMode: RenderMode.CREDITS,
         outputSize: [1024, 1024],
         referenceAssetIds: ["image"],
@@ -232,7 +232,7 @@ describe("script project API contracts", () => {
       timelineId: "sheets",
       token: "hero",
       prompt: "Hero portrait",
-      renderModel: "gpt_image_2_t2i",
+      renderModel: "gpt_image_2_6_t2i",
       renderMode: RenderMode.CREDITS,
       outputSize: [1024, 1024]
     });
@@ -240,7 +240,7 @@ describe("script project API contracts", () => {
     expect(backendApiClient.post).toHaveBeenCalledWith(
       "/assets/img2img/render",
       expect.objectContaining({
-        render_model: "gpt_image_2_t2i",
+        render_model: "gpt_image_2_6_t2i",
         settings: { prompt: "Hero portrait", width: 1024, height: 1024 }
       })
     );

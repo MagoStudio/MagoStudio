@@ -5,10 +5,10 @@ import { buildBulkRenderingDraftShotImageSettingOverrides } from "./buildBulkRen
 describe("buildBulkRenderingDraftShotImageSettingOverrides", () => {
   it("emits an override for a Shot with a touched setting", () => {
     const overrides = buildBulkRenderingDraftShotImageSettingOverrides({
-      imageSettingByShotId: { "shot-1": { quality: "high" } }
+      imageSettingByShotId: { "shot-1": { resolution: "4K" } }
     });
 
-    expect(overrides).toEqual({ "shot-1": { quality: "high" } });
+    expect(overrides).toEqual({ "shot-1": { resolution: "4K" } });
   });
 
   it("omits a Shot whose patch is empty", () => {

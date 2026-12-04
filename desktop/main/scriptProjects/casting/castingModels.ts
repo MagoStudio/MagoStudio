@@ -17,7 +17,12 @@ type FieldType =
   | { kind: "model"; name: CastingModelName }
   | { kind: "optional"; of: FieldType };
 
-type Field = { name: string; type: FieldType; default?: () => unknown };
+type Field = {
+  name: string;
+  type: FieldType;
+  default?: () => unknown;
+  omitWhenMissing?: boolean;
+};
 
 const int: FieldType = { kind: "int" };
 const float: FieldType = { kind: "float" };
@@ -37,6 +42,8 @@ export const CastingModel = {
   NamedEntity: "NamedEntity",
   CharacterEntityDescription: "CharacterEntityDescription",
   CharacterEntity: "CharacterEntity",
+  CrowdEntity: "CrowdEntity",
+  CrowdEntityDescription: "CrowdEntityDescription",
   ScriptCastingResult: "ScriptCastingResult",
   ScriptCastingStructureResult: "ScriptCastingStructureResult",
   NamedEntityPrompt: "NamedEntityPrompt",
@@ -64,7 +71,8 @@ const characterFields: Field[] = [
 
 const castingResultFields = (
   entity: CastingModelName,
-  character: CastingModelName
+  character: CastingModelName,
+  crowd: CastingModelName
 ): Field[] => [
   { name: "title", type: str },
   { name: "sequences", type: list(model(CastingModel.SequenceEntity)) },
@@ -75,6 +83,8 @@ const castingResultFields = (
   { name: "characters", type: list(model(character)) },
   { name: "environments", type: list(model(entity)) },
   { name: "props", type: list(model(entity)) },
+  { name: "crowds", type: list(model(crowd)), omitWhenMissing: true },
+  { name: "stated_total_s", type: optional(float), omitWhenMissing: true },
   { name: "visual_style", type: optional(str), default: () => null }
 ];
 
@@ -103,6 +113,7 @@ const MODELS: Record<CastingModelName, Field[]> = {
   ],
   SequenceVideoPrompt: [
     { name: "id", type: int },
+    { name: "stated_duration_s", type: optional(float), omitWhenMissing: true },
     { name: "video_prompt", type: str },
     { name: "needs_previous_frame", type: bool },
     {
@@ -123,13 +134,26 @@ const MODELS: Record<CastingModelName, Field[]> = {
   ],
   CharacterEntityDescription: characterFields,
   CharacterEntity: [...characterFields, { name: "t2i_prompt", type: str }],
+  CrowdEntityDescription: [
+    ...namedEntityDescriptionFields,
+    { name: "size_estimate", type: optional(int), omitWhenMissing: true },
+    { name: "density", type: optional(str), omitWhenMissing: true }
+  ],
+  CrowdEntity: [
+    ...namedEntityDescriptionFields,
+    { name: "size_estimate", type: optional(int), omitWhenMissing: true },
+    { name: "density", type: optional(str), omitWhenMissing: true },
+    { name: "t2i_prompt", type: str }
+  ],
   ScriptCastingResult: castingResultFields(
     CastingModel.NamedEntity,
-    CastingModel.CharacterEntity
+    CastingModel.CharacterEntity,
+    CastingModel.CrowdEntity
   ),
   ScriptCastingStructureResult: castingResultFields(
     CastingModel.NamedEntityDescription,
-    CastingModel.CharacterEntityDescription
+    CastingModel.CharacterEntityDescription,
+    CastingModel.CrowdEntityDescription
   ),
   NamedEntityPrompt: [
     { name: "index", type: int },
@@ -139,7 +163,12 @@ const MODELS: Record<CastingModelName, Field[]> = {
   ScriptCastingPromptsResult: [
     { name: "characters", type: list(model(CastingModel.NamedEntityPrompt)) },
     { name: "environments", type: list(model(CastingModel.NamedEntityPrompt)) },
-    { name: "props", type: list(model(CastingModel.NamedEntityPrompt)) }
+    { name: "props", type: list(model(CastingModel.NamedEntityPrompt)) },
+    {
+      name: "crowds",
+      type: list(model(CastingModel.NamedEntityPrompt)),
+      omitWhenMissing: true
+    }
   ],
   AtomicShotDraft: [
     { name: "action", type: str },
@@ -147,6 +176,7 @@ const MODELS: Record<CastingModelName, Field[]> = {
     { name: "characters", type: list(str) },
     { name: "environments", type: list(str) },
     { name: "props", type: list(str) },
+    { name: "crowds", type: list(str), omitWhenMissing: true },
     { name: "needs_previous_frame", type: bool },
     { name: "beat_type", type: str },
     { name: "duration_short_s", type: float },
@@ -261,7 +291,8 @@ const coerceFields = (
     const fieldPath = path ? `${path}.${field.name}` : field.name;
     if (!(field.name in source) || source[field.name] === undefined) {
       if (field.default) dumped[field.name] = field.default();
-      else problems.push(`${fieldPath}: Field required`);
+      else if (!field.omitWhenMissing)
+        problems.push(`${fieldPath}: Field required`);
       continue;
     }
     dumped[field.name] = coerceValue(

@@ -1,10 +1,11 @@
 import { Icon } from "@components/Icon";
 import { Text } from "@components/Text";
+import { ROUTES } from "@config/constants";
 import { PROJECT_TYPES_IN_NAVIGATION_ORDER } from "@domains/project/constants";
 import { useTranslation } from "react-i18next";
 
-import { HomeComingSoonToolCard } from "./HomeComingSoonToolCard";
 import { HomeToolCard } from "./HomeToolCard";
+import { HomeToolLinkCard } from "./HomeToolLinkCard";
 
 export const HomeToolsBlock: React.FC = () => {
   const { t } = useTranslation();
@@ -22,17 +23,11 @@ export const HomeToolsBlock: React.FC = () => {
           </li>
         ))}
         <li>
-          <HomeComingSoonToolCard
-            icon={<Icon iconSet="24" iconName="photo" />}
-            label={t("upcoming_tools.generate_image.label")}
-            description={t("upcoming_tools.generate_image.description")}
-          />
-        </li>
-        <li>
-          <HomeComingSoonToolCard
+          <HomeToolLinkCard
+            href={ROUTES.GENERATE_VIDEO_PROJECTS}
             icon={<Icon iconSet="24" iconName="ai-render" />}
-            label={t("upcoming_tools.generate_video.label")}
-            description={t("upcoming_tools.generate_video.description")}
+            label={t("generate_video_page.title.label")}
+            description={t("generate_video_page.home_card.description")}
           />
         </li>
       </ul>

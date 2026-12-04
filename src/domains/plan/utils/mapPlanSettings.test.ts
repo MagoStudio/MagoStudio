@@ -2,6 +2,7 @@ import { Img2ImgType } from "@home/components/Navbar/Img2ImgModalV2/schemas";
 import { describe, expect, it } from "vitest";
 
 import {
+  mapImg2ImgSettingsToFormValues,
   mapImg2ImgToPlanSettings,
   mapSequentialShotSettings,
   PlanImg2ImgFlags,
@@ -9,7 +10,7 @@ import {
 } from "./mapPlanSettings";
 
 const baseData = {
-  model: "gpt_image_2",
+  model: "gpt_image_2_6",
   prompt: "make it anime"
 } as unknown as Img2ImgType;
 
@@ -30,13 +31,31 @@ const baseSequentialFlags: SequentialShotFlags = {
   keyframeNumSelect: 1
 };
 
+describe("mapImg2ImgSettingsToFormValues", () => {
+  it("opens a saved GPT Image 2 step as Sunburst without the fallback model", () => {
+    const mapped = mapImg2ImgSettingsToFormValues({
+      render_model: "gpt_image_2",
+      prompt: "make it anime",
+      quality: "high",
+      mask_image_id: "mask-asset"
+    } as unknown as Parameters<typeof mapImg2ImgSettingsToFormValues>[0]);
+
+    expect(mapped?.usedFallbackModel).toBe(false);
+    expect(mapped?.values).toMatchObject({
+      model: "gpt_image_2_6",
+      prompt: "make it anime"
+    });
+    expect(mapped?.values).not.toHaveProperty("maskImages");
+  });
+});
+
 describe("mapImg2ImgToPlanSettings", () => {
   it("maps the core fields and hardcodes render_mode/img_file_type/frame", () => {
     const result = mapImg2ImgToPlanSettings(baseData, baseFlags);
 
     expect(result).toMatchObject({
       prompt: "make it anime",
-      render_model: "gpt_image_2",
+      render_model: "gpt_image_2_6",
       render_mode: "credits",
       img_file_type: "jpg",
       frame: 0
@@ -55,15 +74,15 @@ describe("mapImg2ImgToPlanSettings", () => {
     ]);
   });
 
-  it("derives mask_image_id from the first maskImages entry", () => {
+  it("never sends mask_image_id, even when a legacy maskImages value is present", () => {
     const data = {
       ...baseData,
       maskImages: ["mask-asset"]
     } as unknown as Img2ImgType;
 
-    expect(mapImg2ImgToPlanSettings(data, baseFlags).mask_image_id).toBe(
-      "mask-asset"
-    );
+    expect(
+      mapImg2ImgToPlanSettings(data, baseFlags).mask_image_id
+    ).toBeUndefined();
   });
 
   it("omits reference_images and mask_image_id when empty", () => {

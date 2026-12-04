@@ -3,6 +3,7 @@ import { Dialog } from "react-aria-components/Dialog";
 import { Modal, ModalOverlay } from "react-aria-components/Modal";
 import { useWindowSize } from "usehooks-ts";
 
+import { overlayDialogPanelClassName } from "./overlayDialogPanelClassName";
 import {
   OverlayDialogSize,
   getOverlayDialogSizeStyle
@@ -50,10 +51,7 @@ export function OverlayDialog({
     >
       <Modal
         style={sizeStyle}
-        className={cn(
-          "rounded-[20px] bg-surface-secondary backdrop-blur-[10px] shadow-[0px_0px_8px_0px_rgba(0,0,0,0.6)] outline-hidden",
-          className
-        )}
+        className={cn(overlayDialogPanelClassName, className)}
       >
         <Dialog className="h-full w-full outline-hidden">{children}</Dialog>
       </Modal>

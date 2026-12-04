@@ -8,6 +8,9 @@ describe("doesModelSupportTagsInPrompt", () => {
     VideoEngine.happy_horse_1,
     VideoEngine.seedance_2,
     VideoEngine.seedance_2_5,
+    VideoEngine.runmux_seedance_2_5,
+    VideoEngine.runmux_seedance_2_5_flash,
+    VideoEngine.minimax_h3_max,
     VideoEngine.kling_o1,
     VideoEngine.kling_o3_edit_pro
   ])("returns true for tags-in-prompt engine %s", (engine) => {
@@ -18,6 +21,9 @@ describe("doesModelSupportTagsInPrompt", () => {
     VideoEngine.happy_horse_1,
     VideoEngine.seedance_2,
     VideoEngine.seedance_2_5,
+    VideoEngine.runmux_seedance_2_5,
+    VideoEngine.runmux_seedance_2_5_flash,
+    VideoEngine.minimax_h3_max,
     VideoEngine.kling_o1,
     VideoEngine.kling_o3_edit_pro
   ]);

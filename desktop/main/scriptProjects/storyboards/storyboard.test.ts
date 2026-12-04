@@ -100,12 +100,12 @@ describe("desktop Storyboards", () => {
     expect(
       storyboardReference(shot, [...cast, { ...board, enabled: false }])
     ).toBeNull();
-    expect(
-      storyboardReference({ ...shot, video_prompt: "Different cut." }, [
-        ...cast,
-        board
-      ])
-    ).toBeNull();
+    const editedShot = { ...shot, video_prompt: "Different cut." };
+    expect(storyboardState(editedShot, [...cast, board]).status).toBe("stale");
+    expect(storyboardReference(editedShot, [...cast, board])).toEqual({
+      asset_id: "board-image",
+      panel_count: 2
+    });
   });
   it("keeps an earlier success after a failed attempt and honors an explicit pin", () => {
     const plans = [{ status: "PAUSED", local_targets: [board] }];

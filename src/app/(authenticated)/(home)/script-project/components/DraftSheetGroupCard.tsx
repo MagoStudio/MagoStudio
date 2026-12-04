@@ -19,16 +19,18 @@ import { SheetGroupDraft } from "./utils/sheetGroupDraft";
 const SHEET_KIND_LABEL_KEY: Record<SheetKind, string> = {
   character: "script_project.section_character.label",
   environment: "script_project.section_environment.label",
-  prop: "script_project.section_prop.label"
+  prop: "script_project.section_prop.label",
+  crowd: "script_project.section_crowd.label"
 };
 
 const SHEET_KIND_DEFAULT_NAME_KEY: Record<SheetKind, string> = {
   character: "script_project.new_entity_default_name.character",
   environment: "script_project.new_entity_default_name.environment",
-  prop: "script_project.new_entity_default_name.prop"
+  prop: "script_project.new_entity_default_name.prop",
+  crowd: "script_project.new_entity_default_name.crowd"
 };
 
-const SHEET_KINDS: SheetKind[] = ["character", "environment", "prop"];
+const SHEET_KINDS: SheetKind[] = ["character", "crowd", "environment", "prop"];
 
 type NewSheetGroup = {
   token: string;

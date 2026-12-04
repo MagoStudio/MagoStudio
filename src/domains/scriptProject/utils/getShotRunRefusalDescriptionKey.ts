@@ -35,6 +35,9 @@ export const getShotRunRefusalDescriptionKey = (
     return "script_project.shot_run_refused_blocked.description";
   }
 
+  const areSkippedScenesGettingNewVoices = result.revoiced.length > 0;
+  if (areSkippedScenesGettingNewVoices) return null;
+
   const [skipped] = result.skipped;
   if (!skipped) return UNKNOWN_REFUSAL_DESCRIPTION_KEY;
 

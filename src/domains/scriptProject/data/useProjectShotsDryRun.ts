@@ -20,9 +20,9 @@ export const useProjectShotsDryRun = (
       ...queryKeys.projectState.shotsDryRun(
         projectId,
         outputSize,
-        videoSettings,
-        sequential
+        videoSettings
       ),
+      sequential,
       ...(timelineIds ? [timelineIds] : [])
     ],
     queryFn: () =>

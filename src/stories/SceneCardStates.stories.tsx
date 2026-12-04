@@ -109,7 +109,7 @@ const buildScene = (
         heading: "1.1 OLD STONE BRIDGE",
         video_prompt: THREE_SHOT_PROMPT,
         duration_s: 8,
-        tags: { characters: ["hero"], environments: [], props: [] },
+        tags: { characters: ["hero"], environments: [], props: [], crowds: [] },
         references: {
           characters: [{ token: "hero", asset_id: "hero-image" }]
         }
@@ -431,7 +431,7 @@ const STORYBOARD_TAB_EXAMPLES: SceneCardExample[] = [
   },
   {
     title: "Storyboard out of date",
-    note: "Scene storyboard backend. The shots changed since it was drawn, so video renders skip it.",
+    note: "Scene storyboard backend. The shots changed since it was drawn: a warning only, video renders still send it.",
     shot: buildScene("storyboard-stale"),
     sceneStoryboard: describeSceneStoryboardFromBackend({
       status: "stale",
@@ -626,14 +626,19 @@ const SCENES_TAB_EXAMPLES: SceneCardExample[] = [
   {
     title: "Blocked: an entity has no pinned image",
     shot: buildScene("video-blocked-entity", {
-      tags: { characters: ["hero", "villain"], environments: [], props: [] },
+      tags: {
+        characters: ["hero", "villain"],
+        environments: [],
+        props: [],
+        crowds: []
+      },
       missing_references: [{ token: "villain", reason: "no image" }]
     })
   },
   {
     title: "Blocked: no reference image at all",
     shot: buildScene("video-blocked-no-reference", {
-      tags: { characters: [], environments: [], props: [] },
+      tags: { characters: [], environments: [], props: [], crowds: [] },
       references: {}
     }),
     isShotBlockedForNoReferenceImage: true
@@ -655,7 +660,8 @@ const SCENES_TAB_EXAMPLES: SceneCardExample[] = [
       tags: {
         characters: ["hero"],
         environments: [],
-        props: ["storyboard_video_with_storyboard"]
+        props: ["storyboard_video_with_storyboard"],
+        crowds: []
       }
     }),
     storyboard: FINISHED_STORYBOARD
@@ -719,8 +725,7 @@ const ToolbarGenerateStates = () => (
         title: "Nothing to generate (Assets, Scenes)",
         countLabel: "(0)",
         credits: 0,
-        isDisabled: true,
-        nothingToGenerateReason: "No changes since the last generation"
+        isDisabled: true
       },
       {
         title: "Nothing to generate (Storyboard)",

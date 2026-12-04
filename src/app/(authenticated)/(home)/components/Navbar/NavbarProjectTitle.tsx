@@ -8,6 +8,7 @@ import { useIsOnboardingActive } from "@domains/onboarding/useIsOnboardingActive
 import { useProject } from "@domains/project/useProject";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useUpdateProject } from "@domains/project/useUpdateProject";
+import { isGenerateVideoProjectPathname } from "@home/generate-video/utils/isGenerateVideoProjectPathname";
 import { isAllProjectsModalOpenAtom, isShotsPanelOpenAtom } from "@store/atoms";
 import { useSetAtom } from "jotai";
 import { usePathname } from "next/navigation";
@@ -28,10 +29,14 @@ export const NavbarProjectTitle: React.FC = () => {
     !pathname?.startsWith(ROUTES.PROJECT_TIMELINE);
   const isProjectTimelinePage = pathname?.startsWith(ROUTES.PROJECT_TIMELINE);
   const isScriptProjectPage = pathname?.startsWith(ROUTES.SCRIPT_PROJECT);
+  const isGenerateVideoPage = isGenerateVideoProjectPathname(pathname ?? "");
   const showTitle =
     !!selectedProjectId &&
     !!selectedProject &&
-    (isProjectPage || isProjectTimelinePage || isScriptProjectPage);
+    (isProjectPage ||
+      isProjectTimelinePage ||
+      isScriptProjectPage ||
+      isGenerateVideoPage);
 
   if (!showTitle) return null;
 

@@ -1,3 +1,4 @@
+import { useCreateImageProject } from "@domains/imageProject/useCreateImageProject";
 import { useCreateNewProject } from "@domains/project/useCreateNewProject";
 import { useCreateScriptProject } from "@domains/scriptProject/useCreateScriptProject";
 import { useNewVideoProjectModal } from "@home/components/dashboard/ProjectModal/useNewVideoProjectModal";
@@ -8,6 +9,8 @@ export const useCreateProjectOfType = (projectType: ProjectType) => {
   const { createNewProject } = useCreateNewProject();
   const { createScriptProject, isCreatingScriptProject } =
     useCreateScriptProject();
+  const { createImageProject, isCreatingImageProject } =
+    useCreateImageProject();
   const { openNewVideoProjectModal, newVideoProjectModal } =
     useNewVideoProjectModal();
   const [isCreatingVideoProject, setIsCreatingVideoProject] = useState(false);
@@ -24,6 +27,7 @@ export const useCreateProjectOfType = (projectType: ProjectType) => {
 
   const createProjectOfTypeOrThrow = () => {
     if (projectType === "script_to_shots") return createScriptProject();
+    if (projectType === "image") return createImageProject();
     return createVideoProject();
   };
 
@@ -32,7 +36,10 @@ export const useCreateProjectOfType = (projectType: ProjectType) => {
 
   return {
     createProjectOfType,
-    isCreatingProjectOfType: isCreatingVideoProject || isCreatingScriptProject,
+    isCreatingProjectOfType:
+      isCreatingVideoProject ||
+      isCreatingScriptProject ||
+      isCreatingImageProject,
     newVideoProjectModal
   };
 };

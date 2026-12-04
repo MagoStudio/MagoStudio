@@ -5,6 +5,7 @@ import { MenuItem } from "@components/MenuItem";
 import { MenuItemButton } from "@components/MenuItemButton";
 import { MenuItemText } from "@components/MenuItemText";
 import { MenuList } from "@components/MenuList";
+import { useIsSelectedProjectATextToVideoProject } from "@domains/project/useIsSelectedProjectATextToVideoProject";
 import { useResolvedQueueStatus } from "@domains/queue/useResolvedQueueStatus";
 import { isRenderCancelable } from "@domains/queue/utils/isRenderCancelable";
 import { useSelectedShot } from "@domains/shot/useSelectedShot";
@@ -44,6 +45,7 @@ export const TrackMenu: React.FC<TrackMenuProps> = ({
   track,
   setIsHiddenWhileDeleting
 }) => {
+  const textToVideo = useIsSelectedProjectATextToVideoProject();
   const { t } = useTranslation();
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -114,50 +116,51 @@ export const TrackMenu: React.FC<TrackMenuProps> = ({
     >
       {({ close }) => (
         <MenuList>
-          {isEXR ? (
-            <MenuItem>
-              <MenuItemButton
-                disabled={!canDownloadEXR}
-                onClick={async () => {
-                  close();
-                  await handleDownloadEXR({
-                    track,
-                    setIsDownloading,
-                    onError: handleDownloadError
-                  });
-                }}
-              >
-                <MenuItemText
-                  title={t("actions.download_as_exr.label")}
-                  titleColor={
-                    canDownloadEXR ? "glyph-secondary" : "glyph-disabled"
-                  }
-                />
-              </MenuItemButton>
-            </MenuItem>
-          ) : (
-            <MenuItem>
-              <MenuItemButton
-                disabled={!canDownloadFrames}
-                onClick={async () => {
-                  close();
-                  await handleDownloadFrames({
-                    track,
-                    trigger: "track_three_dots_dropdown",
-                    setIsDownloading,
-                    onError: handleDownloadError
-                  });
-                }}
-              >
-                <MenuItemText
-                  title={t("actions.download_as_png.label")}
-                  titleColor={
-                    canDownloadFrames ? "glyph-secondary" : "glyph-disabled"
-                  }
-                />
-              </MenuItemButton>
-            </MenuItem>
-          )}
+          {!textToVideo &&
+            (isEXR ? (
+              <MenuItem>
+                <MenuItemButton
+                  disabled={!canDownloadEXR}
+                  onClick={async () => {
+                    close();
+                    await handleDownloadEXR({
+                      track,
+                      setIsDownloading,
+                      onError: handleDownloadError
+                    });
+                  }}
+                >
+                  <MenuItemText
+                    title={t("actions.download_as_exr.label")}
+                    titleColor={
+                      canDownloadEXR ? "glyph-secondary" : "glyph-disabled"
+                    }
+                  />
+                </MenuItemButton>
+              </MenuItem>
+            ) : (
+              <MenuItem>
+                <MenuItemButton
+                  disabled={!canDownloadFrames}
+                  onClick={async () => {
+                    close();
+                    await handleDownloadFrames({
+                      track,
+                      trigger: "track_three_dots_dropdown",
+                      setIsDownloading,
+                      onError: handleDownloadError
+                    });
+                  }}
+                >
+                  <MenuItemText
+                    title={t("actions.download_as_png.label")}
+                    titleColor={
+                      canDownloadFrames ? "glyph-secondary" : "glyph-disabled"
+                    }
+                  />
+                </MenuItemButton>
+              </MenuItem>
+            ))}
 
           <MenuItem>
             <MenuItemButton
@@ -182,53 +185,60 @@ export const TrackMenu: React.FC<TrackMenuProps> = ({
             </MenuItemButton>
           </MenuItem>
 
-          <MenuItem>
-            <MenuItemButton
-              disabled={!canDownloadVideoAndFrames}
-              onClick={async () => {
-                close();
-                await handleDownloadVideoAndFramesZip({
-                  track,
-                  setIsDownloading,
-                  onError: handleDownloadError
-                });
-              }}
-            >
-              <MenuItemText
-                title="Download as video and images"
-                titleColor={
-                  canDownloadVideoAndFrames
-                    ? "glyph-secondary"
-                    : "glyph-disabled"
-                }
-              />
-            </MenuItemButton>
-          </MenuItem>
+          {!textToVideo && (
+            <>
+              <MenuItem>
+                <MenuItemButton
+                  disabled={!canDownloadVideoAndFrames}
+                  onClick={async () => {
+                    close();
+                    await handleDownloadVideoAndFramesZip({
+                      track,
+                      setIsDownloading,
+                      onError: handleDownloadError
+                    });
+                  }}
+                >
+                  <MenuItemText
+                    title="Download as video and images"
+                    titleColor={
+                      canDownloadVideoAndFrames
+                        ? "glyph-secondary"
+                        : "glyph-disabled"
+                    }
+                  />
+                </MenuItemButton>
+              </MenuItem>
 
-          <MenuItem>
-            <MenuItemButton
-              disabled={!canDownloadInfoRich || isInfoRichDownloading}
-              onClick={async () => {
-                close();
-                await downloadInfoRichVideo();
-              }}
-            >
-              <MenuItemText
-                title={
-                  isInfoRichDownloading
-                    ? `${t("actions.download_with_info.label")} (${infoRichProgress}%)`
-                    : t("actions.download_with_info.label")
-                }
-                titleColor={
-                  canDownloadInfoRich && !isInfoRichDownloading
-                    ? "glyph-secondary"
-                    : "glyph-disabled"
-                }
-              />
-            </MenuItemButton>
-          </MenuItem>
-
-          <CopyRenderSettingsMenuItem track={track} onClose={close} />
+              <MenuItem>
+                <MenuItemButton
+                  disabled={!canDownloadInfoRich || isInfoRichDownloading}
+                  onClick={async () => {
+                    close();
+                    await downloadInfoRichVideo();
+                  }}
+                >
+                  <MenuItemText
+                    title={
+                      isInfoRichDownloading
+                        ? `${t("actions.download_with_info.label")} (${infoRichProgress}%)`
+                        : t("actions.download_with_info.label")
+                    }
+                    titleColor={
+                      canDownloadInfoRich && !isInfoRichDownloading
+                        ? "glyph-secondary"
+                        : "glyph-disabled"
+                    }
+                  />
+                </MenuItemButton>
+              </MenuItem>
+            </>
+          )}
+          <CopyRenderSettingsMenuItem
+            textToVideo={textToVideo}
+            track={track}
+            onClose={close}
+          />
 
           <MenuItem>
             <MenuItemButton
@@ -241,7 +251,7 @@ export const TrackMenu: React.FC<TrackMenuProps> = ({
                 );
 
                 if (newSelectedTrackIds.length === 0) {
-                  newSelectedTrackIds = [videoTrack.id];
+                  newSelectedTrackIds = videoTrack ? [videoTrack.id] : [];
                 }
 
                 setSelectedTrackIds(newSelectedTrackIds);

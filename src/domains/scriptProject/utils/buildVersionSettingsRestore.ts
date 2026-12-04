@@ -3,10 +3,17 @@ import {
   ShotDialogueTurn,
   ShotDialogueTurnSchema,
   SequentialShotConfigSchema,
+  SheetKind,
   ShotTags
 } from "@schemas/scriptProject";
 
+import { getTagCategoryForSheetKind } from "./shotTagCategories";
 import { SHOT_FPS } from "./snapShotFrames";
+
+export type ReferencedSheetGroup = {
+  token: string;
+  kind: SheetKind | null | undefined;
+};
 
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -16,7 +23,7 @@ const record = (value: unknown): Record<string, unknown> | null =>
 /** Restore editable shot fields from the backend's frozen render spec. */
 export const buildVersionSettingsRestore = (
   version: CutShotVersion,
-  tokenByAssetId: ReadonlyMap<string, string>
+  sheetGroupByAssetId: ReadonlyMap<string, ReferencedSheetGroup>
 ) => {
   const inputs = record(version.input_settings);
   const spec =
@@ -56,16 +63,29 @@ export const buildVersionSettingsRestore = (
     result.durationSeconds = duration;
   const references = record(spec.references);
   if (references) {
-    const tags: ShotTags = { characters: [], environments: [], props: [] };
-    for (const category of ["characters", "environments", "props"] as const) {
-      const ids = references[category] ?? [];
+    const tags: ShotTags = {
+      characters: [],
+      environments: [],
+      props: [],
+      crowds: []
+    };
+    for (const recordedCategory of [
+      "characters",
+      "crowds",
+      "environments",
+      "props"
+    ] as const) {
+      const ids = references[recordedCategory] ?? [];
       if (!Array.isArray(ids)) return null;
       for (const id of ids) {
-        const token =
-          typeof id === "string" ? tokenByAssetId.get(id) : undefined;
+        const referencedSheetGroup =
+          typeof id === "string" ? sheetGroupByAssetId.get(id) : undefined;
         // Missing/disabled references cannot be sent to the backend as valid tags.
-        if (!token) return null;
-        tags[category].push(token);
+        if (!referencedSheetGroup) return null;
+        const currentCategory =
+          getTagCategoryForSheetKind(referencedSheetGroup.kind) ??
+          recordedCategory;
+        tags[currentCategory].push(referencedSheetGroup.token);
       }
     }
     result.tags = tags;

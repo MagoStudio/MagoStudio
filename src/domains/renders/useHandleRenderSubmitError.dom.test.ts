@@ -1,3 +1,4 @@
+import "@config/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
@@ -24,14 +25,12 @@ vi.mock("@domains/payment/useOpenNewUsersPaywall", () => ({
 vi.mock("@domains/payment/useCurrentSubscription", () => ({
   useCurrentSubscription: () => mocks.subscription
 }));
-vi.mock("@domains/payment/useIsUnlimitedModeActive", () => ({
-  useIsUnlimitedModeActive: () => ({ setIsUnlimitedModeActive: vi.fn() })
-}));
 vi.mock("@store/useToast", () => ({
   useToast: () => ({ showToast: mocks.showToast })
 }));
 
 const HTTP_PAYMENT_REQUIRED = 402;
+const HTTP_TOO_MANY_REQUESTS = 429;
 
 const insufficientBalanceError = () =>
   new AxiosError("Payment Required", "ERR_BAD_REQUEST", undefined, undefined, {
@@ -86,4 +85,35 @@ describe("useHandleRenderSubmitError for an insufficient balance", () => {
       queryKey: queryKeys.balance.all
     });
   });
+});
+
+describe("useHandleRenderSubmitError for a Relaxed mode limit", () => {
+  it.each(["daily", "weekly"])(
+    "explains the %s limit and refreshes the balance",
+    (period) => {
+      mocks.showToast.mockClear();
+      const { handleRenderSubmitError, invalidateQueries } = renderHandler();
+      const error = new AxiosError(
+        "Too Many Requests",
+        "ERR_BAD_REQUEST",
+        undefined,
+        undefined,
+        {
+          status: HTTP_TOO_MANY_REQUESTS,
+          statusText: "Too Many Requests",
+          data: { detail: `relaxed_${period}_limit_exceeded` },
+          headers: {},
+          config: { headers: new AxiosHeaders() }
+        }
+      );
+
+      expect(handleRenderSubmitError(error)).toBe(true);
+      expect(mocks.showToast).toHaveBeenCalledWith({
+        message: expect.stringContaining(`${period} limit`)
+      });
+      expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: queryKeys.balance.all
+      });
+    }
+  );
 });

@@ -26,7 +26,7 @@ export const useChangeSelectedTracks = () => {
   const {
     data: { videoTrack, tracks }
   } = useFilteredAndSortedTracks();
-  const allTracks = [videoTrack, ...tracks];
+  const allTracks = videoTrack ? [videoTrack, ...tracks] : tracks;
   const onSelectedTracksChange = ({
     clickedTrack,
     renderStatus,
@@ -38,11 +38,11 @@ export const useChangeSelectedTracks = () => {
     isMultiSelect: boolean;
     setIsPlaying: (value: boolean) => void;
   }) => {
-    const isFirstSourceVideo = clickedTrack.id === videoTrack.id;
-
     if (!clickedTrack) {
       return;
     }
+
+    const isFirstSourceVideo = clickedTrack.id === videoTrack?.id;
 
     if (
       !isFirstSourceVideo &&

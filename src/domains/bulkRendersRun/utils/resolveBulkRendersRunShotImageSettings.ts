@@ -1,3 +1,4 @@
+import { resolveLegacyImageModel } from "@domains/renders/utils/resolveLegacyImageModel";
 import {
   BulkRendersRunDetailImg2ImgSettings,
   BulkRendersRunDetailShotOverride
@@ -25,8 +26,9 @@ export const resolveBulkRendersRunShotImageSettings = ({
 
   return {
     prompt: shotImg2ImgSettings?.prompt ?? runImg2ImgSettings?.prompt,
-    model:
-      shotImg2ImgSettings?.render_model ?? runImg2ImgSettings?.render_model,
+    model: resolveLegacyImageModel(
+      shotImg2ImgSettings?.render_model ?? runImg2ImgSettings?.render_model
+    ),
     referenceAssetIds:
       shotImg2ImgSettings?.reference_images ??
       runImg2ImgSettings?.reference_images ??

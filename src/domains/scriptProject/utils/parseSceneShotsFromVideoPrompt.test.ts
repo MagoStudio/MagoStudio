@@ -1,7 +1,12 @@
 import { ShotDialogueTurn } from "@schemas/scriptProject";
 import { describe, expect, it } from "vitest";
 
-import { parseSceneShotsFromVideoPrompt } from "./parseSceneShotsFromVideoPrompt";
+import { buildEmptySceneShotDraft } from "./buildEmptySceneShotDraft";
+import { buildVideoPromptFromSceneShots } from "./buildVideoPromptFromSceneShots";
+import {
+  SceneShotLayout,
+  parseSceneShotsFromVideoPrompt
+} from "./parseSceneShotsFromVideoPrompt";
 
 const dialogueTurn = (speaker: string, line: string): ShotDialogueTurn => ({
   speaker,
@@ -51,7 +56,7 @@ describe("parseSceneShotsFromVideoPrompt", () => {
         draftId: "scene-1",
         durationSeconds: "4.9",
         framing: "Close-up on her hands",
-        cameraMovement: "The camera holds steady with no added movement.",
+        cameraMovement: "The camera holds steady with no added movement",
         description: "She grips her knees.",
         dialogue: "HER (V.O. ): Yesterday, I died."
       },
@@ -64,6 +69,85 @@ describe("parseSceneShotsFromVideoPrompt", () => {
         dialogue: ""
       }
     ]);
+  });
+
+  it("keeps a mention of the camera inside the action in the description", () => {
+    const layout = parseSceneShotsFromVideoPrompt({
+      timeline_id: "scene",
+      duration_s: 10.8,
+      video_prompt:
+        "[Shot 1] (0-5.9s) Medium. From behind Alice's shoulder, Ben faces the camera, his hands empty.\n[Shot 2] (5.9-10.8s) Two-shot. From behind Alice's shoulder, Ben faces the camera. The camera move: slow push in.",
+      dialogue: []
+    });
+
+    expect(
+      layout.shots.map(({ framing, cameraMovement, description }) => ({
+        framing,
+        cameraMovement,
+        description
+      }))
+    ).toEqual([
+      {
+        framing: "Medium",
+        cameraMovement: "",
+        description:
+          "From behind Alice's shoulder, Ben faces the camera, his hands empty."
+      },
+      {
+        framing: "Two-shot",
+        cameraMovement: "slow push in",
+        description: "From behind Alice's shoulder, Ben faces the camera."
+      }
+    ]);
+  });
+
+  it.each([
+    ["a lowercase label", "She turns. camera: slow push in.", "slow push in"],
+    ["after a closing quote", 'Ben says "Go." Camera: Static.', "Static"],
+    ["after two spaces", "He waits.  Camera: Static.", "Static"],
+    ["after a bare line break", "Ruby runs home\nCamera: Static", "Static"],
+    [
+      "with a decimal in it",
+      "Ben waits. The camera move: dolly 1.5 m forward.",
+      "dolly 1.5 m forward"
+    ]
+  ])("reads a camera sentence %s", (_, videoPrompt, cameraMovement) => {
+    const layout = parseSceneShotsFromVideoPrompt({
+      timeline_id: "scene",
+      duration_s: 5,
+      video_prompt: videoPrompt,
+      dialogue: []
+    });
+
+    expect(layout.shots[0]?.cameraMovement).toBe(cameraMovement);
+  });
+
+  it("reads back a camera movement typed as a sentence about the camera", () => {
+    const layout: SceneShotLayout = {
+      textBeforeShots: "",
+      textAfterShots: "",
+      shots: [
+        {
+          ...buildEmptySceneShotDraft("scene-1"),
+          durationSeconds: "5",
+          cameraMovement: "The camera pans left",
+          description: "She sits."
+        }
+      ]
+    };
+
+    const { videoPrompt } = buildVideoPromptFromSceneShots(layout, []);
+    const reparsed = parseSceneShotsFromVideoPrompt({
+      timeline_id: "scene",
+      duration_s: 5,
+      video_prompt: videoPrompt,
+      dialogue: []
+    });
+
+    expect(reparsed.shots[0]).toMatchObject({
+      cameraMovement: "The camera pans left",
+      description: "She sits."
+    });
   });
 
   it("gives dialogue no shot refers to the first shot", () => {

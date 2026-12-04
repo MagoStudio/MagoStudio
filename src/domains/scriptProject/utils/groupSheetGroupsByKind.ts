@@ -1,6 +1,11 @@
 import { SheetGroup, SheetKind } from "@schemas/scriptProject";
 
-const SHEET_KIND_ORDER: SheetKind[] = ["character", "environment", "prop"];
+const SHEET_KIND_ORDER: SheetKind[] = [
+  "character",
+  "crowd",
+  "environment",
+  "prop"
+];
 
 export type SheetGroupSection = {
   kind: SheetKind | null;

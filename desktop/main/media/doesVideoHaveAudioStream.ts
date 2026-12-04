@@ -5,6 +5,8 @@ import ffmpegPath from "ffmpeg-static";
 const PROBE_TIMEOUT_MS = 30_000;
 const AUDIO_STREAM_LINE = /Stream #\d+:\d+[^\n]*: Audio:/;
 const OPENED_INPUT_LINE = /^Input #0, /;
+const INPUT_DURATION_LINE = /^\s*Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?),/;
+const SECONDS_PER_MINUTE = 60;
 
 export const doesFfmpegInputReportAudioStream = (
   ffmpegOutput: string
@@ -14,6 +16,7 @@ export const createAudioStreamLineScanner = () => {
   let unfinishedLine = "";
   let hasFoundAudioStream = false;
   let hasFfmpegOpenedInput = false;
+  let durationSeconds: number | null = null;
   let lastCompleteLine = "";
   return {
     read(outputChunk: string): void {
@@ -26,6 +29,18 @@ export const createAudioStreamLineScanner = () => {
         OPENED_INPUT_LINE.test(line)
       );
       hasFoundAudioStream ||= lines.some(doesFfmpegInputReportAudioStream);
+      if (durationSeconds === null) {
+        for (const line of lines) {
+          const duration = INPUT_DURATION_LINE.exec(line);
+          if (!duration) continue;
+          const [, hours, minutes, seconds] = duration;
+          durationSeconds =
+            (Number(hours) * SECONDS_PER_MINUTE + Number(minutes)) *
+              SECONDS_PER_MINUTE +
+            Number(seconds);
+          break;
+        }
+      }
     },
     hasAudioStream(): boolean {
       return (
@@ -37,11 +52,16 @@ export const createAudioStreamLineScanner = () => {
     },
     lastReportedLine(): string {
       return unfinishedLine.trim() || lastCompleteLine.trim();
+    },
+    durationSeconds(): number | null {
+      return durationSeconds;
     }
   };
 };
 
-export const doesVideoHaveAudioStream = (filename: string): Promise<boolean> =>
+export const probeVideoInput = (
+  filename: string
+): Promise<{ hasAudioStream: boolean; durationSeconds: number | null }> =>
   new Promise((resolve, reject) => {
     if (!ffmpegPath) {
       reject(new Error("The bundled video encoder is unavailable"));
@@ -74,6 +94,13 @@ export const doesVideoHaveAudioStream = (filename: string): Promise<boolean> =>
         );
         return;
       }
-      resolve(audioStreamScanner.hasAudioStream());
+      resolve({
+        hasAudioStream: audioStreamScanner.hasAudioStream(),
+        durationSeconds: audioStreamScanner.durationSeconds()
+      });
     });
   });
+
+export const doesVideoHaveAudioStream = async (
+  filename: string
+): Promise<boolean> => (await probeVideoInput(filename)).hasAudioStream;

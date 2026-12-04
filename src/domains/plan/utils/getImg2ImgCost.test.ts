@@ -17,16 +17,13 @@ describe("getImg2ImgCost", () => {
     ).toBe(PLAN_IMG2IMG_NANOBANANA_PRO_COST);
   });
 
-  it("returns the quality-tiered cost for gpt_image_2", () => {
-    expect(
-      getImg2ImgCost({ model: "gpt_image_2", quality: "high" } as Img2ImgType)
-    ).toBe(190);
+  it("returns the flat cost for gpt_image_2_6", () => {
     expect(
       getImg2ImgCost({
-        model: "gpt_image_2",
-        quality: "medium"
+        model: "gpt_image_2_6",
+        referenceImages: ["a", "b"]
       } as Img2ImgType)
-    ).toBe(50);
+    ).toBe(190);
   });
 
   it("returns the resolution-tiered cost for nanobanana_2", () => {

@@ -2,9 +2,14 @@ import { Text } from "@components/Text";
 import { AiRenderIcon } from "@home/components/renderSettingsComponents/StylizeFrameButton/AiRenderIcon";
 import { useTranslation } from "react-i18next";
 
-type Props = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children">;
+type Props = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
+  label?: string;
+};
 
-export const CreateProjectCardButton: React.FC<Props> = (buttonProps) => {
+export const CreateProjectCardButton: React.FC<Props> = ({
+  label,
+  ...buttonProps
+}) => {
   const { t } = useTranslation();
 
   return (
@@ -24,7 +29,7 @@ export const CreateProjectCardButton: React.FC<Props> = (buttonProps) => {
             select="none"
             variant="md"
           >
-            {t("actions.create_project.label")}
+            {label ?? t("actions.create_project.label")}
           </Text>
         </div>
       </div>

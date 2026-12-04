@@ -85,7 +85,7 @@ export function enrichWithLegacyPlan(
   };
 }
 
-export function usePrices() {
+export function usePrices({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.prices.all,
     queryFn: () => fetchPrices(),

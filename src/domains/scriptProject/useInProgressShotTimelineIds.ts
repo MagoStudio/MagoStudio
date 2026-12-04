@@ -14,7 +14,10 @@ import { isPlanRunFinished } from "./utils/isPlanRunFinished";
  */
 export const useInProgressShotTimelineIds = (
   projectId: string | undefined
-): Set<string> => {
+): {
+  inProgressShotTimelineIds: Set<string>;
+  planIdsTrackedByBackend: Set<string>;
+} => {
   const { data: projectPlans } = useBulkRendersRunsForProject(projectId);
 
   const unfinishedPlanStepsRequests = (projectPlans ?? [])
@@ -26,12 +29,23 @@ export const useInProgressShotTimelineIds = (
     PLAN_STEPS_POLL_INTERVAL_MS
   );
 
-  const inProgressTimelineIds = new Set<string>();
+  const inProgressShotTimelineIds = new Set<string>();
   for (const steps of stepsPerPlan) {
     for (const timelineId of collectInProgressTimelineIds(steps)) {
-      inProgressTimelineIds.add(timelineId);
+      inProgressShotTimelineIds.add(timelineId);
     }
   }
 
-  return inProgressTimelineIds;
+  const finishedPlanIds = (projectPlans ?? [])
+    .filter((plan) => isPlanRunFinished(plan.status))
+    .map((plan) => plan.id);
+  const unfinishedPlanIdsWithReportedSteps = unfinishedPlanStepsRequests
+    .filter((_request, planIndex) => stepsPerPlan[planIndex].length > 0)
+    .map((request) => request.bulkRunId);
+  const planIdsTrackedByBackend = new Set([
+    ...finishedPlanIds,
+    ...unfinishedPlanIdsWithReportedSteps
+  ]);
+
+  return { inProgressShotTimelineIds, planIdsTrackedByBackend };
 };

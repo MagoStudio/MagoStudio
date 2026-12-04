@@ -31,7 +31,7 @@ export const postShotStoryboardRender = async (
     sheet_token: buildStoryboardSheetToken(request.shotTimelineId),
     sheet_name: "Storyboard",
     img_file_type: "png",
-    render_model: source ? "gpt_image_2" : "gpt_image_2_t2i",
+    render_model: source ? "gpt_image_2_6" : "gpt_image_2_6_t2i",
     render_mode: "credits",
     spec: {},
     ...(source ? { source_asset: source, frame: 0 } : {}),

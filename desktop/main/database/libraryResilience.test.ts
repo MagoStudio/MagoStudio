@@ -17,14 +17,17 @@ vi.mock("electron", () => ({
   }
 }));
 
+import { CloudRenderSubmitService } from "../cloud/cloudRenderSubmitService";
 import { ImageRenderService } from "../imageRenders/imageRenderService";
 import { listLibraryIssues } from "../libraryHealth";
+import { ComfyScriptProjectClient } from "../scriptProjects/comfyScriptProjectClient";
 
 import { DatabaseManager } from "./databaseManager";
 import { ProjectRepository } from "./projectRepository";
 import {
   assets,
   clips,
+  cloudRenderJobs,
   imageRenderJobs,
   projects,
   scriptProjectSnapshots,
@@ -49,6 +52,36 @@ const library = async () => {
   const repository = new ProjectRepository(manager, async () => root);
   return { root, manager, repository };
 };
+
+it("keeps a queued run when an active run saves progress concurrently", async () => {
+  const { manager, root } = await library();
+  const snapshots = new ScriptProjectSnapshotRepository(
+    manager,
+    async () => root
+  );
+  await snapshots.putPlan("project", "active", { status: "RUNNING" });
+
+  await Promise.all([
+    snapshots.putPlan("project", "queued", { status: "PENDING" }),
+    snapshots.putPlan("project", "active", { status: "COMPLETED" })
+  ]);
+
+  expect(await snapshots.getPlan("queued")).toEqual({ status: "PENDING" });
+  expect(await snapshots.getPlan("active")).toEqual({ status: "COMPLETED" });
+});
+
+it("creates the first Shot with a local Generate Video project", async () => {
+  const { repository } = await library();
+  const project = await repository.create({
+    name: "Generate",
+    description: "",
+    settings: { type: "text_to_video" }
+  });
+  expect(project).toMatchObject({
+    type: "text_to_video",
+    timelines: [expect.objectContaining({ id: expect.any(String) })]
+  });
+});
 
 it("keeps a damaged project listed with a warning and refuses to overwrite its saved settings", async () => {
   const { manager, repository } = await library();
@@ -162,6 +195,121 @@ const render = async (
     (await manager.get().select().from(imageRenderJobs))[0];
   return { root, manager, service, output, job };
 };
+
+it("reuses the local job if a recovered cloud image clip was already registered", async () => {
+  const { root, manager } = await render("FINISHED");
+  const service = new CloudRenderSubmitService(manager, async () => root);
+  const registration = {
+    projectId: "project",
+    shotId: "shot",
+    name: "Sunrise",
+    frame: 0,
+    model: "gpt_image_2_6_t2i",
+    cloudAssetId: "cloud-asset",
+    cloudClipId: "cloud-clip",
+    settings: { prompt: "Sunrise" }
+  };
+  const first = await service.registerImage(registration);
+  expect(await service.registerImage(registration)).toEqual(first);
+  expect(await manager.get().select().from(cloudRenderJobs)).toHaveLength(1);
+});
+it.each(["qwen_image_2512_local", "flux2_klein_4b_q8_local"] as const)(
+  "rejects an oversized %s edit before creating a job",
+  async (model) => {
+    const { manager, service } = await render("FINISHED");
+    await expect(
+      service.submit({
+        projectId: "project",
+        shotId: "shot",
+        frame: 0,
+        name: "Edit",
+        model,
+        sourceAssetId: "source",
+        referenceImageIds: ["one", "two", "three"],
+        settings: {}
+      })
+    ).rejects.toThrow("3 input images including the source");
+    expect(await manager.get().select().from(imageRenderJobs)).toHaveLength(1);
+  }
+);
+
+it("keeps a Director image cancelled when its prompt is returned after cancellation", async () => {
+  const { manager, service, job } = await render("PENDING");
+  await manager
+    .get()
+    .update(imageRenderJobs)
+    .set({ model: "qwen_image_2512_local" })
+    .where(eq(imageRenderJobs.id, "job"));
+  const provider = vi
+    .spyOn(ComfyScriptProjectClient.prototype, "submitImage")
+    .mockImplementation(async () => {
+      await service.cancel("job");
+      return "late-prompt";
+    });
+  const cancel = vi
+    .spyOn(ComfyScriptProjectClient.prototype, "cancelImage")
+    .mockResolvedValue(undefined);
+  try {
+    await service.kick();
+    expect(provider).toHaveBeenCalledOnce();
+    expect(cancel).toHaveBeenCalledWith("late-prompt");
+    expect((await job()).status).toBe("CANCELLED");
+    const [asset] = await manager.get().select().from(assets);
+    expect(asset.status).toBe("CANCELLED");
+  } finally {
+    provider.mockRestore();
+    cancel.mockRestore();
+  }
+});
+
+it("submits a Director image without waiting and resumes the saved prompt after restart", async () => {
+  const { root, manager, service, job } = await render("PENDING");
+  await manager
+    .get()
+    .update(imageRenderJobs)
+    .set({ model: "qwen_image_2512_local" })
+    .where(eq(imageRenderJobs.id, "job"));
+  const submit = vi
+    .spyOn(ComfyScriptProjectClient.prototype, "submitImage")
+    .mockResolvedValue("director-prompt");
+  const poll = vi
+    .spyOn(ComfyScriptProjectClient.prototype, "pollImage")
+    .mockResolvedValue({
+      state: "finished",
+      bytes: Buffer.from("valid image")
+    });
+  try {
+    await service.kick();
+    expect(poll).not.toHaveBeenCalled();
+    expect(await job()).toMatchObject({
+      status: "INQUEUE",
+      providerRequestId: "director-prompt"
+    });
+    expect(JSON.parse((await job()).requestJson)).toMatchObject({
+      comfyEndpoint: "http://localhost:8188"
+    });
+
+    const restarted = new ImageRenderService(
+      manager,
+      async () => root,
+      async () => {
+        throw new Error("Should read the saved endpoint");
+      }
+    );
+    await restarted.reconcileInterruptedRenders();
+    await restarted.kick();
+    expect(submit).toHaveBeenCalledOnce();
+    expect(poll).toHaveBeenCalledWith(
+      "director-prompt",
+      "qwen_image_2512_local",
+      false
+    );
+    expect((await job()).status).toBe("FINISHED");
+  } finally {
+    submit.mockRestore();
+    poll.mockRestore();
+  }
+});
 it("recognises an output published before its database completion was committed", async () => {
   const { service, output, job } = await render("INPROGRESS");
   await writeFile(output, "valid image");

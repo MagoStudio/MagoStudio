@@ -6,7 +6,8 @@ import { getEngineFamily } from "@domains/renders/utils/getEngineFamily";
 import { isMaskModel } from "@domains/renders/utils/isMaskModel";
 import {
   parseRenderDataForFrontend,
-  parseSourcesForFrontend
+  parseSourcesForFrontend,
+  withoutLegacySourceFields
 } from "@domains/renders/utils/parseRenderDataForFrontend";
 import { promoteKeyFrameToReferenceFrame } from "@domains/renders/utils/promoteKeyFrameToReferenceFrame";
 import { promoteLegacySlotSourceToPrimaryRole } from "@domains/renders/utils/promoteLegacySlotSourceToPrimaryRole";
@@ -349,6 +350,7 @@ export function useRenderSettingsAtoms() {
         const storage = get(storageAtom);
         set(storageAtom, {
           ...storage,
+          values: withoutLegacySourceFields(storage.values),
           sources: nextSources
         });
       }

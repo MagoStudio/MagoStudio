@@ -22,13 +22,13 @@ const STUDIO_FULL = [
   "kling_o1",
   "seedance_2",
   "happy_horse_1",
-  "gpt_image_2"
+  "gpt_image_2_6"
 ];
 
 describe("pickRelaxedAllowedModels", () => {
   it("returns the matching plan card's list", () => {
     const cards = [
-      makeCard(SubscriptionType.UNLIMITED_PRO, ["v5.0.0", "gpt_image_2"]),
+      makeCard(SubscriptionType.UNLIMITED_PRO, ["v5.0.0", "gpt_image_2_6"]),
       makeCard(SubscriptionType.UNLIMITED_STUDIO, STUDIO_FULL)
     ];
     expect(
@@ -37,7 +37,7 @@ describe("pickRelaxedAllowedModels", () => {
   });
 
   it("prefers the current card over a stale snapshot", () => {
-    const staleSnapshot = ["v5.0.0", "gpt_image_2"];
+    const staleSnapshot = ["v5.0.0", "gpt_image_2_6"];
     const cards = [makeCard(SubscriptionType.UNLIMITED_STUDIO, STUDIO_FULL)];
     const result = pickRelaxedAllowedModels(
       cards,
@@ -49,7 +49,7 @@ describe("pickRelaxedAllowedModels", () => {
   });
 
   it("falls back to the snapshot when no card matches (legacy plan)", () => {
-    const snapshot = ["v5.0.0", "gpt_image_2"];
+    const snapshot = ["v5.0.0", "gpt_image_2_6"];
     const cards = [makeCard(SubscriptionType.UNLIMITED_PRO, ["v5.0.0"])];
     expect(
       pickRelaxedAllowedModels(
@@ -72,7 +72,7 @@ describe("pickRelaxedAllowedModels", () => {
   });
 
   it("treats a matched card with an explicit empty list as fail-closed, not snapshot", () => {
-    const snapshot = ["v5.0.0", "gpt_image_2"];
+    const snapshot = ["v5.0.0", "gpt_image_2_6"];
     const cards = [makeCard(SubscriptionType.UNLIMITED_STUDIO, [])];
     expect(
       pickRelaxedAllowedModels(
@@ -102,7 +102,7 @@ describe("pickRelaxedAllowedModels", () => {
   });
 
   it("returns the snapshot when subscriptionType is undefined", () => {
-    const snapshot = ["gpt_image_2"];
+    const snapshot = ["gpt_image_2_6"];
     const cards = [makeCard(SubscriptionType.UNLIMITED_STUDIO, STUDIO_FULL)];
     expect(pickRelaxedAllowedModels(cards, undefined, snapshot)).toEqual(
       snapshot

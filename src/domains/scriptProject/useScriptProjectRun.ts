@@ -1,6 +1,5 @@
 import { ROUTES } from "@config/constants";
-import { usePlanProgress } from "@domains/plan/usePlanProgress";
-import { isPlanPausedForInsufficientBalance } from "@domains/plan/utils/isPlanPausedForInsufficientBalance";
+import { usePlansProgress } from "@domains/plan/usePlansProgress";
 import { useToast } from "@store/useToast";
 /* oxlint-disable custom-react/no-use-effect -- legitimate external sync: the plan settles in the backend, not from a user event, and the tabs must refetch and advance when it does */
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,18 +10,28 @@ import { useTranslation } from "react-i18next";
 import { queryKeys } from "@/queryKeys";
 
 import { SCRIPT_PROJECT_TAB_IDS } from "./constants";
-import { isPlanRunFailed } from "./utils/isPlanRunFailed";
-import { isPlanRunFinished } from "./utils/isPlanRunFinished";
+import {
+  describeScriptProjectRunProgress,
+  ScriptProjectRunProgress
+} from "./utils/describeScriptProjectRunProgress";
 
 const RUN_POLL_INTERVAL_MS = 3000;
 
 export type ScriptProjectRun = {
   planId: string;
+  followUpPlanIds?: string[];
   advanceToTabId?: string;
   ownerTabId: string;
   sheetTokens?: string[];
   shotTimelineIds?: string[];
 };
+
+type ScriptProjectRunStartedOnProject = ScriptProjectRun & {
+  projectId: string;
+};
+
+type ActiveScriptProjectRun = ScriptProjectRun &
+  Pick<ScriptProjectRunProgress, "runCurrentStepToolName">;
 
 export const useScriptProjectRun = (
   projectId: string,
@@ -33,135 +42,154 @@ export const useScriptProjectRun = (
   const { showToast, showErrorToast } = useToast();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [activeRun, setActiveRun] = useState<ScriptProjectRun | null>(null);
-  const settledPlanIdRef = useRef<string | null>(null);
-  const progressErrorReportedPlanIdRef = useRef<string | null>(null);
-  const insufficientCreditsReportedPlanIdRef = useRef<string | null>(null);
-
-  /* Navigation unmounts this hook, but the plan itself keeps running. Desktop
-   * can recover the durable plan id from its project snapshot and reattach the
-   * same progress lifecycle when this page mounts again. */
-  if (recoveredRun && activeRun?.planId !== recoveredRun.planId) {
-    setActiveRun(recoveredRun);
+  const [runsStartedOnAnyProject, setRunsStartedOnAnyProject] = useState<
+    ScriptProjectRunStartedOnProject[]
+  >([]);
+  const projectRuns = runsStartedOnAnyProject.filter(
+    (run) => run.projectId === projectId
+  );
+  if (
+    recoveredRun &&
+    !projectRuns.some(({ planId }) => planId === recoveredRun.planId)
+  ) {
+    setRunsStartedOnAnyProject([
+      ...runsStartedOnAnyProject,
+      { ...recoveredRun, projectId }
+    ]);
   }
+  const startedRuns = projectRuns;
+  const settledPlanIdsRef = useRef(new Set<string>());
+  const progressErrorReportedPlanIdsRef = useRef(new Set<string>());
+  const insufficientCreditsReportedPlanIdsRef = useRef(new Set<string>());
 
-  const {
-    data: planProgress,
-    isError: hasRunProgressErrored,
-    refetch: refetchRunProgress
-  } = usePlanProgress(activeRun?.planId ?? "", RUN_POLL_INTERVAL_MS);
+  const mainPlansProgress = usePlansProgress(
+    startedRuns.map((run) => run.planId),
+    RUN_POLL_INTERVAL_MS
+  );
+  const followUpPlansProgress = usePlansProgress(
+    startedRuns.flatMap((run) => run.followUpPlanIds ?? []),
+    RUN_POLL_INTERVAL_MS
+  );
 
-  const hasRunFinished = isPlanRunFinished(planProgress?.status);
-  const hasRunFailed = isPlanRunFailed(planProgress?.status);
-  const isRunPausedForInsufficientCredits =
-    isPlanPausedForInsufficientBalance(planProgress);
-  /* A progress fetch that keeps failing never reports a terminal status, so treating only
-   * `hasRunFinished` as the end left every tab's Generate button disabled for good. */
-  const hasRunSettled =
-    hasRunFinished ||
-    hasRunProgressErrored ||
-    isRunPausedForInsufficientCredits;
-  const isRunActive = !!activeRun && !hasRunSettled;
+  const followUpPlansProgressRangeOfEachRun = startedRuns.reduce<
+    { start: number; end: number }[]
+  >((ranges, run) => {
+    const start = ranges.at(-1)?.end ?? 0;
+    ranges.push({ start, end: start + (run.followUpPlanIds?.length ?? 0) });
+    return ranges;
+  }, []);
+  const startedRunsWithProgress = startedRuns.map((run, runIndex) => {
+    const { start, end } = followUpPlansProgressRangeOfEachRun[runIndex] ?? {
+      start: 0,
+      end: 0
+    };
+    return {
+      run,
+      progress: describeScriptProjectRunProgress({
+        mainPlan: mainPlansProgress[runIndex],
+        followUpPlans: followUpPlansProgress.slice(start, end)
+      })
+    };
+  });
+
+  const activeRuns: ActiveScriptProjectRun[] = startedRunsWithProgress
+    .filter(({ progress }) => !progress.hasRunSettled)
+    .map(({ run, progress }) => ({
+      ...run,
+      runCurrentStepToolName: progress.runCurrentStepToolName
+    }));
 
   /* oxlint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-pass-data-to-parent, react-you-might-not-need-an-effect/no-pass-live-state-to-parent -- the plan settling is a backend event polled on a timer, not a user event the caller could own */
   useEffect(() => {
-    if (!activeRun) return;
+    for (const { run, progress } of startedRunsWithProgress) {
+      const { planId } = run;
 
-    /* Tracked on its own ref, so a progress fetch that recovers still advances the user when the
-     * run really finishes. Sharing `settledPlanIdRef` would have consumed the plan's one chance. */
-    if (hasRunProgressErrored) {
-      if (progressErrorReportedPlanIdRef.current === activeRun.planId) return;
-      progressErrorReportedPlanIdRef.current = activeRun.planId;
-      showErrorToast({
-        message: t("script_project.run_progress_unavailable.description"),
-        onRetry: () => void refetchRunProgress()
-      });
-      return;
-    }
-
-    const hasRunLeftItsCreditsPause =
-      !isRunPausedForInsufficientCredits &&
-      insufficientCreditsReportedPlanIdRef.current === activeRun.planId;
-    if (hasRunLeftItsCreditsPause) {
-      insufficientCreditsReportedPlanIdRef.current = null;
-    }
-
-    if (isRunPausedForInsufficientCredits) {
-      if (insufficientCreditsReportedPlanIdRef.current === activeRun.planId) {
-        return;
+      if (progress.hasRunProgressErrored) {
+        if (progressErrorReportedPlanIdsRef.current.has(planId)) continue;
+        progressErrorReportedPlanIdsRef.current.add(planId);
+        showErrorToast({
+          message: t("script_project.run_progress_unavailable.description"),
+          onRetry: () =>
+            void queryClient.refetchQueries({
+              queryKey: queryKeys.planProgress.byId(planId)
+            })
+        });
+        continue;
       }
-      insufficientCreditsReportedPlanIdRef.current = activeRun.planId;
-      showToast({
-        message: t(
-          "script_project.run_paused_insufficient_credits.description"
-        ),
-        showTimer: false,
-        autoDismiss: false,
-        onCancel: () => router.push(ROUTES.PAYMENT_CREDITS),
-        onCancelText: t("actions.buy_credits.label"),
-        onSubmitText: t("actions.dismiss.label"),
-        invertedSubmitAndCancelColors: true
+
+      const hasRunLeftItsCreditsPause =
+        !progress.isRunPausedForInsufficientCredits &&
+        insufficientCreditsReportedPlanIdsRef.current.has(planId);
+      if (hasRunLeftItsCreditsPause) {
+        insufficientCreditsReportedPlanIdsRef.current.delete(planId);
+      }
+
+      if (progress.isRunPausedForInsufficientCredits) {
+        if (insufficientCreditsReportedPlanIdsRef.current.has(planId)) continue;
+        insufficientCreditsReportedPlanIdsRef.current.add(planId);
+        showToast({
+          message: t(
+            "script_project.run_paused_insufficient_credits.description"
+          ),
+          showTimer: false,
+          autoDismiss: false,
+          onCancel: () => router.push(ROUTES.PAYMENT_CREDITS),
+          onCancelText: t("actions.buy_credits.label"),
+          onSubmitText: t("actions.dismiss.label"),
+          cancelActionAppearance: "primary",
+          submitActionAppearance: "neutral"
+        });
+        continue;
+      }
+
+      if (!progress.hasRunFinished) continue;
+      if (settledPlanIdsRef.current.has(planId)) continue;
+      settledPlanIdsRef.current.add(planId);
+
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.projectState.byProjectId(projectId)
       });
-      return;
-    }
-
-    if (!hasRunFinished) return;
-    if (settledPlanIdRef.current === activeRun.planId) return;
-    settledPlanIdRef.current = activeRun.planId;
-
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.projectState.byProjectId(projectId)
-    });
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.projectCut.byProjectId(projectId)
-    });
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.project.byId(projectId)
-    });
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.projectScriptVersions.byProjectId(projectId)
-    });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.balance.all });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.plans.all });
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.bulkRendersRuns.all
-    });
-
-    /* Only a run that delivered advances the user. Advancing on a failure landed them on the
-     * next tab's empty state with nothing saying why. */
-    if (hasRunFailed) {
-      showErrorToast({ message: t("script_project.run_failed.description") });
-      return;
-    }
-
-    /* Casting may rename an Untitled project in the desktop/backend service.
-     * Project queries are intentionally long-lived, so explicitly refresh every
-     * title-bearing cache once that casting run has committed its output. */
-    if (activeRun.ownerTabId === SCRIPT_PROJECT_TAB_IDS.script) {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.projectCut.byProjectId(projectId)
+      });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.project.byId(projectId)
       });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.homepage.all });
       void queryClient.invalidateQueries({
-        queryKey: queryKeys.projectList.all
+        queryKey: queryKeys.projectScriptVersions.byProjectId(projectId)
       });
-    }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.balance.all });
 
-    if (activeRun.advanceToTabId) {
-      onRunAdvancesTab(activeRun.advanceToTabId);
+      if (progress.hasRunFailed) {
+        showErrorToast({ message: t("script_project.run_failed.description") });
+        continue;
+      }
+
+      void queryClient.invalidateQueries({ queryKey: queryKeys.plans.all });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bulkRendersRuns.all
+      });
+      if (run.ownerTabId === SCRIPT_PROJECT_TAB_IDS.script) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.projects.all
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.homepage.all
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.projectList.all
+        });
+      }
+      if (run.advanceToTabId) {
+        onRunAdvancesTab(run.advanceToTabId);
+      }
     }
   }, [
-    activeRun,
-    hasRunFinished,
-    hasRunFailed,
-    hasRunProgressErrored,
-    isRunPausedForInsufficientCredits,
+    startedRunsWithProgress,
     router,
     projectId,
     queryClient,
     onRunAdvancesTab,
-    refetchRunProgress,
     showToast,
     showErrorToast,
     t
@@ -170,25 +198,20 @@ export const useScriptProjectRun = (
 
   return {
     startRun: (run: ScriptProjectRun) => {
-      setActiveRun(run);
-      // The navbar Plans control may have cached an empty list and therefore
-      // stopped polling. The later timeline-backed render also belongs in the
-      // Bulk Rendering tracker, so refresh both navbar data sources.
+      setRunsStartedOnAnyProject((runs) =>
+        runs.some(
+          ({ planId, projectId: runProjectId }) =>
+            planId === run.planId && runProjectId === projectId
+        )
+          ? runs
+          : [...runs, { ...run, projectId }]
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.plans.all });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.bulkRendersRuns.all
       });
     },
-    isRunActive,
-    runOwnerTabId: isRunActive ? (activeRun?.ownerTabId ?? null) : null,
-    renderingSheetTokens: new Set(
-      isRunActive ? (activeRun?.sheetTokens ?? []) : []
-    ),
-    renderingShotTimelineIds: new Set(
-      isRunActive ? (activeRun?.shotTimelineIds ?? []) : []
-    ),
-    runProgressPercent: planProgress?.progress_pct ?? 0,
-    runStepsCompleted: planProgress?.completed_steps ?? 0,
-    runStepsTotal: planProgress?.total_steps ?? 0
+    isRunActive: activeRuns.length > 0,
+    activeRuns
   };
 };

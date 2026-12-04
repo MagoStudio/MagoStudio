@@ -20,6 +20,8 @@ type Props = {
   alt?: string;
   isLoading?: boolean;
   isReadOnly?: boolean;
+  isZoomButtonShown?: boolean;
+  zoomOnImageClick?: { ariaLabel: string; testId?: string };
   imageObjectFit?: "contain" | "cover";
   onDelete?: () => void;
   onDownload?: () => void;
@@ -41,6 +43,8 @@ export const ImageThumbnail: React.FC<Props> = ({
   alt,
   isLoading,
   isReadOnly = false,
+  isZoomButtonShown = true,
+  zoomOnImageClick,
   imageObjectFit = "contain",
   onDelete,
   onDownload,
@@ -133,7 +137,7 @@ export const ImageThumbnail: React.FC<Props> = ({
       {!isReadOnly && (
         <div
           className={cn(
-            "absolute flex justify-between rounded bottom-1 left-1 right-1 opacity-0 group-hover:opacity-100",
+            "pointer-events-none absolute flex justify-between rounded bottom-1 left-1 right-1 opacity-0 group-hover:opacity-100",
             classNames?.controlsContainer
           )}
         >
@@ -142,23 +146,30 @@ export const ImageThumbnail: React.FC<Props> = ({
               aria-label="delete"
               icon={<Icon iconSet="16" iconName="delete" />}
               variant="dark"
-              className={onDelete ? "block" : "hidden"}
+              className={cn(
+                "pointer-events-auto",
+                onDelete ? "block" : "hidden"
+              )}
               onPress={handleDelete}
             />
             <IconActionButton
               aria-label="download"
               icon={<Icon iconSet="16" iconName="download" />}
               variant="dark"
+              className="pointer-events-auto"
               onPress={handleDownload}
             />
           </div>
 
-          <IconActionButton
-            aria-label="zoom in"
-            icon={<Icon iconSet="16" iconName="zoom-in" />}
-            variant="dark"
-            onPress={handleOpenZoom}
-          />
+          {isZoomButtonShown && (
+            <IconActionButton
+              aria-label="zoom in"
+              icon={<Icon iconSet="16" iconName="zoom-in" />}
+              variant="dark"
+              className="pointer-events-auto"
+              onPress={handleOpenZoom}
+            />
+          )}
         </div>
       )}
 

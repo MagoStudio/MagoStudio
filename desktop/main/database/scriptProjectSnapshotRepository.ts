@@ -106,12 +106,13 @@ const mediaExtension = (contentType: string | undefined, url: URL): string => {
     "image/png": "png",
     "image/webp": "webp",
     "video/mp4": "mp4",
+    "audio/mpeg": "mp3",
     "video/quicktime": "mov",
     "video/webm": "webm"
   };
   if (normalized && fromType[normalized]) return fromType[normalized];
   const candidate = path.extname(url.pathname).slice(1).toLowerCase();
-  return /^(?:jpe?g|png|webp|mp4|mov|webm)$/.test(candidate)
+  return /^(?:jpe?g|png|webp|mp4|mov|webm|mp3)$/.test(candidate)
     ? candidate
     : "bin";
 };
@@ -119,6 +120,7 @@ const mediaExtension = (contentType: string | undefined, url: URL): string => {
 type LocalizedMedia = { url: string; isImage: boolean };
 
 export class ScriptProjectSnapshotRepository {
+  private readonly pendingPlanWrites = new Map<string, Promise<void>>();
   private readonly downloads = new Map<string, Promise<LocalizedMedia>>();
   private readonly thumbnailJobs = new Map<string, Promise<string | null>>();
   private readonly pendingThumbnailStarts: Array<() => void> = [];
@@ -351,11 +353,23 @@ export class ScriptProjectSnapshotRepository {
     planId: string,
     plan: Record<string, unknown>
   ): Promise<void> {
-    const current = await this.get(projectId);
-    await this.put({
-      projectId,
-      planDetails: { ...(current?.planDetails ?? {}), [planId]: plan }
-    });
+    const previous = this.pendingPlanWrites.get(projectId) ?? Promise.resolve();
+    const write = previous
+      .catch(() => undefined)
+      .then(async () => {
+        const current = await this.get(projectId);
+        await this.put({
+          projectId,
+          planDetails: { ...(current?.planDetails ?? {}), [planId]: plan }
+        });
+      });
+    this.pendingPlanWrites.set(projectId, write);
+    try {
+      await write;
+    } finally {
+      if (this.pendingPlanWrites.get(projectId) === write)
+        this.pendingPlanWrites.delete(projectId);
+    }
   }
 
   async storeGeneratedMedia(

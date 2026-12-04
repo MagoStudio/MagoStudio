@@ -2,7 +2,7 @@ import { SheetImage } from "@schemas/scriptProject";
 
 import { SheetRenderModel } from "../constants";
 
-import { isSheetRenderModel } from "./isSheetRenderModel";
+import { readStoredSheetRenderModel } from "./isSheetRenderModel";
 import { stripSheetPromptComposedSuffixes } from "./stripSheetPromptComposedSuffixes";
 
 export type SheetImageVersionSettings = {
@@ -12,6 +12,7 @@ export type SheetImageVersionSettings = {
   referenceAssetIds: string[];
   referenceInstruction: string | undefined;
   visualStyle: string | undefined;
+  crowdHeadcount: number | null;
 };
 
 const readNonBlankString = (value: unknown): string | undefined =>
@@ -21,6 +22,11 @@ const isOutputSize = (value: unknown): value is [number, number] =>
   Array.isArray(value) &&
   value.length === 2 &&
   value.every((sidePx) => typeof sidePx === "number" && sidePx > 0);
+
+const readCrowdHeadcount = (value: unknown): number | null =>
+  typeof value === "number" && Number.isInteger(value) && value > 0
+    ? value
+    : null;
 
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
@@ -44,9 +50,7 @@ export const readSheetImageVersionSettings = (
   if (!renderSpec && !recordedPrompt) return null;
   return {
     prompt: recordedPrompt && stripSheetPromptComposedSuffixes(recordedPrompt),
-    sheetRenderModel: isSheetRenderModel(renderSpec?.render_model)
-      ? renderSpec.render_model
-      : undefined,
+    sheetRenderModel: readStoredSheetRenderModel(renderSpec?.render_model),
     outputSize: isOutputSize(renderSpec?.output_size)
       ? renderSpec.output_size
       : undefined,
@@ -54,6 +58,7 @@ export const readSheetImageVersionSettings = (
       ? renderSpec.reference_asset_ids
       : (image.reference_asset_ids ?? []),
     referenceInstruction: readNonBlankString(renderSpec?.reference_instruction),
-    visualStyle: readNonBlankString(renderSpec?.visual_style)
+    visualStyle: readNonBlankString(renderSpec?.visual_style),
+    crowdHeadcount: readCrowdHeadcount(renderSpec?.headcount)
   };
 };

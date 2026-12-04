@@ -110,7 +110,7 @@ export const seedance2_5Model: VideoModelDefinition = {
   description:
     "Transform your video using reference images with up to 9 image inputs",
   type: "render",
-  status: "active",
+  status: "hidden",
   category: ModelCategory.TRANSFORMATION_VFX,
   modeAvailability: {
     isRelaxedModeAvailable: false

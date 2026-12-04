@@ -2,9 +2,7 @@ import { getAssetDimensions } from "@domains/asset/utils/getAssetDimensions";
 import { useIsOnboardingActive } from "@domains/onboarding/useIsOnboardingActive";
 import { useIsOnboardingImageCapReached } from "@domains/onboarding/useIsOnboardingImageCapReached";
 import { useBalance } from "@domains/payment/useBalance";
-import { useIsUnlimitedModeActive } from "@domains/payment/useIsUnlimitedModeActive";
 import { useHandleRenderSubmitError } from "@domains/renders/useHandleRenderSubmitError";
-import { useRefreshRendersInProgress } from "@domains/renders/useRefreshRendersInProgress";
 import {
   isShotCroppedSectionOfInputVideo,
   toCropWireFields,
@@ -35,13 +33,11 @@ import { resolveImg2ImgFrame } from "./utils/resolveImg2ImgFrame";
 export const useImg2ImgRender = (currentFrame: number) => {
   const { mutateAsync: addImage2ImageRender } = useAddImage2ImageRender();
   const { data: balanceData } = useBalance();
-  const { isUnlimitedModeActive } = useIsUnlimitedModeActive();
   const isOnboardingActive = useIsOnboardingActive();
   const onboardingCapReached = useIsOnboardingImageCapReached();
   const isOnboardingSubmittingRef = useRef(false);
   const { selectedShotId } = useSelectedShotId();
   const { data: selectedShot } = useSelectedShot();
-  const { refreshRendersInProgressIfNeeded } = useRefreshRendersInProgress();
   const handleRenderSubmitError = useHandleRenderSubmitError();
   const { inputTrackFrameSrc } = useInputTrackFrameSrc({
     frameNumber: currentFrame
@@ -92,9 +88,7 @@ export const useImg2ImgRender = (currentFrame: number) => {
     const actualCost = adapter.computeCost(data);
     const hasEnoughCreditsForImg2img = userCreditsCount >= actualCost;
     if (
-      (!hasEnoughCreditsForImg2img &&
-        !isUnlimitedModeActive &&
-        !isOnboardingActive) ||
+      (!hasEnoughCreditsForImg2img && !isOnboardingActive) ||
       onboardingCapReached ||
       !videoAsset?.id ||
       !selectedShotId ||
@@ -190,9 +184,6 @@ export const useImg2ImgRender = (currentFrame: number) => {
     };
 
     try {
-      const renderMode = isUnlimitedModeActive
-        ? RenderMode.UNLIMITED
-        : RenderMode.CREDITS;
       trackingUtils.renderActions.img2imgGenerate(actualCost, settings, model);
 
       const frameForRender =
@@ -210,14 +201,11 @@ export const useImg2ImgRender = (currentFrame: number) => {
         timeline_id: selectedShotId,
         frame,
         img_file_type: "jpg",
-        renderMode,
+        renderMode: RenderMode.CREDITS,
         render_model: model,
         name
       };
       await addImage2ImageRender(payload);
-      if (isUnlimitedModeActive) {
-        await refreshRendersInProgressIfNeeded();
-      }
     } catch (error) {
       console.error("Error generating image:", error);
       handleRenderSubmitError(error);

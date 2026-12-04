@@ -2,6 +2,7 @@ import { CreateProjectDestinationDialogHost } from "@home/components/dashboard/C
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createProjectListData } from "@tests/factories/projectList";
+import { baseUser } from "@tests/factories/user";
 import { mockServer } from "@tests/fixtures/handlers";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -13,6 +14,11 @@ import ProjectsByTypePage from "./page";
 const navigation = vi.hoisted(() => ({
   routerPushFn: vi.fn(),
   searchParams: new URLSearchParams()
+}));
+
+vi.mock("@clerk/react", () => ({
+  useUser: () => ({ user: baseUser, isLoaded: true }),
+  useAuth: () => ({ getToken: () => "token" })
 }));
 
 vi.mock("next/navigation", () => ({
@@ -129,6 +135,8 @@ describe("Project list page", () => {
       );
     });
 
-    expect(putSettingsBody?.shot_engine).toBe("minimax_h3_max");
+    expect(putSettingsBody?.shot_engine).toBe("runmux_seedance_2_5_flash");
+    expect(putSettingsBody?.output_size).toEqual([480, 856]);
+    expect(putSettingsBody).not.toHaveProperty("safe_mode");
   });
 });

@@ -1,6 +1,5 @@
 /* oxlint-disable custom-react/no-use-effect -- legitimate useEffect for external sync */
 
-import { TRACK_WIDTH_WITHOUT_BORDER } from "@config/constants";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useShotMaxFrames } from "@domains/shot/useShotMaxFrames";
 import { trackingWithProjectId } from "@hooks/tracking/trackingUtils";
@@ -9,23 +8,21 @@ import { cn } from "@utils";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef, useState } from "react";
 
-const OFFSET = 4;
-const MAX_CURSOR_POSITION = TRACK_WIDTH_WITHOUT_BORDER - OFFSET;
+import { useTimelineTrackWidthPx } from "../../hooks/useTimelineTrackWidthPx";
 
 export const Cursor: React.FC = () => {
-  const [draggedPosition, setDraggedPosition] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const selectedProjectId = useSelectedProjectId();
   const shotMaxFrames = useShotMaxFrames();
+  const trackWidth = useTimelineTrackWidthPx();
+  const frameCount = shotMaxFrames + 1;
   const isPlaying = useAtomValue(isPlayingAtom);
   const currentVideoFrame = useAtomValue(currentVideoFrameAtom);
   const setCurrentVideoFrame = useSetAtom(currentVideoFrameAtom);
 
   const containerRef = useRef<HTMLInputElement>(null);
 
-  const frameDrivenPosition =
-    (currentVideoFrame * MAX_CURSOR_POSITION) / shotMaxFrames || 0;
-  const position = isDragging ? draggedPosition : frameDrivenPosition;
+  const position = (currentVideoFrame / frameCount) * trackWidth;
 
   useEffect(() => {
     if (!isDragging) return;
@@ -34,26 +31,13 @@ export const Cursor: React.FC = () => {
       if (!containerRef.current) return;
 
       const containerRect = containerRef.current.getBoundingClientRect();
-      const newPosition = Math.max(
-        0,
-        Math.min(e.clientX - containerRect.left, MAX_CURSOR_POSITION)
+      const fraction = (e.clientX - containerRect.left) / containerRect.width;
+      setCurrentVideoFrame(
+        Math.max(0, Math.min(shotMaxFrames, Math.round(fraction * frameCount)))
       );
-      setDraggedPosition(newPosition);
-
-      const newFrame = Math.ceil(
-        (newPosition * shotMaxFrames) / MAX_CURSOR_POSITION
-      );
-
-      setCurrentVideoFrame(newFrame);
     };
 
-    const handleMouseUp = () => {
-      setIsDragging(false);
-      const finalFrame = Math.ceil(
-        (draggedPosition * shotMaxFrames) / MAX_CURSOR_POSITION
-      );
-      setCurrentVideoFrame(finalFrame);
-    };
+    const handleMouseUp = () => setIsDragging(false);
 
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("mouseup", handleMouseUp);
@@ -62,12 +46,11 @@ export const Cursor: React.FC = () => {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
     };
-  }, [isDragging, draggedPosition, setCurrentVideoFrame, shotMaxFrames]);
+  }, [isDragging, frameCount, setCurrentVideoFrame, shotMaxFrames]);
 
   const handleMouseDown = (event: React.MouseEvent) => {
     event.stopPropagation();
     event.preventDefault();
-    setDraggedPosition(frameDrivenPosition);
     setIsDragging(true);
 
     trackingWithProjectId.timelineActions.playhead(
@@ -77,7 +60,11 @@ export const Cursor: React.FC = () => {
   };
 
   return (
-    <div ref={containerRef} className="relative z-40 h-0 w-timeline-tools">
+    <div
+      ref={containerRef}
+      className="relative z-40 h-0"
+      style={{ width: trackWidth }}
+    >
       <div
         className={cn(
           "absolute -top-2 bottom-0 h-screen w-0.5",

@@ -4,25 +4,23 @@ import { describe, expect, it } from "vitest";
 import { getBulkRenderingImageSettingKeyForModel } from "./getBulkRenderingImageSettingKeyForModel";
 
 const IMAGE_MODELS_WITH_NO_TUNABLE = new Set([
+  "gpt_image_2_6",
   "nanobanana_pro",
   "qwen",
   "seedream_5_pro"
 ]);
 
 describe("getBulkRenderingImageSettingKeyForModel", () => {
-  it("returns quality for GPT Image 2", () => {
-    expect(getBulkRenderingImageSettingKeyForModel("gpt_image_2")).toBe(
-      "quality"
-    );
-  });
-
   it("returns resolution for Nanobanana 2", () => {
     expect(getBulkRenderingImageSettingKeyForModel("nanobanana_2")).toBe(
       "resolution"
     );
   });
 
-  it("returns undefined for the three models with no tunable setting", () => {
+  it("returns undefined for the models with no tunable setting", () => {
+    expect(
+      getBulkRenderingImageSettingKeyForModel("gpt_image_2_6")
+    ).toBeUndefined();
     expect(
       getBulkRenderingImageSettingKeyForModel("nanobanana_pro")
     ).toBeUndefined();

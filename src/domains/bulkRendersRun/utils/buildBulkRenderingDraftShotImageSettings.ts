@@ -2,7 +2,6 @@ import {
   Img2ImgSchema,
   Img2ImgType
 } from "@home/components/Navbar/Img2ImgModalV2/schemas";
-import { GptImage2Quality } from "@home/components/Navbar/Img2ImgModalV2/schemas/gptImage2.schema";
 import { Nanobanana2Resolution } from "@home/components/Navbar/Img2ImgModalV2/schemas/nanobanana2.schema";
 
 export const buildBulkRenderingDraftShotImageSettings = ({
@@ -17,8 +16,8 @@ export const buildBulkRenderingDraftShotImageSettings = ({
   shotImageModel: Img2ImgType["model"];
   shotPrompt: string;
   shotReferenceAssetIds: string[];
-  shotImageSettingKey?: "quality" | "resolution";
-  shotImageSettingValue?: GptImage2Quality | Nanobanana2Resolution | number;
+  shotImageSettingKey?: "resolution";
+  shotImageSettingValue?: Nanobanana2Resolution;
 }): Img2ImgType => {
   const { frameType, uploadedImageId, iteratedAssetId, iteratedSourceFrame } =
     masterImageSettings;

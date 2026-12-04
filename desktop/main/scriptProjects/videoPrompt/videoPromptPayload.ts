@@ -8,7 +8,12 @@ import { textOf } from "../../vlm/dialogue";
 type JsonRecord = Record<string, unknown>;
 
 /** Highest priority last to be collapsed: characters suffer most in a grid. */
-export const GROUP_ORDER = ["characters", "environments", "props"] as const;
+export const GROUP_ORDER = [
+  "characters",
+  "environments",
+  "crowds",
+  "props"
+] as const;
 
 const GRID_REF_ID_SUFFIX = "_grid";
 /**
@@ -58,6 +63,19 @@ export const planReferenceSlots = (
   if (!groups.size) return [];
   const budget = Math.trunc(limit || 0);
   const names = GROUP_ORDER.filter((name) => groups.has(name));
+  const crowdIndex = names.indexOf("crowds");
+  if (budget < names.length && crowdIndex >= 0 && names.length > 1) {
+    const neighbour = names[crowdIndex - 1] ?? names[crowdIndex + 1]!;
+    const crowdIds = groups.get("crowds")!;
+    const neighbourIds = groups.get(neighbour)!;
+    groups.set(
+      neighbour,
+      crowdIndex === 0
+        ? [...crowdIds, ...neighbourIds]
+        : [...neighbourIds, ...crowdIds]
+    );
+    names.splice(crowdIndex, 1);
+  }
   if (budget < names.length) {
     const slotsLeft = Math.max(budget, 0);
     throw new ReferenceSlotsError(
@@ -258,6 +276,13 @@ export const shotVideoPromptPayload = (
     characters: tokens("characters").map((token) =>
       entity(keysByToken.get(token), token)
     ),
+    ...(tokens("crowds").length
+      ? {
+          crowds: tokens("crowds").map((token) =>
+            entity(keysByToken.get(token), token)
+          )
+        }
+      : {}),
     props: propTokens.map((token) => entity(keysByToken.get(token), token)),
     entities: shotReferenceEntities(shot, keysByToken)
   };

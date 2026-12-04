@@ -1,3 +1,5 @@
+import { findNearestShortEdgeTier } from "./findNearestShortEdgeTier";
+
 const MINIMAX_RESOLUTION_TIERS = [
   { tier: "480P", shortEdgePx: 480 },
   { tier: "768P", shortEdgePx: 768 },
@@ -10,9 +12,4 @@ export type MinimaxResolutionTier =
 export const findNearestMinimaxResolutionTier = (
   shortEdgePx: number
 ): MinimaxResolutionTier =>
-  MINIMAX_RESOLUTION_TIERS.reduce((nearestTier, candidateTier) =>
-    Math.abs(candidateTier.shortEdgePx - shortEdgePx) <
-    Math.abs(nearestTier.shortEdgePx - shortEdgePx)
-      ? candidateTier
-      : nearestTier
-  ).tier;
+  findNearestShortEdgeTier(MINIMAX_RESOLUTION_TIERS, shortEdgePx);

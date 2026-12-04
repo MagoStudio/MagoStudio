@@ -42,7 +42,6 @@ export const PaymentCreditsTab: React.FC<Props> = ({
     isError: isCheckoutError,
     reset: resetCheckoutSession
   } = useCreateCheckoutSession();
-  const creditDescriptions = getCreditDescriptions(t);
 
   const [dismissedPaymentModalKey, setDismissedPaymentModalKey] = useState<
     string | null
@@ -161,7 +160,7 @@ export const PaymentCreditsTab: React.FC<Props> = ({
               >
                 <div className="flex justify-between gap-3">
                   <PaymentCardHeader
-                    subtitle={getPackDiscountSubtitle(option.credits, t)}
+                    subtitle={getPackDiscountSubtitle(option, t)}
                     title={formatCreditCount(Math.floor(option.credits))}
                     kicker={t("titles.credits.label")}
                   />
@@ -170,15 +169,13 @@ export const PaymentCreditsTab: React.FC<Props> = ({
                   />
                 </div>
                 <ul className="mb-2">
-                  {creditDescriptions[option.credits]?.content.map(
-                    (text, index) => (
-                      <li key={index}>
-                        <Text color="glyph-primary" select="none" variant="sm">
-                          {text}
-                        </Text>
-                      </li>
-                    )
-                  )}
+                  {getCreditDescriptions(t, option).map((text, index) => (
+                    <li key={index}>
+                      <Text color="glyph-primary" select="none" variant="sm">
+                        {text}
+                      </Text>
+                    </li>
+                  ))}
                 </ul>
               </PaymentInfoCard>
             </div>

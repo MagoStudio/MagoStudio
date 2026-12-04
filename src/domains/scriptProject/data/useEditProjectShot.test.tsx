@@ -28,7 +28,7 @@ const PROJECT_STATE: ProjectState = {
       dropped: false,
       hidden: false,
       manual: false,
-      tags: { characters: [], environments: [], props: [] },
+      tags: { characters: [], environments: [], props: [], crowds: [] },
       references: {},
       missing_references: [],
       dialogue_untagged_speakers: []

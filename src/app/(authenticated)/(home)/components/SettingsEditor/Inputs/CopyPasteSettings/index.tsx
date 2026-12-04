@@ -1,4 +1,7 @@
+import { useSelectedProjectType } from "@domains/project/useSelectedProjectType";
 import { SourceImage } from "@domains/renders/types";
+import { isCopiedRenderSettingsFromProjectType } from "@domains/renders/utils/isCopiedRenderSettingsFromProjectType";
+import { TIMELINE_PROJECT_TYPE } from "@domains/scriptProject/constants";
 import { FIRSTFRAME_MODEL_MIN_STEPS } from "@hooks/renders/data/magov2/data";
 import { getToolForEngine } from "@hooks/tool/getToolForEngine";
 import { useTool } from "@hooks/tool/useTool";
@@ -55,16 +58,21 @@ export const CopyPasteSettings: React.FC = () => {
 
   const { copiedRenderSettings, setCopiedRenderSettings } =
     useCopiedRenderSettings();
+  const selectedProjectType = useSelectedProjectType();
+  const pasteTargetProjectType = selectedProjectType ?? TIMELINE_PROJECT_TYPE;
 
   const handleCopySettings = async () => {
     if (!renderSettings) return;
 
-    const settingsToCopy = buildCopyPayload(
-      selectedModel,
-      renderSettings,
-      selectedPresetState?.presetId,
-      sources
-    );
+    const settingsToCopy = {
+      ...buildCopyPayload(
+        selectedModel,
+        renderSettings,
+        selectedPresetState?.presetId,
+        sources
+      ),
+      ...(selectedProjectType && { projectType: selectedProjectType })
+    };
 
     try {
       setCopiedRenderSettings(settingsToCopy as any);
@@ -103,6 +111,21 @@ export const CopyPasteSettings: React.FC = () => {
       if (!parsedData || typeof parsedData !== "object") {
         showPasteMessage(
           t("notifications.clipboard_is_empty.description"),
+          "error"
+        );
+        return;
+      }
+
+      if (
+        !isCopiedRenderSettingsFromProjectType(
+          parsedData,
+          pasteTargetProjectType
+        )
+      ) {
+        showPasteMessage(
+          t(
+            "notifications.paste_settings_from_another_project_type.description"
+          ),
           "error"
         );
         return;

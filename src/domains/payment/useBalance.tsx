@@ -1,8 +1,8 @@
 import { useFetchBalance } from "@domains/payment/data/useFetchBalance";
 import { overrideBalanceSubscription } from "@domains/payment/utils/overrideBalanceSubscription";
-import { overrideRelaxedUsage } from "@domains/payment/utils/overrideRelaxedUsage";
 import { formatSubscriptionDate } from "@home/payment/components/helpers/formatSubscriptionDate";
 import { getCurrentPlanType } from "@home/payment/components/helpers/getCurrentPlanType";
+import { usePrices } from "@hooks/payment/usePrices";
 import { useSubscriptionOverride } from "@hooks/useSubscriptionOverride";
 import { Balance } from "@schemas/balance";
 
@@ -11,13 +11,10 @@ import { BalanceWithComputedFields } from "./interface";
 export function useBalance<T = BalanceWithComputedFields>(
   customSelect?: (data: BalanceWithComputedFields) => T
 ) {
-  const {
-    subscriptionOverride,
-    relaxedDayUsedPctOverride,
-    relaxedDayResetAtOverride,
-    relaxedWeekUsedPctOverride,
-    relaxedWeekResetAtOverride
-  } = useSubscriptionOverride();
+  const { subscriptionOverride } = useSubscriptionOverride();
+  const { data: pricesData } = usePrices({
+    enabled: subscriptionOverride !== null
+  });
 
   const select = (data: Balance): T => {
     const subscription = data.latest_subscription;
@@ -34,15 +31,13 @@ export function useBalance<T = BalanceWithComputedFields>(
       currentPlanType
     };
 
-    const overriddenBalance = subscriptionOverride
-      ? overrideBalanceSubscription(baseResult, subscriptionOverride)
+    const effectiveResult = subscriptionOverride
+      ? overrideBalanceSubscription(
+          baseResult,
+          subscriptionOverride,
+          pricesData?.subscription
+        )
       : baseResult;
-    const effectiveResult = overrideRelaxedUsage(overriddenBalance, {
-      dayUsedPct: relaxedDayUsedPctOverride,
-      dayResetAt: relaxedDayResetAtOverride,
-      weekUsedPct: relaxedWeekUsedPctOverride,
-      weekResetAt: relaxedWeekResetAtOverride
-    });
 
     return customSelect
       ? customSelect(effectiveResult)

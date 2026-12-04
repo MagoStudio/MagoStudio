@@ -3,7 +3,7 @@ import { useImageZoom } from "@components/ImageThumbnail/hooks/useImageZoom";
 import { Text } from "@components/Text";
 import { useCachedOrProxiedImageUrl } from "@domains/asset/useCachedOrProxiedImageUrl";
 import { STORYBOARD_IMAGE_SIZE } from "@domains/scriptProject/constants";
-import { cn } from "@utils";
+import { Button as AriaButton } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 
 import { SheetImageRenderError } from "./SheetImageRenderError";
@@ -52,12 +52,7 @@ export const ShotStoryboardVersionCard: React.FC<Props> = ({
         style={{
           aspectRatio: `${STORYBOARD_IMAGE_SIZE.width} / ${STORYBOARD_IMAGE_SIZE.height}`
         }}
-        className={cn(
-          "relative flex w-full items-center justify-center overflow-hidden rounded-lg bg-surface-primary",
-          isStoryboardZoomable && "cursor-zoom-in"
-        )}
-        onClick={isStoryboardZoomable ? openStoryboardZoom : undefined}
-        role="presentation"
+        className="relative flex w-full items-center justify-center overflow-hidden rounded-lg bg-surface-primary"
       >
         {isStoryboardRendering ? (
           <AnimatedGradient />
@@ -84,6 +79,16 @@ export const ShotStoryboardVersionCard: React.FC<Props> = ({
           <Text variant="2xs" color="glyph-tertiary">
             {t("script_project.no_storyboard_yet.label")}
           </Text>
+        )}
+        {isStoryboardZoomable && (
+          <AriaButton
+            aria-label={t("script_project.zoom_reference_button.ariaLabel", {
+              name: t("script_project.storyboard_version_badge.label")
+            })}
+            onPress={openStoryboardZoom}
+            data-testid={`${testId}-zoom`}
+            className="absolute inset-0 cursor-zoom-in rounded-lg outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-glyph-secondary"
+          />
         )}
       </div>
       {storyboardZoomModal}

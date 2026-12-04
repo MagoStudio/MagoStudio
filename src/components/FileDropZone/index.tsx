@@ -6,7 +6,7 @@ import {
   getImageLimitErrorKey,
   IMAGE_UPLOAD_LIMITS
 } from "@utils/image/imageUploadLimits";
-import React, { forwardRef, useCallback, useState } from "react";
+import React, { forwardRef, useCallback, useContext, useState } from "react";
 import { Button } from "react-aria-components/Button";
 import { DropZone } from "react-aria-components/DropZone";
 import { FileTrigger } from "react-aria-components/FileTrigger";
@@ -19,6 +19,7 @@ import { IconActionButton } from "../IconActionButton";
 import { Text } from "../Text";
 import { Tooltip } from "../Tooltip";
 
+import { FileUploadTrackerContext } from "./FileUploadTrackerContext";
 import {
   DEFAULT_ACCEPTED_IMAGE_FILE_TYPES,
   filterFilesByAcceptedType
@@ -33,6 +34,7 @@ type BaseProps = {
   text?: string;
   hintText?: string;
   acceptedFileTypes?: string[];
+  rejectedFileFormatNotificationKey?: string;
 };
 
 export type FileDropZoneProps = BaseProps & {
@@ -63,6 +65,7 @@ export const FileDropZone = forwardRef<HTMLDivElement, FileDropZoneProps>(
       maxFileUpload = 1,
       size = "medium",
       acceptedFileTypes = DEFAULT_ACCEPTED_IMAGE_FILE_TYPES,
+      rejectedFileFormatNotificationKey = "upload_button_notification_image_file_format",
       className
     },
     ref
@@ -78,6 +81,7 @@ export const FileDropZone = forwardRef<HTMLDivElement, FileDropZoneProps>(
       uploadProgress: referenceImageUploadProgress
     } = useUploadReferenceImage();
     const selectedProjectId = useSelectedProjectId();
+    const fileUploadTracker = useContext(FileUploadTrackerContext);
     const [uploadErrorKey, setUploadErrorKey] = useState<string>("");
     const [errorFileName, setErrorFileName] = useState<string>("");
     const [isUploadingFilesInThisDropZone, setIsUploadingFilesInThisDropZone] =
@@ -102,15 +106,15 @@ export const FileDropZone = forwardRef<HTMLDivElement, FileDropZoneProps>(
       setIsUploadingFilesInThisDropZone(false);
     };
 
+    const valueArray = Array.isArray(value) ? value : value ? [value] : [];
+    const selectedFileCount = valueArray.length;
     const setFileItems = useCallback(
       async (droppedFiles: File[]) => {
         const { acceptedFiles: files, firstRejectedFile } =
           filterFilesByAcceptedType(droppedFiles, acceptedFileTypes);
 
         setUploadErrorKey(
-          firstRejectedFile
-            ? "upload_button_notification_image_file_format"
-            : ""
+          firstRejectedFile ? rejectedFileFormatNotificationKey : ""
         );
         setErrorFileName(firstRejectedFile ? firstRejectedFile.name : "");
 
@@ -121,7 +125,14 @@ export const FileDropZone = forwardRef<HTMLDivElement, FileDropZoneProps>(
           return;
         }
 
+        if (selectedFileCount + files.length > maxFileUpload) {
+          setUploadErrorKey("upload_button_too_many_images");
+          setErrorFileName(files[0]!.name);
+          return;
+        }
+
         setIsUploadingFilesInThisDropZone(true);
+        fileUploadTracker?.trackFileUploadStarted();
 
         try {
           const uploadedAssetIds: Array<string | undefined> = [];
@@ -162,10 +173,15 @@ export const FileDropZone = forwardRef<HTMLDivElement, FileDropZoneProps>(
           onChange?.([...value, ...filteredAssetIds]);
         } finally {
           setIsUploadingFilesInThisDropZone(false);
+          fileUploadTracker?.trackFileUploadFinished();
         }
       },
       [
         acceptedFileTypes,
+        fileUploadTracker,
+        rejectedFileFormatNotificationKey,
+        maxFileUpload,
+        selectedFileCount,
         onChange,
         onFilesSelected,
         uploadReferenceImage,
@@ -186,8 +202,7 @@ export const FileDropZone = forwardRef<HTMLDivElement, FileDropZoneProps>(
       onChange?.(newAssetIds);
     };
 
-    const valueArray = Array.isArray(value) ? value : value ? [value] : [];
-    const shouldShowDropZone = valueArray.length < maxFileUpload;
+    const shouldShowDropZone = selectedFileCount < maxFileUpload;
     const shouldShowImagesDisplay = valueArray.length > 0;
     const isSmallSize = size === "small";
     const usesIconOnlyPresentation = isSmallSize || shouldShowImagesDisplay;
@@ -203,7 +218,9 @@ export const FileDropZone = forwardRef<HTMLDivElement, FileDropZoneProps>(
 
     const errorReasonTooltipIcon = (
       <Tooltip
-        textContent={t(`notifications.${uploadErrorKey}.description`)}
+        textContent={t(`notifications.${uploadErrorKey}.description`, {
+          max: maxFileUpload
+        })}
         trigger={
           <Icon
             iconSet="16-filled"
@@ -375,7 +392,7 @@ export const FileDropZone = forwardRef<HTMLDivElement, FileDropZoneProps>(
                   {!usesIconOnlyPresentation && (
                     <div className="flex flex-col items-center gap-0">
                       <Text
-                        color="glyph-primary"
+                        color="glyph-secondary"
                         variant="md"
                         className="leading-5"
                       >

@@ -942,6 +942,30 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
     ]);
   });
 
+  test("loadSettings keeps every MiniMax H3 Max reference image", () => {
+    const { result } = renderHook(() => {
+      const atoms = useRenderSettingsAtoms();
+      return {
+        loadSettings: useSetAtom(atoms.loadSettingsAtom),
+        sources: useAtomValue(atoms.sourcesAtom)
+      };
+    });
+    const minimaxReferenceImages = [
+      { asset_id: "first", type: "reference_frame" as const },
+      { asset_id: "second", type: "reference_frame" as const }
+    ];
+
+    act(() => {
+      result.current.loadSettings({
+        values: { mago_engine: VideoEngine.minimax_h3_max } as VideoSettings,
+        sources: minimaxReferenceImages,
+        targetTool: "render-video"
+      });
+    });
+
+    expect(result.current.sources).toEqual(minimaxReferenceImages);
+  });
+
   test("loadSettings promotes an explicit lone reference to key_frame for V3.4 (key-frame slot only)", () => {
     const { result } = renderHook(() => {
       const atoms = useRenderSettingsAtoms();
@@ -1015,6 +1039,82 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
     expect(result.current.sources).toEqual([
       { asset_id: "from-track", type: "key_frame", index: 0 }
     ]);
+  });
+
+  test("deleting the last reused reference does not restore its legacy image ID", () => {
+    const { result } = renderHook(() => {
+      const atoms = useRenderSettingsAtoms();
+      return {
+        loadSettings: useSetAtom(atoms.loadSettingsAtom),
+        setSources: useSetAtom(atoms.sourcesAtom),
+        sources: useAtomValue(atoms.sourcesAtom),
+        values: useAtomValue(atoms.renderSettingsValuesAtom)
+      };
+    });
+
+    act(() => {
+      result.current.loadSettings({
+        values: {
+          mago_engine: VideoEngine.runmux_seedance_2_5,
+          image_ids: ["reused-image"]
+        } as VideoSettings,
+        targetTool: "render-video"
+      });
+    });
+    expect(result.current.sources).toEqual([
+      { asset_id: "reused-image", type: "reference_frame" }
+    ]);
+
+    act(() => result.current.setSources([]));
+    expect(result.current.sources).toEqual([]);
+    expect(result.current.values.image_ids).toEqual([]);
+  });
+
+  test("opens a draft with legacy image IDs and persists reference deletions across reloads", () => {
+    const projectId = "legacy-reference-project";
+    vi.mocked(useSelectedProjectId).mockReturnValue(projectId);
+    localStorage.setItem(
+      getStorageKey(TEST_USER_ID, projectId),
+      JSON.stringify({
+        selectedModelName: VideoEngine.runmux_seedance_2_5,
+        values: { image_ids: ["first", "second"], prompt: "existing prompt" },
+        sources: []
+      })
+    );
+
+    const openDraft = () => {
+      const store = createStore();
+      return renderHook(
+        () => {
+          const atoms = useRenderSettingsAtoms();
+          return {
+            sources: useAtomValue(atoms.sourcesAtom),
+            setSources: useSetAtom(atoms.sourcesAtom)
+          };
+        },
+        {
+          wrapper: ({ children }: { children: ReactNode }) =>
+            createElement(Provider, { store }, children)
+        }
+      );
+    };
+    const draft = openDraft();
+    expect(
+      draft.result.current.sources.map((source) => source.asset_id)
+    ).toEqual(["first", "second"]);
+    act(() =>
+      draft.result.current.setSources(draft.result.current.sources.slice(1))
+    );
+    expect(
+      draft.result.current.sources.map((source) => source.asset_id)
+    ).toEqual(["second"]);
+    act(() => draft.result.current.setSources([]));
+    draft.unmount();
+
+    expect(openDraft().result.current.sources).toEqual([]);
+    expect(getStoredSettings(TEST_USER_ID, projectId).values).toEqual({
+      prompt: "existing prompt"
+    });
   });
 
   test("loadSettings with empty sources and no legacy field yields []", () => {

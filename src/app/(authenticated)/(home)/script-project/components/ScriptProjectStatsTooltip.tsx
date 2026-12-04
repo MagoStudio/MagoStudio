@@ -13,15 +13,16 @@ const CREDIT_DECIMALS = 2;
 
 interface ScriptProjectStatsTooltipProps {
   projectId: Project["id"];
+  origin?: Project["origin"];
   projectState?: ProjectState;
 }
 
 export const ScriptProjectStatsTooltip: React.FC<
   ScriptProjectStatsTooltipProps
-> = ({ projectId, projectState }) => {
+> = ({ projectId, projectState, origin = "cloud" }) => {
   const { t } = useTranslation();
   const { data: cut } = useProjectCut(projectId);
-  const { data: projectStats } = useProjectStats(projectId);
+  const { data: projectStats } = useProjectStats(projectId, { origin });
 
   const summary = buildScriptProjectStatsSummary({
     projectState,

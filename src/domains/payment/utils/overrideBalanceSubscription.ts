@@ -4,6 +4,7 @@ import {
   SubscriptionStatus,
   SubscriptionType
 } from "@schemas/balance";
+import { PriceOption } from "@schemas/price";
 
 const STABLE_FUTURE_PERIOD_END_SECONDS = 4102444800;
 
@@ -15,7 +16,7 @@ interface PlanFeatures {
   maximum_frame_range: number;
 }
 
-const PLAN_FEATURES: Record<SubscriptionType, PlanFeatures> = {
+const FALLBACK_PLAN_FEATURES: Record<SubscriptionType, PlanFeatures> = {
   [SubscriptionType.FREE]: {
     annual: false,
     relaxed_mode_type: null,
@@ -62,10 +63,13 @@ const PLAN_FEATURES: Record<SubscriptionType, PlanFeatures> = {
 
 export const overrideBalanceSubscription = (
   balance: BalanceWithComputedFields,
-  override: SubscriptionType
+  override: SubscriptionType,
+  subscriptionPrices: PriceOption[] | undefined
 ): BalanceWithComputedFields => {
   const hasSubscription = override !== SubscriptionType.FREE;
-  const planFeatures = PLAN_FEATURES[override];
+  const overriddenPlanPriceFeatures = subscriptionPrices?.find(
+    (price) => price.features?.title === override
+  )?.features;
 
   const overriddenSubscriptionFields = hasSubscription
     ? {
@@ -87,8 +91,9 @@ export const overrideBalanceSubscription = (
       ...balance.latest_subscription,
       ...overriddenSubscriptionFields,
       features: {
-        ...balance.latest_subscription.features,
-        ...planFeatures
+        ...FALLBACK_PLAN_FEATURES[override],
+        ...overriddenPlanPriceFeatures,
+        title: override
       }
     }
   };

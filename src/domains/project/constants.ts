@@ -6,5 +6,6 @@ export const AUTO_PROJECT_NAME_LENGTH = 10;
 
 export const PROJECT_TYPES_IN_NAVIGATION_ORDER: readonly ProjectType[] = [
   "timeline",
-  "script_to_shots"
+  "script_to_shots",
+  "image"
 ];

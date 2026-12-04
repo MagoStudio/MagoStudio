@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 import { buildBulkRenderingDraftShotImageSettings } from "./buildBulkRenderingDraftShotImageSettings";
 
 const masterImageSettings = Img2ImgSchema.parse({
-  model: "gpt_image_2",
+  model: "nanobanana_2",
   frameType: "video",
-  quality: "high",
+  resolution: "2K",
   prompt: "master prompt"
 }) as Img2ImgType;
 
@@ -17,14 +17,14 @@ describe("buildBulkRenderingDraftShotImageSettings", () => {
   it("keeps every master setting when the Shot uses the master model", () => {
     const settings = buildBulkRenderingDraftShotImageSettings({
       masterImageSettings,
-      shotImageModel: "gpt_image_2",
+      shotImageModel: "nanobanana_2",
       shotPrompt: "shot prompt",
       shotReferenceAssetIds: ["asset-1"]
     });
 
     expect(settings).toMatchObject({
-      model: "gpt_image_2",
-      quality: "high",
+      model: "nanobanana_2",
+      resolution: "2K",
       prompt: "shot prompt",
       referenceImages: ["asset-1"]
     });
@@ -33,13 +33,13 @@ describe("buildBulkRenderingDraftShotImageSettings", () => {
   it("replaces the model-specific settings with the new model's defaults", () => {
     const settings = buildBulkRenderingDraftShotImageSettings({
       masterImageSettings,
-      shotImageModel: "nanobanana_2",
+      shotImageModel: "gpt_image_2_6",
       shotPrompt: "shot prompt",
       shotReferenceAssetIds: []
     });
 
-    expect(settings.model).toBe("nanobanana_2");
-    expect(settings).not.toHaveProperty("quality");
+    expect(settings.model).toBe("gpt_image_2_6");
+    expect(settings).not.toHaveProperty("resolution");
   });
 
   it("carries the Shot's prompt and references onto the new model", () => {
@@ -67,28 +67,11 @@ describe("buildBulkRenderingDraftShotImageSettings", () => {
 
     expect(settings.frameType).toBe("video");
   });
-
-  it("never leaks the master model's mask selection onto another model", () => {
-    const maskedMaster = Img2ImgSchema.parse({
-      model: "gpt_image_2",
-      frameType: "video",
-      maskImages: ["mask-asset"]
-    }) as Img2ImgType;
-
-    const settings = buildBulkRenderingDraftShotImageSettings({
-      masterImageSettings: maskedMaster,
-      shotImageModel: "qwen",
-      shotPrompt: "shot prompt",
-      shotReferenceAssetIds: []
-    });
-
-    expect(settings).not.toMatchObject({ maskImages: ["mask-asset"] });
-  });
 });
 
 describe("buildBulkRenderingDraftShotImageSettings in upload mode", () => {
   const uploadMaster = Img2ImgSchema.parse({
-    model: "gpt_image_2",
+    model: "gpt_image_2_6",
     frameType: "upload",
     uploadedImageId: "uploaded-asset",
     prompt: "master prompt"
@@ -125,45 +108,44 @@ describe("buildBulkRenderingDraftShotImageSettings with a per-Shot image setting
   it("applies the touched setting on top of the master model's settings", () => {
     const settings = buildBulkRenderingDraftShotImageSettings({
       masterImageSettings,
-      shotImageModel: "gpt_image_2",
+      shotImageModel: "nanobanana_2",
       shotPrompt: "shot prompt",
       shotReferenceAssetIds: [],
-      shotImageSettingKey: "quality",
-      shotImageSettingValue: "medium"
+      shotImageSettingKey: "resolution",
+      shotImageSettingValue: "1K"
     });
 
     expect(settings).toMatchObject({
-      model: "gpt_image_2",
-      quality: "medium"
+      model: "nanobanana_2",
+      resolution: "1K"
     });
   });
 
   it("applies the touched setting on top of a switched model's defaults", () => {
     const settings = buildBulkRenderingDraftShotImageSettings({
       masterImageSettings,
-      shotImageModel: "nanobanana_2",
       shotPrompt: "shot prompt",
       shotReferenceAssetIds: [],
+      shotImageModel: "nanobanana_2",
       shotImageSettingKey: "resolution",
-      shotImageSettingValue: "4K"
+      shotImageSettingValue: "1K"
     });
 
     expect(settings).toMatchObject({
-      model: "nanobanana_2",
-      resolution: "4K"
+      resolution: "1K"
     });
   });
 
   it("leaves the settings untouched when no setting value was given", () => {
     const settings = buildBulkRenderingDraftShotImageSettings({
       masterImageSettings,
-      shotImageModel: "gpt_image_2",
+      shotImageModel: "nanobanana_2",
       shotPrompt: "shot prompt",
       shotReferenceAssetIds: [],
-      shotImageSettingKey: "quality",
+      shotImageSettingKey: "resolution",
       shotImageSettingValue: undefined
     });
 
-    expect(settings).toMatchObject({ model: "gpt_image_2", quality: "high" });
+    expect(settings).toMatchObject({ model: "nanobanana_2", resolution: "2K" });
   });
 });

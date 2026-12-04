@@ -14,7 +14,6 @@ import { patchSheetGroup } from "./patchSheetGroup";
 
 const referenceRenderModels: Record<string, string> = {
   seedream_5_pro_t2i: "seedream_5_pro",
-  gpt_image_2_t2i: "gpt_image_2",
   nanobanana_2_t2i: "nanobanana_2"
 };
 

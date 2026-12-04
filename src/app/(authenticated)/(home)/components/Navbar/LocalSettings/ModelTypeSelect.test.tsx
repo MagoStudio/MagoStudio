@@ -7,6 +7,24 @@ import { createModelSettingsFixture } from "@/stories/fixtures/createModelSettin
 
 import { ModelTypeSelect } from "./ModelTypeSelect";
 
+it("lists MiniMax H3 first and the Qwen language model second", async () => {
+  await i18n.changeLanguage("en");
+  render(
+    <ModelTypeSelect
+      value="text"
+      onChange={vi.fn()}
+      disabled={false}
+      snapshots={[]}
+    />
+  );
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: /Model type/ }));
+  const [first, second] = screen.getAllByRole("option");
+  expect(first).toHaveAccessibleName("MiniMax H3");
+  expect(second).toHaveAccessibleName("Qwen3.8 27B");
+});
+
 it("updates cached dropdown rows when component status changes without a reload", async () => {
   await i18n.changeLanguage("en");
   const ready = await createModelSettingsFixture().api.inspect({

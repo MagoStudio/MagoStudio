@@ -171,6 +171,11 @@ export const clipTimelineFrames = ({
   };
 };
 
+const readProjectType = (value: unknown) =>
+  value === "script_to_shots" || value === "text_to_video" || value === "image"
+    ? value
+    : "timeline";
+
 export class ProjectRepository {
   /** Serialises `mergeAssetData` — see the note there. */
   private assetDataMerges: Promise<void> = Promise.resolve();
@@ -321,10 +326,7 @@ export class ProjectRepository {
               ? cloudSummary.preview_url
               : null),
         origin: projectSettings.origin === "cloud" ? "cloud" : "local",
-        type:
-          projectSettings.type === "script_to_shots"
-            ? "script_to_shots"
-            : "timeline"
+        type: readProjectType(projectSettings.type)
       };
     });
   }
@@ -984,10 +986,7 @@ export class ProjectRepository {
       name: project.name,
       description: project.description,
       active: project.active,
-      type:
-        projectSettings.type === "script_to_shots"
-          ? "script_to_shots"
-          : "timeline",
+      type: readProjectType(projectSettings.type),
       origin: projectSettings.origin === "cloud" ? "cloud" : "local",
       settings: projectSettings,
       timelines: shotRows.map((shot) => ({

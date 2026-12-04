@@ -14,7 +14,7 @@ describe("image model defaults", () => {
       ...extra
     });
   it("defaults signed-in local projects to GPT Image 2", () =>
-    expect(resolve({ isCloudAvailable: true })).toBe("gpt_image_2_t2i"));
+    expect(resolve({ isCloudAvailable: true })).toBe("gpt_image_2_6_t2i"));
   it("defaults offline projects without installed image models to Qwen for setup", () =>
     expect(resolve()).toBe("qwen_image_2512_local"));
   it("uses an installed Flux model and prefers Qwen when both are installed", () => {
@@ -42,7 +42,7 @@ describe("image model defaults", () => {
     );
   });
   it("preserves the supported cloud-project rendering path", () => {
-    expect(resolve({ isLocalProject: false })).toBe("gpt_image_2_t2i");
+    expect(resolve({ isLocalProject: false })).toBe("gpt_image_2_6_t2i");
     expect(
       resolve({ isLocalProject: false, savedModel: "nanobanana_2_t2i" })
     ).toBe("nanobanana_2_t2i");

@@ -1,5 +1,4 @@
 import { Img2ImgType } from "@home/components/Navbar/Img2ImgModalV2/schemas";
-import { GptImage2Quality } from "@home/components/Navbar/Img2ImgModalV2/schemas/gptImage2.schema";
 import { Nanobanana2Resolution } from "@home/components/Navbar/Img2ImgModalV2/schemas/nanobanana2.schema";
 import {
   BulkRendersRunDraftMasterSettings,
@@ -12,10 +11,7 @@ import { buildBulkRenderingDraftShotImageSettingsOverrides } from "./utils/build
 import { getBulkRenderingImageSettingKeyForModel } from "./utils/getBulkRenderingImageSettingKeyForModel";
 
 export type BulkRenderingDraftImageModel = Img2ImgType["model"];
-type BulkRenderingImageSettingValue =
-  | GptImage2Quality
-  | Nanobanana2Resolution
-  | number;
+type BulkRenderingImageSettingValue = Nanobanana2Resolution;
 
 export interface BulkRenderingDraftShotImageModelsState {
   defaultImageModel: BulkRenderingDraftImageModel;
@@ -44,7 +40,7 @@ export const useBulkRenderingDraftShotImageModels = ({
   getShotReferenceAssetIds: (shotId: string) => string[];
   getShotOwnImageSettingWithoutMasterFallback: (
     shotId: string,
-    imageSettingKey: "quality" | "resolution"
+    imageSettingKey: "resolution"
   ) => BulkRenderingImageSettingValue | undefined;
 }): BulkRenderingDraftShotImageModelsState => {
   const setBulkRenderingFlow = useSetAtom(bulkRenderingFlowAtom);

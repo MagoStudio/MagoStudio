@@ -19,7 +19,8 @@ import {
 } from "../comfy/minimaxH3Shared";
 import {
   buildFlux2KleinGraph,
-  ComfyQwenClient
+  ComfyQwenClient,
+  type ComfyPollResult
 } from "../imageRenders/comfyQwenClient";
 import {
   buildLocalVideoSaveInputs,
@@ -33,6 +34,25 @@ import {
 const RUN_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 const SCRIPT_POLL_INTERVAL_MS = 2000;
 const MAX_MEDIA_BYTES = 2 * 1024 * 1024 * 1024;
+const DIRECTOR_QWEN_OUTPUT_NODE = "11";
+const DIRECTOR_FLUX_OUTPUT_NODE = "37";
+
+type DirectorImageInput = {
+  prompt: string;
+  model?: LocalScriptImageModel;
+  width?: number;
+  height?: number;
+  seed?: number;
+};
+
+type DirectorImageEditInput = {
+  sourcePath: string;
+  referencePaths?: string[];
+  outputSize?: [number, number];
+  prompt: string;
+  model?: LocalScriptImageModel;
+  seed?: number;
+};
 
 export const LOCAL_SCRIPT_MODEL_FILES = {
   llmQ5: "Qwen3.8-27B-UD-Q5_K_XL.gguf",
@@ -71,6 +91,13 @@ export type LocalScriptImageModel =
   | "qwen_image_2512_local"
   | "flux2_klein_4b_q8_local"
   | "flux2_klein_9b_q8_local";
+
+export const isLocalScriptImageModel = (
+  value: string
+): value is LocalScriptImageModel =>
+  value === "qwen_image_2512_local" ||
+  value === "flux2_klein_4b_q8_local" ||
+  value === "flux2_klein_9b_q8_local";
 
 export const resolveLocalScriptImageModel = (
   value: unknown
@@ -570,14 +597,55 @@ export class ComfyScriptProjectClient {
     return text;
   }
 
-  async runImage(input: {
-    prompt: string;
-    model?: LocalScriptImageModel;
-    width?: number;
-    height?: number;
-    seed?: number;
-    isCancelled?: () => boolean;
-  }): Promise<Buffer> {
+  async runImage(
+    input: DirectorImageInput & { isCancelled?: () => boolean }
+  ): Promise<Buffer> {
+    const outputs = await this.submitAndWait(
+      this.buildImageGraph(input),
+      input.isCancelled
+    );
+    return this.downloadOutput(outputs, this.imageOutputNode(input.model));
+  }
+
+  submitImage(input: DirectorImageInput): Promise<string> {
+    return this.comfy.submitGraph(this.buildImageGraph(input));
+  }
+
+  async pollImage(
+    promptId: string,
+    model: LocalScriptImageModel,
+    isEdit: boolean
+  ): Promise<ComfyPollResult> {
+    if (isEdit) return this.imageEditClient(model).poll(promptId);
+    const status = await this.comfy.readPromptStatus(promptId);
+    if (status.state !== "finished") return status;
+    const output = findComfyOutputFile(
+      status.outputs,
+      this.imageOutputNode(model)
+    );
+    if (!output)
+      return {
+        state: "error",
+        message: "ComfyUI completed without an image output"
+      };
+    const bytes = await this.comfy.downloadBuffer(output, {
+      maxBytes: MAX_MEDIA_BYTES,
+      defaultType: "output"
+    });
+    return { state: "finished", bytes };
+  }
+
+  cancelImage(promptId: string): Promise<void> {
+    return this.comfy.cancel(promptId);
+  }
+
+  private imageOutputNode(model?: LocalScriptImageModel): string {
+    return resolveLocalScriptImageModel(model) === "qwen_image_2512_local"
+      ? DIRECTOR_QWEN_OUTPUT_NODE
+      : DIRECTOR_FLUX_OUTPUT_NODE;
+  }
+
+  private buildImageGraph(input: DirectorImageInput): ComfyGraph {
     const width = clampDimension(input.width, 1024);
     const height = clampDimension(input.height, 1024);
     const imageModel = resolveLocalScriptImageModel(input.model);
@@ -585,7 +653,7 @@ export class ComfyScriptProjectClient {
       imageModel === "flux2_klein_4b_q8_local" ||
       imageModel === "flux2_klein_9b_q8_local"
     ) {
-      const graph = buildFlux2KleinGraph({
+      return buildFlux2KleinGraph({
         setup:
           imageModel === "flux2_klein_4b_q8_local"
             ? "flux2-klein-4b-q8"
@@ -595,10 +663,8 @@ export class ComfyScriptProjectClient {
         height,
         seed: input.seed ?? Math.floor(Math.random() * 2 ** 32)
       });
-      const outputs = await this.submitAndWait(graph, input.isCancelled);
-      return this.downloadOutput(outputs, "37");
     }
-    const graph = {
+    return {
       "1": {
         class_type: "UnetLoaderGGUF",
         inputs: { unet_name: LOCAL_SCRIPT_MODEL_FILES.imageUnet }
@@ -661,24 +727,16 @@ export class ComfyScriptProjectClient {
         class_type: "VAEDecode",
         inputs: { samples: ["9", 0], vae: ["3", 0] }
       },
-      "11": { class_type: "PreviewImage", inputs: { images: ["10", 0] } }
+      [DIRECTOR_QWEN_OUTPUT_NODE]: {
+        class_type: "PreviewImage",
+        inputs: { images: ["10", 0] }
+      }
     };
-    const outputs = await this.submitAndWait(graph, input.isCancelled);
-    return this.downloadOutput(outputs, "11");
   }
 
-  async runImageEdit(input: {
-    sourcePath: string;
-    /** Further reference images after the source, as the edit model's extra inputs. */
-    referencePaths?: string[];
-    outputSize?: [number, number];
-    prompt: string;
-    model?: LocalScriptImageModel;
-    seed?: number;
-    isCancelled?: () => boolean;
-  }): Promise<Buffer> {
-    const imageModel = resolveLocalScriptImageModel(input.model);
-    const client = new ComfyQwenClient(
+  private imageEditClient(model?: LocalScriptImageModel): ComfyQwenClient {
+    const imageModel = resolveLocalScriptImageModel(model);
+    return new ComfyQwenClient(
       this.endpoint,
       imageModel === "flux2_klein_4b_q8_local"
         ? "flux2-klein-4b-q8"
@@ -686,7 +744,10 @@ export class ComfyScriptProjectClient {
           ? "flux2-klein-9b-q8"
           : undefined
     );
-    const promptId = await client.submit({
+  }
+
+  submitImageEdit(input: DirectorImageEditInput): Promise<string> {
+    return this.imageEditClient(input.model).submit({
       imagePaths: [input.sourcePath, ...(input.referencePaths ?? [])],
       ...(input.outputSize ? { outputSize: input.outputSize } : {}),
       prompt: input.prompt,
@@ -694,6 +755,13 @@ export class ComfyScriptProjectClient {
         "different identity, different face, different body proportions, changed composition, duplicate subject, low resolution, low quality",
       seed: input.seed
     });
+  }
+
+  async runImageEdit(
+    input: DirectorImageEditInput & { isCancelled?: () => boolean }
+  ): Promise<Buffer> {
+    const client = this.imageEditClient(input.model);
+    const promptId = await this.submitImageEdit(input);
     const deadline = Date.now() + RUN_TIMEOUT_MS;
     while (Date.now() < deadline) {
       if (input.isCancelled?.()) {

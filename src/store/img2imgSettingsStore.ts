@@ -1,5 +1,6 @@
 import { useUser } from "@clerk/react";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
+import { withLegacyImageModelResolved } from "@domains/renders/utils/resolveLegacyImageModel";
 import { useSelectedShotId } from "@domains/shot/useSelectedShotId";
 import {
   Img2ImgSchema,
@@ -14,14 +15,14 @@ import { UNRESOLVED_SCOPE_KEY_PREFIX } from "./utils/storageScope";
 const IMG2IMG_SETTINGS_KEY_PREFIX = "img2img-settings";
 
 const createDefaultImg2ImgValues = (): Img2ImgType =>
-  Img2ImgSchema.parse({ model: "gpt_image_2" });
+  Img2ImgSchema.parse({ model: "gpt_image_2_6" });
 
 const jsonStorage = createJSONStorage<Img2ImgType>(() => localStorage);
 const validatingStorage: typeof jsonStorage = {
   ...jsonStorage,
   getItem: (key, initialValue) => {
     const value = jsonStorage.getItem(key, initialValue);
-    const parsed = Img2ImgSchema.safeParse(value);
+    const parsed = Img2ImgSchema.safeParse(withLegacyImageModelResolved(value));
     return parsed.success ? parsed.data : createDefaultImg2ImgValues();
   }
 };

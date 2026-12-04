@@ -71,6 +71,7 @@ export const ScriptProjectStatsTooltip: React.FC<Props> = ({
   }, [cut, origin, projectState]);
   const { data: stats } = useProjectStats(projectId, {
     origin,
+    enabled: !!origin,
     backfillMissingCost: hasCompletedCloudRender
   });
   const rows = useMemo(() => {

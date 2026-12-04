@@ -5,7 +5,7 @@ import { isVideoAssetReady } from "./utils/isVideoAssetReady";
 
 export const useGetVideoTrackReadiness = () => {
   const {
-    data: { videoTrack }
+    data: { videoTrack, isShotWithoutSourceVideoByDesign }
   } = useFilteredAndSortedTracks();
 
   const isVideoAvailable =

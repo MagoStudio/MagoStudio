@@ -5,7 +5,8 @@ import { ShotTagCategory } from "./buildShotReferenceChips";
 const TAG_CATEGORY_BY_SHEET_KIND: Record<SheetKind, ShotTagCategory> = {
   character: "characters",
   environment: "environments",
-  prop: "props"
+  prop: "props",
+  crowd: "crowds"
 };
 
 export const getTagCategoryForSheetKind = (

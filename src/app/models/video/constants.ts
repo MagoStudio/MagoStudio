@@ -16,7 +16,10 @@ import { magoV4_1_0RenderModel } from "./magoV4_1_0VideoModel";
 import { magoV5_0_0RenderModel } from "./magoV5_0_0VideoModel";
 import { magoV7_0_0RenderModel } from "./magoV7_0_0VideoModel";
 import { magoV8_0_0RenderModel } from "./magoV8_0_0VideoModel";
+import { minimaxH3MaxVideoToVideoModel } from "./minimaxH3MaxVideoToVideoModel";
 import { minimaxReferenceVideoModel } from "./minimaxReferenceVideoModel";
+import { runmuxSeedance2_5FlashVideoToVideoModel } from "./runmuxSeedance2_5FlashVideoToVideoModel";
+import { runmuxSeedance2_5VideoToVideoModel } from "./runmuxSeedance2_5VideoToVideoModel";
 import { seedance2_5Model } from "./seedance2_5Model";
 import { seedance2I2vFastModel } from "./seedance2I2vFastModel";
 import { seedance2I2vModel } from "./seedance2I2vModel";
@@ -26,6 +29,9 @@ import { v1_0_0_maskRenderModel } from "./v1_0_0_maskVideoModel";
 import { v5_1_0InpaintingRenderModel } from "./v5_1_0InpaintingVideoModel";
 
 export const RENDER_MODELS: VideoModelDefinition[] = [
+  runmuxSeedance2_5VideoToVideoModel,
+  runmuxSeedance2_5FlashVideoToVideoModel,
+  minimaxH3MaxVideoToVideoModel,
   magoV4_0_0RenderModel,
   magoV4_1_0RenderModel,
   magoV5_0_0RenderModel,

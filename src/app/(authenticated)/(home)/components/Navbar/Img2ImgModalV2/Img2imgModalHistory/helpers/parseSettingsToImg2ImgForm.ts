@@ -1,3 +1,5 @@
+import { resolveLegacyImageModel } from "@domains/renders/utils/resolveLegacyImageModel";
+
 import { Img2ImgSchema, Img2ImgType } from "../../schemas";
 
 type InputImageOverride = {
@@ -11,12 +13,9 @@ export const parseSettingsToImg2ImgForm = (
   inputImageOverride: InputImageOverride = {}
 ): Img2ImgType => {
   return Img2ImgSchema.parse({
-    model: renderSettings.render_model,
     referenceImages: renderSettings.reference_images,
-    maskImages: renderSettings.mask_image_id
-      ? [renderSettings.mask_image_id]
-      : [],
     ...inputImageOverride,
-    ...renderSettings
+    ...renderSettings,
+    model: resolveLegacyImageModel(renderSettings.render_model)
   });
 };

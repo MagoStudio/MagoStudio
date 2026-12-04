@@ -59,7 +59,7 @@ const meta = {
     totalStepCount: 8,
     resultImageUrl: undefined,
     prompt: SAMPLE_PROMPT,
-    model: "gpt_image_2",
+    model: "gpt_image_2_6",
     referenceAssetIds: []
   }
 } satisfies Meta<typeof BulkRenderingRunImageShotCard>;

@@ -69,6 +69,42 @@ const ToastVariants = () => {
         </div>
 
         <div className="grid gap-2">
+          <Text component="div" variant="xs" color="glyph-secondary">
+            Toast with two neutral actions (error toast with Retry)
+          </Text>
+          <Toast
+            showTimer={false}
+            autoDismiss={false}
+            onSubmitText="Dismiss"
+            onSubmit={noop}
+            onCancelText="Retry"
+            onCancel={noop}
+            cancelActionAppearance="neutral"
+            submitActionAppearance="neutral"
+          >
+            Could not generate the soundtrack.
+          </Toast>
+        </div>
+
+        <div className="grid gap-2">
+          <Text component="div" variant="xs" color="glyph-secondary">
+            Toast with a primary action (Buy credits)
+          </Text>
+          <Toast
+            showTimer={false}
+            autoDismiss={false}
+            onSubmitText="Dismiss"
+            onSubmit={noop}
+            onCancelText="Buy credits"
+            onCancel={noop}
+            cancelActionAppearance="primary"
+            submitActionAppearance="neutral"
+          >
+            Not enough credits to generate the soundtrack.
+          </Toast>
+        </div>
+
+        <div className="grid gap-2">
           <Text
             component="div"
             variant="xs"
@@ -104,6 +140,14 @@ const meta = {
     },
     invertedSubmitAndCancelColors: {
       control: { type: "boolean" }
+    },
+    cancelActionAppearance: {
+      control: { type: "select" },
+      options: ["danger", "neutral", "primary"]
+    },
+    submitActionAppearance: {
+      control: { type: "select" },
+      options: ["danger", "neutral", "primary"]
     },
     onSubmitText: {
       control: { type: "text" }

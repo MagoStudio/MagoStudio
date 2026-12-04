@@ -2,6 +2,7 @@ import { GhostButton } from "@components/GhostButton";
 import { Icon } from "@components/Icon";
 import { IconActionButton } from "@components/IconActionButton";
 import { Tooltip } from "@components/Tooltip";
+import { useIsSelectedProjectATextToVideoProject } from "@domains/project/useIsSelectedProjectATextToVideoProject";
 import { useProject } from "@domains/project/useProject";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useResolvedQueueStatus } from "@domains/queue/useResolvedQueueStatus";
@@ -78,7 +79,12 @@ export const TrackDetails: React.FC<TrackDetailsProps> = ({
     canDownload: canDownloadSbsVideo,
     isCroppedRender: isSbsBlockedByCrop
   } = useDownloadSbsVideo({ trackId: track.id });
-  const displaySbsDownloadButton = isRenderOutputTrack(track) && isFinished;
+  const isSelectedProjectATextToVideoProject =
+    useIsSelectedProjectATextToVideoProject();
+  const displaySbsDownloadButton =
+    !isSelectedProjectATextToVideoProject &&
+    isRenderOutputTrack(track) &&
+    isFinished;
 
   const sbsDownloadTooltipKey = isSbsBlockedByCrop
     ? "buttonTooltips.download_sbs_video_button_cropped.label"

@@ -1,3 +1,4 @@
+import { useIsSelectedProjectATextToVideoProject } from "@domains/project/useIsSelectedProjectATextToVideoProject";
 import { useProject } from "@domains/project/useProject";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { memo } from "react";
@@ -19,9 +20,12 @@ export const TimelineList = memo(() => {
     data: { videoTrack }
   } = useFilteredAndSortedTracks();
   const videoAsset = getTrackAsset(videoTrack);
+  const isSelectedProjectATextToVideoProject =
+    useIsSelectedProjectATextToVideoProject();
 
+  const isInputVideoLoaded = !!videoTrack && videoAsset !== undefined;
   const initialLoadComplete =
-    currentShot && videoTrack && videoAsset !== undefined;
+    currentShot && (isSelectedProjectATextToVideoProject || isInputVideoLoaded);
 
   if (!currentShot || !initialLoadComplete) {
     return (

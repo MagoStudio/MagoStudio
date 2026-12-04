@@ -35,7 +35,7 @@ describe("buildStoryboardPrompt", () => {
       hasUserSketch: false,
       panelAspectRatio: landscapeAspectRatio,
       stylePrompt: "",
-      characterNames: ["HER"]
+      castNames: ["HER"]
     });
 
     expect(prompt).toContain("2 empty landscape 16:9 panels");

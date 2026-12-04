@@ -1,3 +1,4 @@
+import { buildImageProjectReuseSettings } from "@domains/imageProject/utils/buildImageProjectReuseSettings";
 import { Img2ImgRenderStatus } from "@models/img2img/types";
 import { describe, expect, it } from "vitest";
 
@@ -25,6 +26,17 @@ describe("toLocalImg2ImgRenderStatus", () => {
     ).toBe(Img2ImgRenderStatus.CANCELLED);
   });
 
+  it("exposes the finished library image for preview and download", () => {
+    expect(
+      toLocalImg2ImgRenderStatus({ status: "INPROGRESS", asset_id: "result" })
+        .output_url
+    ).toBeUndefined();
+    expect(
+      toLocalImg2ImgRenderStatus({ status: "FINISHED", asset_id: "result" })
+        .output_url
+    ).toBe("mago-media://asset/result");
+  });
+
   it("treats any other status as queued", () => {
     expect(
       toLocalImg2ImgRenderStatus({ status: "PENDING" }).render_status
@@ -36,6 +48,30 @@ describe("toLocalImg2ImgRenderStatus", () => {
     expect(toLocalImg2ImgRenderStatus({ status: "FINISHED", data }).data).toBe(
       data
     );
+  });
+
+  it("restores the cloud model from a saved desktop queue item for Reuse settings", () => {
+    const settings = {
+      prompt: "Mountain lake",
+      width: 1024,
+      height: 1024,
+      image_project_settings_tab: "create",
+      image_project_aspect_ratio: "1:1"
+    };
+    const status = toLocalImg2ImgRenderStatus({
+      status: "FINISHED",
+      render_model: "gpt_image_2_6_t2i",
+      data: { settings }
+    });
+    expect(
+      buildImageProjectReuseSettings(
+        status.data.settings as Record<string, unknown>
+      )
+    ).toMatchObject({
+      settingsTab: "create",
+      aspectRatio: "1:1",
+      formValues: { model: "gpt_image_2_6", prompt: settings.prompt }
+    });
   });
 
   it("reports no progress when the queue has none", () => {

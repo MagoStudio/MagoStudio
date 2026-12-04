@@ -10,6 +10,8 @@ import { findCloudRenderAssetId } from "./findCloudRenderAssetId";
 import {
   CloudApi,
   ensureCloudImageAsset,
+  ensureCloudProject,
+  ensureCloudTimeline,
   ensureMirroredShot,
   MirrorProgress
 } from "./mirrorService";
@@ -48,8 +50,8 @@ export interface SubmitCloudRenderInput {
     shotId: string;
     shotName: string;
     /** The source video being rendered from. */
-    assetId: string;
-    assetName: string;
+    assetId?: string;
+    assetName?: string;
     /** The local track the output clip belongs to. */
     outputTrackId: string;
     trimStartSeconds?: number;
@@ -63,29 +65,51 @@ export interface SubmitCloudRenderInput {
 
 const bridge = () => getLocalDesktopApi();
 
+const mirrorTextToVideoShot = async (
+  api: CloudApi,
+  local: SubmitCloudRenderInput["local"]
+) => {
+  const cloudProjectId = await ensureCloudProject(api, {
+    localProjectId: local.projectId,
+    name: local.projectName,
+    projectType: "text_to_video"
+  });
+  const cloudTimelineId = await ensureCloudTimeline(api, {
+    localProjectId: local.projectId,
+    localShotId: local.shotId,
+    cloudProjectId,
+    name: local.shotName
+  });
+  return { cloudProjectId, cloudTimelineId, cloudLayerId: null };
+};
+
 export const submitCloudRender = async (
   api: CloudApi,
   input: SubmitCloudRenderInput,
   removeCloudLayer: (cloudLayerId: string) => Promise<void> = deleteCloudLayer
 ): Promise<{ jobId: string; cloudAssetId: string }> => {
-  const mirrored = await ensureMirroredShot(api, {
-    localProjectId: input.local.projectId,
-    projectName: input.local.projectName,
-    localShotId: input.local.shotId,
-    shotName: input.local.shotName,
-    localAssetId: input.local.assetId,
-    assetName: input.local.assetName,
-    trimStartSeconds: input.local.trimStartSeconds,
-    trimEndSeconds: input.local.trimEndSeconds,
-    onProgress: input.onProgress
-  });
-  if (!mirrored.cloudLayerId) {
+  const mirrored = input.local.assetId
+    ? await ensureMirroredShot(api, {
+        localProjectId: input.local.projectId,
+        projectName: input.local.projectName,
+        localShotId: input.local.shotId,
+        shotName: input.local.shotName,
+        localAssetId: input.local.assetId,
+        assetName: input.local.assetName ?? input.local.shotName,
+        trimStartSeconds: input.local.trimStartSeconds,
+        trimEndSeconds: input.local.trimEndSeconds,
+        onProgress: input.onProgress
+      })
+    : await mirrorTextToVideoShot(api, input.local);
+  if (input.local.assetId && !mirrored.cloudLayerId) {
     throw new Error("The uploaded video has no cloud layer to render from");
   }
 
   // The cloud renderer rejects a range that runs past the last frame, unlike the
   // local ones, and reports nothing about why. Clamp to the frames that exist.
-  const sourceInfo = await bridge().cloud.assetInfo(input.local.assetId);
+  const sourceInfo = input.local.assetId
+    ? await bridge().cloud.assetInfo(input.local.assetId)
+    : undefined;
   const { range: frameRange, clamped: isFrameRangeClampedToSource } =
     clampFrameRange(input.frameRange, sourceInfo?.frameCount);
   const requestedRenderSettings = input.payload.render_settings.magov2;
@@ -134,7 +158,7 @@ export const submitCloudRender = async (
           frame_range: frameRange
         }
       },
-      sources: { ...sources, video: mirrored.cloudLayerId }
+      sources: { ...sources, video: mirrored.cloudLayerId ?? undefined }
     })
     .catch(async (submitError: unknown) => {
       await removeOutputLayerCreatedHere().catch(() => undefined);

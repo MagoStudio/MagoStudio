@@ -5,6 +5,7 @@ import {
   assetPromptGeneratedInCloud,
   imageAsset,
   imageAssetBatch,
+  measuredImageSize,
   videoAsset,
   videoDurationSeconds,
   videoHasAudioTrack
@@ -30,6 +31,7 @@ import { autoPrompt, img2imgStatus } from "./render";
 import {
   projectCut,
   projectScriptVersions,
+  projectSoundtrack,
   projectState,
   scriptChatMessages,
   sheetImageInputs
@@ -46,6 +48,7 @@ export const queryKeys = {
   projectState,
   projectScriptVersions,
   projectCut,
+  projectSoundtrack,
   sheetImageInputs,
   scriptChatMessages,
   queue,
@@ -66,6 +69,7 @@ export const queryKeys = {
   assetPrompt,
   assetPromptGeneratedInCloud,
   imageAssetBatch,
+  measuredImageSize,
   assetLibraryItems,
   img2imgStatus,
   autoPrompt,

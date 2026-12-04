@@ -155,10 +155,10 @@ export const useGenerateSceneStoryboard = ({
       return;
     }
 
-    const characterReferenceImages = listSceneReferenceImages({
+    const castReferenceImages = listSceneReferenceImages({
       tags: shot.tags,
       sheetGroups,
-      tagCategories: ["characters"]
+      tagCategories: ["characters", "crowds"]
     });
     try {
       await renderShotStoryboard({
@@ -173,14 +173,14 @@ export const useGenerateSceneStoryboard = ({
           hasUserSketch: false,
           panelAspectRatio,
           stylePrompt: STORYBOARD_DEFAULT_STYLE_PROMPT,
-          characterNames: characterReferenceImages.map(
-            (characterReferenceImage) => characterReferenceImage.name
+          castNames: castReferenceImages.map(
+            (castReferenceImage) => castReferenceImage.name
           )
         }),
         inputImageAssetIds: [
           storyboardGridAssetId,
-          ...characterReferenceImages.map(
-            (characterReferenceImage) => characterReferenceImage.assetId
+          ...castReferenceImages.map(
+            (castReferenceImage) => castReferenceImage.assetId
           )
         ]
       });

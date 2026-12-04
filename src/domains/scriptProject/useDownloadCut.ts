@@ -10,6 +10,11 @@ import { buildCutDownloadName } from "./utils/buildCutDownloadNames";
 import { buildCutExportFileName } from "./utils/buildCutExportFileName";
 import { resolveCutShotVideo } from "./utils/resolveCutShotVideo";
 
+export type FileAddedToCutZip = {
+  name: string;
+  url: string;
+};
+
 export const useDownloadCut = (
   cutShots: CutShot[],
   projectName?: string | null
@@ -24,11 +29,11 @@ export const useDownloadCut = (
 
   /* Checked rather than assumed: a signed asset URL expires, and a 403's XML body saved under a
    * shot's name is a file the user cannot play and cannot diagnose. */
-  const fetchShotVideo = async (url: string): Promise<Response> => {
+  const fetchCutFile = async (url: string): Promise<Response> => {
     const response = await fetchFileBypassingPlaybackCache(url);
     if (!response.ok) {
       throw new Error(
-        `Downloading a shot failed with status ${response.status}`
+        `Downloading a cut file failed with status ${response.status}`
       );
     }
     return response;
@@ -38,7 +43,7 @@ export const useDownloadCut = (
     const { videoUrl } = resolveCutShotVideo(cutShot);
     if (!videoUrl) return;
     try {
-      const response = await fetchShotVideo(videoUrl);
+      const response = await fetchCutFile(videoUrl);
       triggerBlobDownload(await response.blob(), buildCutDownloadName(cutShot));
     } catch {
       showErrorToast({
@@ -48,19 +53,18 @@ export const useDownloadCut = (
     }
   };
 
-  const downloadCut = async () => {
+  const downloadCut = async (filesAddedToZip: FileAddedToCutZip[] = []) => {
     if (downloadableShots.length === 0) return;
     setIsDownloadingCut(true);
     try {
+      const shotEntries = downloadableShots.map((cutShot) => ({
+        name: buildCutDownloadName(cutShot),
+        url: resolveCutShotVideo(cutShot).videoUrl!
+      }));
       const entries = await Promise.all(
-        downloadableShots.map(async (cutShot) => {
-          const response = await fetchShotVideo(
-            resolveCutShotVideo(cutShot).videoUrl!
-          );
-          return {
-            name: buildCutDownloadName(cutShot),
-            data: new Uint8Array(await response.arrayBuffer())
-          };
+        [...shotEntries, ...filesAddedToZip].map(async ({ name, url }) => {
+          const response = await fetchCutFile(url);
+          return { name, data: new Uint8Array(await response.arrayBuffer()) };
         })
       );
       triggerBlobDownload(
@@ -70,7 +74,7 @@ export const useDownloadCut = (
     } catch {
       showErrorToast({
         message: t("script_project.download_cut_failed.label"),
-        onRetry: () => void downloadCut()
+        onRetry: () => void downloadCut(filesAddedToZip)
       });
     } finally {
       setIsDownloadingCut(false);

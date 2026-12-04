@@ -84,6 +84,7 @@ export const ProjectSchema = z.object({
     storyboard_render_model: z.string().optional(),
     shot_engine: z.string().optional(),
     visual_style: z.string().nullable().optional(),
+    safe_mode: z.boolean().nullable().optional(),
     agent_script: z.string().optional(),
     agent_script_document: AgentScriptDocumentSchema.nullable()
       .optional()

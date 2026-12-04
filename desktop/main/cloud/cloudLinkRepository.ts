@@ -1,17 +1,17 @@
 import { and, eq } from "drizzle-orm";
 
+import type { CloudLinkKind } from "../../shared/contracts";
 import { DatabaseManager } from "../database/databaseManager";
 import { cloudLinks } from "../database/schema";
 
 /**
  * Reads and writes the local-to-cloud id mapping.
  *
- * The mirror is derived state. Nothing here may alter a local record, and a
- * missing or stale link is always recoverable by mirroring again — so callers
- * can treat a link as a cache, not as a source of truth.
+ * Mirror mappings are derived state. Image render submissions also use a
+ * separate link kind to persist recovery data before dispatch.
  */
 
-export type CloudLinkKind = "project" | "timeline" | "asset";
+export type { CloudLinkKind } from "../../shared/contracts";
 
 export interface CloudLink {
   kind: CloudLinkKind;

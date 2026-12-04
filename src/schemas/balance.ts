@@ -24,6 +24,7 @@ export const SubscriptionFeatures = z.object({
   annual: z.boolean().optional(),
   archived: z.boolean().optional(),
   hidden: z.boolean().optional(),
+  unsafe: z.boolean().optional(),
   title: z.union([z.enum(SubscriptionType), z.literal("")]).optional(),
   simultaneous_image_renders: z.number().optional(),
   simultaneous_video_renders: z.number().optional(),

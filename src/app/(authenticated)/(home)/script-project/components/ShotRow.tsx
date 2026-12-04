@@ -19,6 +19,7 @@ import {
   collapseReferenceChanges,
   describeChangedFields
 } from "@domains/scriptProject/utils/describeChangedFields";
+import { findShotRenderFailureReason } from "@domains/scriptProject/utils/findShotRenderFailureReason";
 import { formatSceneShotSeconds } from "@domains/scriptProject/utils/formatSceneShotSeconds";
 import { formatShotTitle } from "@domains/scriptProject/utils/formatShotTitle";
 import { getShotBlockedClauseLabelKey } from "@domains/scriptProject/utils/getShotBlockedClauseLabelKey";
@@ -126,6 +127,7 @@ type Props = {
   onToggleLocked: () => void;
   dragHandle: React.ReactNode;
   isBusy: boolean;
+  doesShotNeedVoices?: boolean;
   isLockPending: boolean;
   isRenderDisabled: boolean;
 };
@@ -169,6 +171,7 @@ export const ShotRow: React.FC<Props> = ({
   onToggleLocked,
   dragHandle,
   isBusy,
+  doesShotNeedVoices = false,
   isLockPending,
   isRenderDisabled
 }) => {
@@ -198,6 +201,7 @@ export const ShotRow: React.FC<Props> = ({
         missing.token
     })
   );
+  const shotRenderFailureReason = findShotRenderFailureReason(cutShot);
   const hasFailedRender =
     hasShotRenderFailed(cutShot) ||
     hasShotFailedInPlan({ cutShot, hasFailedPlanStep });
@@ -215,17 +219,21 @@ export const ShotRow: React.FC<Props> = ({
   const { shownVersion, versionsNewestFirst } = versionsInDisplayOrder;
   const isShotLocked = shot.locked === true;
   const isSceneEditingDisabled = isBusy || isShotLocked;
+  const isOnlyRegeneratingVoices =
+    !canShotGenerateNewVersion && doesShotNeedVoices;
   const isGenerateNewVersionDisabled =
     isRenderDisabled ||
     isSceneEditingDisabled ||
     isRendering ||
-    isDurationOutOfBounds ||
-    isShotBlockedForNoReferenceImage ||
-    !canShotGenerateNewVersion;
+    (!isOnlyRegeneratingVoices &&
+      (isDurationOutOfBounds ||
+        isShotBlockedForNoReferenceImage ||
+        !canShotGenerateNewVersion));
   const hasShotBeenRendered = !!cutShot && cutShot.versions.length > 0;
   const isGenerateDisabledForNoChangesSinceLastVersion =
     hasShotBeenRendered &&
     !canShotGenerateNewVersion &&
+    !doesShotNeedVoices &&
     !isRendering &&
     !isShotLocked;
   const isHeadingReadOnly = isSceneEditingDisabled && !isEditingHeading;
@@ -251,12 +259,8 @@ export const ShotRow: React.FC<Props> = ({
   const isStoryboardViewSelected = scenesView === "storyboard";
   const isVideoRenderingWithoutFailedStoryboard =
     storyboard.hasNoUsableVersion && !isStoryboardBeingMade;
-  const isVideoRenderingWithoutStaleStoryboard =
-    storyboard.isStale && storyboard.isUsedInVideoRenders;
   const isStoryboardSentToVideo =
-    !!storyboard.imageUrl &&
-    storyboard.isUsedInVideoRenders &&
-    !storyboard.isStale;
+    !!storyboard.imageUrl && storyboard.isUsedInVideoRenders;
   const hasStoryboardVersions = storyboard.versionCount > 0;
   const canOpenStoryboardVersions =
     storyboard.canListVersions && storyboard.versionCount > 1;
@@ -625,15 +629,21 @@ export const ShotRow: React.FC<Props> = ({
                     data-testid={`shot-rerender-${shotTestIdSuffix}`}
                   >
                     <span className="flex items-center gap-1.5">
-                      {t("script_project.generate_scene_button.label", {
-                        seconds: formatSceneShotSeconds(
-                          effectiveShotDurationSeconds
-                        )
-                      })}
-                      <RenderCostLabel
-                        cost={rerenderCost}
-                        isDisabled={isGenerateNewVersionDisabled}
-                      />
+                      {isOnlyRegeneratingVoices ? (
+                        t("script_project.regenerate_scene_voices_button.label")
+                      ) : (
+                        <>
+                          {t("script_project.generate_scene_button.label", {
+                            seconds: formatSceneShotSeconds(
+                              effectiveShotDurationSeconds
+                            )
+                          })}
+                          <RenderCostLabel
+                            cost={rerenderCost}
+                            isDisabled={isGenerateNewVersionDisabled}
+                          />
+                        </>
+                      )}
                     </span>
                   </MainButton>
                   {isGenerateDisabledForNoChangesSinceLastVersion && (
@@ -797,17 +807,6 @@ export const ShotRow: React.FC<Props> = ({
               </Text>
             </SceneNoticeCard>
           )}
-          {isVideoViewSelected && isVideoRenderingWithoutStaleStoryboard && (
-            <SceneNoticeCard severity="warning">
-              <Text
-                variant="xs"
-                color="glyph-warning"
-                data-testid={`shot-video-without-stale-storyboard-${shotTestIdSuffix}`}
-              >
-                {t("script_project.video_without_stale_storyboard.label")}
-              </Text>
-            </SceneNoticeCard>
-          )}
           {isVideoViewSelected && hasFailedRender && (
             <SceneNoticeCard severity="error">
               <Text
@@ -817,6 +816,15 @@ export const ShotRow: React.FC<Props> = ({
               >
                 {t("script_project.shot_render_failed.label")}
               </Text>
+              {shotRenderFailureReason && (
+                <Text
+                  variant="xs"
+                  color="glyph-secondary"
+                  data-testid={`shot-render-failed-reason-${shotTestIdSuffix}`}
+                >
+                  {shotRenderFailureReason}
+                </Text>
+              )}
             </SceneNoticeCard>
           )}
           {isVideoViewSelected && blockingEntityClauses.length > 0 && (

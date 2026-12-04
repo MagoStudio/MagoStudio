@@ -1,6 +1,4 @@
-import { relaxedLimitStore } from "@domains/payment/relaxedLimitStore";
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
-import { useIsUnlimitedModeActive } from "@domains/payment/useIsUnlimitedModeActive";
 import { useOpenNewUsersPaywall } from "@domains/payment/useOpenNewUsersPaywall";
 import { isSubscriptionKnownToLackAccess } from "@domains/payment/utils/isSubscriptionKnownToLackAccess";
 import {
@@ -20,12 +18,8 @@ export function useHandleRenderSubmitError(options?: {
   const { showToast } = useToast();
   const showRefusalToast =
     options?.showRefusalToast ?? ((message: string) => showToast({ message }));
-  const { setIsUnlimitedModeActive } = useIsUnlimitedModeActive();
-  const {
-    relaxedUsage,
-    doesSubscriptionGrantAccess,
-    isLoading: isSubscriptionLoading
-  } = useCurrentSubscription();
+  const { doesSubscriptionGrantAccess, isLoading: isSubscriptionLoading } =
+    useCurrentSubscription();
   const openNewUsersPaywall = useOpenNewUsersPaywall();
   const queryClient = useQueryClient();
 
@@ -34,7 +28,6 @@ export function useHandleRenderSubmitError(options?: {
 
     switch (kind) {
       case RenderSubmitErrorKind.ModeNotAvailable:
-        setIsUnlimitedModeActive(false);
         showRefusalToast(
           t("notifications.payment_flow_unlimited_not_available.description")
         );
@@ -47,13 +40,13 @@ export function useHandleRenderSubmitError(options?: {
         return true;
 
       case RenderSubmitErrorKind.DailyLimit:
-        relaxedLimitStore.markHit("daily", relaxedUsage?.day_reset_at);
-        void queryClient.invalidateQueries({ queryKey: queryKeys.balance.all });
-        return true;
-
       case RenderSubmitErrorKind.WeeklyLimit:
-        relaxedLimitStore.markHit("weekly", relaxedUsage?.week_reset_at);
         void queryClient.invalidateQueries({ queryKey: queryKeys.balance.all });
+        showRefusalToast(
+          kind === RenderSubmitErrorKind.DailyLimit
+            ? t("notifications.payment_flow_daily_limit_reached.description")
+            : t("notifications.payment_flow_weekly_limit_reached.description")
+        );
         return true;
 
       case RenderSubmitErrorKind.InsufficientBalance:

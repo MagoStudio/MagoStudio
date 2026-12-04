@@ -2,7 +2,12 @@ import { VideoEngine } from "@models/video/types";
 import { SheetGroup, ShotState } from "@schemas/scriptProject";
 import { describe, expect, it } from "vitest";
 
-import { MINIMAX_H3_MAX_SHOT_RENDER_ENGINE } from "../constants";
+import {
+  MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  ShotRenderEngine
+} from "../constants";
 
 import { estimateShotRenderCredits } from "./estimateShotRenderCredits";
 import { estimateStaleShotsCredits } from "./estimateStaleShotsCredits";
@@ -46,6 +51,34 @@ describe("estimateStaleShotsCredits", () => {
       })
     ).toBe(5 * 566);
   });
+  it.each<ShotRenderEngine>([
+    VideoEngine.seedance_2_5,
+    RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+    RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE
+  ])("quotes a single attempt on %s", (shotEngine) => {
+    const singleAttemptPrice = estimateShotRenderCredits({
+      shotEngine,
+      outputSize: [1280, 720],
+      shotFrames: resolveShotRenderFrames({
+        shotDurationSeconds: 5,
+        projectShotFrames: PROJECT_SHOT_FRAMES,
+        shotEngine
+      }),
+      referenceImageSizes: []
+    });
+
+    expect(
+      estimateStaleShotsCredits({
+        staleShots: [shot(5)],
+        shotEngine,
+        outputSize: [1280, 720],
+        projectShotFrames: PROJECT_SHOT_FRAMES,
+        attemptsPerShot: 4,
+        sheetGroups: []
+      })
+    ).toBe(singleAttemptPrice);
+  });
+
   it("costs nothing when no shot would render", () => {
     expect(
       estimateStaleShotsCredits({

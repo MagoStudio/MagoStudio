@@ -62,6 +62,8 @@ export const ToastPile: React.FC = () => {
           showTimer={current.showTimer}
           autoDismiss={current.autoDismiss}
           invertedSubmitAndCancelColors={current.invertedSubmitAndCancelColors}
+          cancelActionAppearance={current.cancelActionAppearance}
+          submitActionAppearance={current.submitActionAppearance}
           duration={current.duration}
         >
           {current.message}

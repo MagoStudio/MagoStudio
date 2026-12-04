@@ -19,7 +19,7 @@ describe("resolveVideoModelOwningSettings", () => {
   it("returns undefined for img2img settings, which name their model in render_model", () => {
     expect(
       resolveVideoModelOwningSettings({
-        render_model: "gpt_image_2",
+        render_model: "gpt_image_2_6",
         reference_images: [],
         width: 1024,
         height: 1024

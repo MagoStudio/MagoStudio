@@ -1,3 +1,4 @@
+import type { useSnapWholeSecondFrameRange } from "@domains/renders/useSnapWholeSecondFrameRange";
 import { useInputTrack } from "@domains/track/useInputTrack";
 import { getTimelineOffset } from "@domains/track/utils/frameCoordinates";
 import { getTrackDuration } from "@domains/track/utils/getTrackDuration";
@@ -11,6 +12,7 @@ import { isRangeValid } from "./isRangeValid";
 import { snapToClosestValidBounds } from "./snapToClosestValidBounds";
 
 interface UseRangeValidationProps {
+  snapRange: ReturnType<typeof useSnapWholeSecondFrameRange>;
   trackRange: [number, number];
   shotMaxFrames: number;
   minRangeLength: number;
@@ -34,6 +36,7 @@ export const useRangeValidation = (props: UseRangeValidationProps) => {
   const [invalidRange, setInvalidRange] = useAtom(invalidRangeAtom);
 
   const { inputTrack } = useInputTrack();
+  const { snapRange } = props;
 
   const inputTrackOffset = getTimelineOffset(inputTrack);
   const inputTrackDuration = getTrackDuration(inputTrack) || 0;
@@ -57,6 +60,15 @@ export const useRangeValidation = (props: UseRangeValidationProps) => {
     } = props;
 
     let attemptedRange: [number, number] = [newValue[0], newValue[1]];
+
+    if (snapRange) {
+      const handle = changedHandle ?? "end";
+      const range = snapRange(attemptedRange, handle);
+      onRangeChange(range);
+      onFrameChange?.(handle === "start" ? range[0] : range[1]);
+      setInvalidRange(undefined);
+      return { range, changedHandle: handle };
+    }
 
     const isOutOfBounds =
       attemptedRange[0] < inputTrackOffset ||

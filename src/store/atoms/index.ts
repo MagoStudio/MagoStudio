@@ -29,3 +29,5 @@ export * from "./shotsSelectionAtom";
 export * from "./openSettingsLevelsByModelAtom";
 export * from "./openNamedSectionsByModelAtom";
 export * from "./controlNetDisclosureOpenByModelAtom";
+export * from "./soundtrackDialogByProjectIdAtom";
+export * from "./isSoundtrackMutedByProjectIdAtom";

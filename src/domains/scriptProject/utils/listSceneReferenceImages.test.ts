@@ -25,7 +25,8 @@ const sheetGroups = [
 const tags = {
   characters: ["maya", "ghost", "leo"],
   environments: ["kitchen"],
-  props: ["note", "storyboard_scene_1"]
+  props: ["note", "storyboard_scene_1"],
+  crowds: []
 };
 
 describe("listSceneReferenceImages", () => {

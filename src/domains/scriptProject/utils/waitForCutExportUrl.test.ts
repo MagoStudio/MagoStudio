@@ -94,4 +94,58 @@ describe("waitForCutExportUrl", () => {
       })
     ).resolves.toBeNull();
   });
+
+  it("waits for the soundtrack mix's URL when asked for that variant", async () => {
+    const mixedUrl = "https://cdn.example.com/cut-with-music.mp4";
+    getProjectCutMock
+      .mockResolvedValueOnce(
+        cutWithExport({
+          plan_id: "plain-plan",
+          url: EXPORT_URL,
+          stale: false,
+          with_soundtrack: { plan_id: PLAN_ID, url: null, stale: false }
+        })
+      )
+      .mockResolvedValueOnce(
+        cutWithExport({
+          plan_id: "plain-plan",
+          url: EXPORT_URL,
+          stale: false,
+          with_soundtrack: { plan_id: PLAN_ID, url: mixedUrl, stale: false }
+        })
+      );
+
+    await expect(
+      waitForCutExportUrl({
+        projectId: PROJECT_ID,
+        planId: PLAN_ID,
+        variant: "with_soundtrack",
+        sleep: noSleep
+      })
+    ).resolves.toBe(mixedUrl);
+    expect(getProjectCutMock).toHaveBeenCalledTimes(2);
+    expect(getProjectCutMock).toHaveBeenLastCalledWith(PROJECT_ID, {
+      preferCache: false
+    });
+  });
+
+  it("does not hand back the plain file when the mix shares its plan", async () => {
+    getProjectCutMock.mockResolvedValue(
+      cutWithExport({
+        plan_id: PLAN_ID,
+        url: EXPORT_URL,
+        stale: false,
+        with_soundtrack: null
+      })
+    );
+
+    await expect(
+      waitForCutExportUrl({
+        projectId: PROJECT_ID,
+        planId: PLAN_ID,
+        variant: "with_soundtrack",
+        sleep: noSleep
+      })
+    ).resolves.toBeNull();
+  });
 });

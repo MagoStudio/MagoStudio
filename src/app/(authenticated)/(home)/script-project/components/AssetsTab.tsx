@@ -1,4 +1,4 @@
-﻿import { useLocalSheetModelInstallGate } from "@app/components/LocalSetupWizard/hooks/useLocalSheetModelInstallGate";
+import { useLocalSheetModelInstallGate } from "@app/components/LocalSetupWizard/hooks/useLocalSheetModelInstallGate";
 import { SetupMagoStudioButton } from "@app/components/LocalSetupWizard/SetupMagoStudioButton";
 import { Accordion } from "@components/Accordion";
 import { Checkbox } from "@components/Checkbox";
@@ -17,7 +17,9 @@ import { useGenerateProjectSheets } from "@domains/scriptProject/useGenerateProj
 import { usePinSheetGroupImage } from "@domains/scriptProject/usePinSheetGroupImage";
 import { useProjectScriptVersions } from "@domains/scriptProject/useProjectScriptVersions";
 import { useProjectSheetsDryRun } from "@domains/scriptProject/useProjectSheetsDryRun";
+import { useRecordSheetImageBaseline } from "@domains/scriptProject/useRecordSheetImageBaseline";
 import { useRenderSheetGroup } from "@domains/scriptProject/useRenderSheetGroup";
+import { useSheetImageNewTags } from "@domains/scriptProject/useSheetImageNewTags";
 import { useSheetOutputSize } from "@domains/scriptProject/useSheetOutputSize";
 import { useSheetRenderModel } from "@domains/scriptProject/useSheetRenderModel";
 import { useShotsByDropped } from "@domains/scriptProject/useShotsByDropped";
@@ -55,6 +57,7 @@ import { SheetRenderModelDropdown } from "./SheetRenderModelDropdown";
 import { SheetGroupDraft } from "./utils/sheetGroupDraft";
 
 const SECTION_LABEL_KEY: Record<SheetKind, string> = {
+  crowd: "script_project.section_crowd.label",
   character: "script_project.section_character.label",
   environment: "script_project.section_environment.label",
   prop: "script_project.section_prop.label"
@@ -64,7 +67,6 @@ type Props = {
   projectId: string;
   projectState: ProjectState;
   renderingSheetTokens: Set<string>;
-  isRunActive: boolean;
   canRender: boolean;
   onRunStarted: (planId: string, sheetTokens: string[]) => void;
 };
@@ -73,11 +75,13 @@ export const AssetsTab: React.FC<Props> = ({
   projectId,
   projectState,
   renderingSheetTokens,
-  isRunActive,
   canRender,
   onRunStarted
 }) => {
   const { t } = useTranslation();
+  useRecordSheetImageBaseline(projectId, projectState.keys);
+  const { isNewTagShownOnSheetImage, markSheetImageViewed } =
+    useSheetImageNewTags(projectId);
   const { data: project } = useProject(projectId);
   const { data: versionList } = useProjectScriptVersions(projectId);
   const activeVersion = versionList?.versions.find(
@@ -88,17 +92,20 @@ export const AssetsTab: React.FC<Props> = ({
   );
   const isLocalProject = project?.origin === "local";
   const {
-    sheetOutputSize,
-    sheetResolution,
-    setSheetResolution,
-    isSavingSheetResolution
-  } = useSheetOutputSize(projectId);
-  const {
     sheetRenderModel,
     setSheetRenderModel,
     isSavingSheetRenderModel,
     canUseCloudSheetModels
   } = useSheetRenderModel(projectId);
+  const {
+    sheetOutputSize,
+    sheetResolution,
+    setSheetResolution,
+    isSavingSheetResolution
+  } = useSheetOutputSize(
+    projectId,
+    isSheetRenderModel(sheetRenderModel) ? sheetRenderModel : undefined
+  );
   const { isLocalSheetModelInstalled, requiredLocalInstall } =
     useLocalSheetModelInstallGate({ sheetRenderModel, isLocalProject });
   const [searchQuery, setSearchQuery] = useState("");
@@ -382,6 +389,9 @@ export const AssetsTab: React.FC<Props> = ({
       projectId={projectId}
       timelineId={sheetsTimelineId}
       group={group}
+      isProjectOutputLandscape={sheetOutputSize[0] > sheetOutputSize[1]}
+      isNewTagShownOnSheetImage={isNewTagShownOnSheetImage}
+      onSheetImageViewed={markSheetImageViewed}
       imageUrlsByAssetId={imageUrlsByAssetId}
       changedPaths={dryRun?.changed?.[group.token]}
       isRendering={isSheetGroupRendering(group, renderingSheetTokens)}
@@ -399,7 +409,6 @@ export const AssetsTab: React.FC<Props> = ({
       isBusy={isBusy}
       isBusyWithAnythingButImageUploads={isBusyWithAnythingButImageUploads}
       isUploadingImage={uploadingSheetGroupTokens.includes(group.token)}
-      isRunActive={isRunActive}
       isRenderDisabled={!canRender}
       renderCost={
         !project
@@ -491,10 +500,9 @@ export const AssetsTab: React.FC<Props> = ({
         !canRender ||
         staleKeyCount === 0 ||
         isGeneratingSheets ||
-        isRunActive ||
         isLocalSheetRenderLocked
       }
-      isPending={isGeneratingSheets || isRunActive}
+      isPending={isGeneratingSheets}
       isPriceLoading={
         isDryRunFetching || isSavingSheetRenderModel || isSavingSheetResolution
       }
@@ -563,7 +571,7 @@ export const AssetsTab: React.FC<Props> = ({
           <MainButton
             size="md"
             colorScheme="secondary"
-            isDisabled={!canRender || isBusy || isRunActive}
+            isDisabled={!canRender || isBusy}
             onPress={() =>
               setSheetGroupDraft({
                 draftId: crypto.randomUUID(),
@@ -580,7 +588,7 @@ export const AssetsTab: React.FC<Props> = ({
           </MainButton>
           <SheetRenderModelDropdown
             sheetRenderModel={sheetRenderModel}
-            isDisabled={isSavingSheetRenderModel || isRunActive}
+            isDisabled={isSavingSheetRenderModel}
             onChange={setSheetRenderModel}
             isLocalProject={isLocalProject}
             includeCloudModels={canUseCloudSheetModels}
@@ -590,12 +598,7 @@ export const AssetsTab: React.FC<Props> = ({
           <Dropdown
             aria-label={t("script_project.sheet_resolution_input.label")}
             selectedKey={sheetResolution}
-            isDisabled={
-              isSavingSheetResolution ||
-              isGeneratingSheets ||
-              isRunActive ||
-              isBusy
-            }
+            isDisabled={isSavingSheetResolution || isGeneratingSheets || isBusy}
             items={SHEET_RESOLUTIONS.map((resolution) => ({
               key: resolution,
               label: t(SHEET_RESOLUTION_LABEL_KEY_BY_RESOLUTION[resolution])
@@ -609,7 +612,7 @@ export const AssetsTab: React.FC<Props> = ({
           <Checkbox
             inputId="script-project-score-assets"
             isChecked={isLocalProject ? false : shouldScoreImages}
-            disabled={isLocalProject || isGeneratingSheets || isRunActive}
+            disabled={isLocalProject || isGeneratingSheets}
             onChange={(event) => setShouldScoreImages(event.target.checked)}
             label={t("script_project.score_assets_toggle.label")}
           />
@@ -619,7 +622,7 @@ export const AssetsTab: React.FC<Props> = ({
                 ? t("script_project.toolbar_nothing_to_generate.noChanges")
                 : undefined
             }
-            isPending={isGeneratingSheets || isRunActive}
+            isPending={isGeneratingSheets}
             isPriceLoading={
               isDryRunFetching ||
               isSavingSheetRenderModel ||
@@ -665,9 +668,9 @@ export const AssetsTab: React.FC<Props> = ({
               ...listedSheetGroupTokens,
               ...pendingNewSheetGroups.map((pending) => pending.token)
             ]}
-            isBusy={isBusy || isRunActive}
+            isBusy={isBusy}
             isBusyWithAnythingButImageUploads={
-              isBusyWithAnythingButImageUploads || isRunActive
+              isBusyWithAnythingButImageUploads
             }
             onChange={setSheetGroupDraft}
             onRender={(newSheetGroup) => {

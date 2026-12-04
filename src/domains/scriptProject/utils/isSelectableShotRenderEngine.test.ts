@@ -1,7 +1,11 @@
 import { VideoEngine } from "@models/video/types";
 import { describe, expect, it } from "vitest";
 
-import { MINIMAX_H3_MAX_SHOT_RENDER_ENGINE } from "../constants";
+import {
+  MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
+  RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE
+} from "../constants";
 
 import { isSelectableShotRenderEngine } from "./isSelectableShotRenderEngine";
 
@@ -12,8 +16,15 @@ describe("isSelectableShotRenderEngine", () => {
     ).toBe(true);
   });
 
-  it("accepts Seedance 2.5", () => {
-    expect(isSelectableShotRenderEngine(VideoEngine.seedance_2_5)).toBe(true);
+  it("rejects the retired fal Seedance 2.5 engine", () => {
+    expect(isSelectableShotRenderEngine(VideoEngine.seedance_2_5)).toBe(false);
+  });
+
+  it.each([
+    RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+    RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE
+  ])("accepts the Runmux Seedance 2.5 engine %s", (shotEngine) => {
+    expect(isSelectableShotRenderEngine(shotEngine)).toBe(true);
   });
 
   it("rejects the retired Slow engine", () => {

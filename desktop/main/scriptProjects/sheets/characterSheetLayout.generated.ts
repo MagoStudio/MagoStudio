@@ -20,9 +20,41 @@ export const BODY_PLAN_SCHEMA = {
   },
   required: ["body_plan"]
 };
-export const LAYOUT_PREFIX =
-  "One single uninterrupted image, made in one shot, in front of one seamless, unmarked light-grey backdrop that runs behind everyone without a break, under one soft light, with matching soft shadows on the floor. ";
-export const LAYOUT_SUFFIX =
-  ", all the same size in the picture, with exactly the anatomy and proportions described below and nothing added, the whole body visible, none overlapping another or cut off at the edge. They are the identical individual: the same colours, features and build in every view.";
+export const BOARD =
+  "One image of a single individual, laid out as separate rectangular cells on one plain light-grey background under one soft, even, neutral white light, the cells divided by thin white gutters, with nothing written anywhere.";
+export const FACE_FRONT =
+  "a close-up portrait of its face looking straight into the camera, with a neutral expression, or of its front if it has no face";
+export const FACE_SIDE =
+  "a close-up of the same face turned toward the left edge of the picture, so the camera sees it exactly from the side, or of that side of it if it has no face";
+export const DETAIL = "a tight close-up of only this detail of it: ";
+export const BODY_CELL = "The bottom two thirds of the image is one cell. ";
+export const BODY_SUFFIX =
+  ", all the same size in the cell, with exactly the anatomy and proportions described below and nothing added, the whole body visible, none overlapping another or cut off at the edge of the cell. Every cell shows the identical individual: the same colours, features and build.";
 export const FEATURE_LINE =
   "Every distinctive feature described below is clearly visible in each view where it would show.";
+export const ORDINALS = ["first", "second", "third", "fourth", "fifth"];
+export const FACE_CELLS = 2;
+export const UNKNOWN_FRAME_CELLS = 3;
+export const CLOSE_UP_ROW_SHARE = 0.3333333333333333;
+export const FOUR_VIEW_MIN_BODY_CELL_RATIO = 2;
+export const STOP_WORDS = [
+  "a",
+  "an",
+  "and",
+  "at",
+  "by",
+  "for",
+  "from",
+  "her",
+  "his",
+  "in",
+  "its",
+  "of",
+  "on",
+  "or",
+  "the",
+  "their",
+  "to",
+  "with"
+];
+export const PLURAL_ONLY = ["glasses", "news", "shorts"];

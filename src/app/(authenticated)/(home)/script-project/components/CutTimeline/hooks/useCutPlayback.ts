@@ -4,19 +4,22 @@ import { findNextPlayableCutClipIndex } from "@domains/scriptProject/utils/findN
 import { getCutPlayheadPercent } from "@domains/scriptProject/utils/getCutPlayheadPercent";
 import { resolveCutPlaybackFrame } from "@domains/scriptProject/utils/resolveCutPlaybackFrame";
 import { SHOT_FPS } from "@domains/scriptProject/utils/snapShotFrames";
+import { syncSoundtrackPlayerToCut } from "@domains/scriptProject/utils/syncSoundtrackPlayerToCut";
 import { useMountEffect } from "@hooks/useMountEffect";
-import { useRef, useState } from "react";
+import { RefObject, useRef, useState } from "react";
 
 const FULL_TRACK_PERCENT = 100;
 
 interface UseCutPlaybackArgs {
   clips: CutTimelineClip[];
   totalDurationFrames: number;
+  soundtrackPlayerRef?: RefObject<HTMLAudioElement | null>;
 }
 
 export const useCutPlayback = ({
   clips,
-  totalDurationFrames
+  totalDurationFrames,
+  soundtrackPlayerRef
 }: UseCutPlaybackArgs) => {
   const [activeClipIndex, setActiveClipIndex] = useState(0);
   const [isCutPlaying, setIsCutPlaying] = useState(false);
@@ -65,10 +68,18 @@ export const useCutPlayback = ({
     clipVideoElementsRef.current.delete(clipIndex);
   };
 
+  const syncSoundtrackToPlayhead = () =>
+    syncSoundtrackPlayerToCut({
+      soundtrackPlayer: soundtrackPlayerRef?.current ?? null,
+      cutPlaybackSeconds: playheadFrameRef.current / SHOT_FPS,
+      isCutPlaying: isCutPlayingRef.current
+    });
+
   const stopCutPlayback = () => {
     cancelAnimationFrame(animationFrameIdRef.current);
     isCutPlayingRef.current = false;
     setIsCutPlaying(false);
+    syncSoundtrackToPlayhead();
   };
 
   const applyPendingSeek = (clipIndex: number, element: HTMLVideoElement) => {
@@ -96,6 +107,7 @@ export const useCutPlayback = ({
   const writePlayheadFrame = (frame: number) => {
     playheadFrameRef.current = frame;
     writePlayheadPercent(getCutPlayheadPercent(frame, totalDurationFrames));
+    syncSoundtrackToPlayhead();
   };
   const updatePlayheadFromVideo = () => {
     const clip = clips[activeClipIndexRef.current];

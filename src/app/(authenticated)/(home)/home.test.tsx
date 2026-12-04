@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import { createProjectListData } from "@tests/factories/projectList";
 import { mockServer } from "@tests/fixtures/handlers";
 import { http, HttpResponse } from "msw";
-import { expect, test, vi, describe } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { renderWithProviders } from "@/test-utils/renderWithProviders";
 
@@ -21,8 +21,19 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams()
 }));
 
+const FORCE_NON_TEAM_MEMBER_KEY = "mago_dev_force_non_team_member_override";
+
+const renderHomePageAsNonTeamMember = () => {
+  window.localStorage.setItem(FORCE_NON_TEAM_MEMBER_KEY, "true");
+  return renderWithProviders(<HomePage />);
+};
+
 describe("Homepage", () => {
-  test("User sees a card for every tool, in the sidebar's order", () => {
+  afterEach(() => {
+    window.localStorage.removeItem(FORCE_NON_TEAM_MEMBER_KEY);
+  });
+
+  test("A team member sees a card for every tool, in the sidebar's order", () => {
     renderWithProviders(<HomePage />);
 
     const toolsBlock = screen.getByRole("region", { name: "Tools" });
@@ -41,24 +52,54 @@ describe("Homepage", () => {
       within(toolsBlock)
         .getAllByRole("link")
         .map((toolLink) => toolLink.getAttribute("href"))
-    ).toEqual(["/projects?type=timeline", "/projects?type=script_to_shots"]);
+    ).toEqual([
+      "/projects?type=timeline",
+      "/projects?type=script_to_shots",
+      "/projects?type=image",
+      "/generate-video/projects"
+    ]);
   });
 
-  test.each(["Generate image", "Generate video"])(
-    "%s shows as Coming soon and opens nothing",
-    (toolLabel) => {
-      renderWithProviders(<HomePage />);
+  test("Anyone else sees the same tools, Image included", () => {
+    renderHomePageAsNonTeamMember();
 
-      const toolsBlock = screen.getByRole("region", { name: "Tools" });
-      const comingSoonCard = within(toolsBlock)
-        .getByRole("heading", { name: toolLabel })
-        .closest("[aria-disabled]");
+    const toolsBlock = screen.getByRole("region", { name: "Tools" });
 
-      expect(comingSoonCard).toHaveAttribute("aria-disabled", "true");
-      expect(comingSoonCard).toHaveTextContent("Coming soon");
-      expect(comingSoonCard?.closest("a")).toBeNull();
-    }
-  );
+    expect(
+      within(toolsBlock)
+        .getAllByRole("link")
+        .map((toolLink) => toolLink.getAttribute("href"))
+    ).toEqual([
+      "/projects?type=timeline",
+      "/projects?type=script_to_shots",
+      "/projects?type=image",
+      "/generate-video/projects"
+    ]);
+    expect(within(toolsBlock).queryByText("Coming soon")).toBeNull();
+  });
+
+  test("The Generate video card describes text-to-video", () => {
+    renderWithProviders(<HomePage />);
+
+    const generateVideoLink = within(
+      screen.getByRole("region", { name: "Tools" })
+    ).getByRole("link", { name: /Generate video/ });
+
+    expect(generateVideoLink).toHaveTextContent(
+      "Describe a shot and generate a video clip."
+    );
+  });
+
+  test("A user who is not a team member also gets the Generate video link", () => {
+    localStorage.setItem(FORCE_NON_TEAM_MEMBER_KEY, "true");
+    renderWithProviders(<HomePage />);
+
+    expect(
+      within(screen.getByRole("region", { name: "Tools" })).getByRole("link", {
+        name: /Generate video/
+      })
+    ).toHaveAttribute("href", "/generate-video/projects");
+  });
 
   test("User sees the YouTube tutorials and Discord cards", () => {
     renderWithProviders(<HomePage />);

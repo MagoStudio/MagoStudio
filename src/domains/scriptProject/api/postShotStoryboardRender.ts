@@ -5,13 +5,12 @@ import { backendApiClient } from "@/lib/backend-api-client";
 import {
   DEFAULT_SHEET_IMAGE_FILE_TYPE,
   STORYBOARD_IMAGE_SIZE,
-  STORYBOARD_RENDER_QUALITY,
   STORYBOARD_SHEET_NAME
 } from "../constants";
 import { buildStoryboardSheetToken } from "../utils/buildStoryboardSheetToken";
 
-const STORYBOARD_RENDER_MODEL_WITH_INPUT_IMAGES = "gpt_image_2";
-const STORYBOARD_RENDER_MODEL_FROM_TEXT_ONLY = "gpt_image_2_t2i";
+const STORYBOARD_RENDER_MODEL_WITH_INPUT_IMAGES = "gpt_image_2_6";
+const STORYBOARD_RENDER_MODEL_FROM_TEXT_ONLY = "gpt_image_2_6_t2i";
 const FROZEN_SPEC_WITHOUT_PROJECT_VISUAL_STYLE = {};
 
 export type RenderShotStoryboardRequest = {
@@ -46,7 +45,6 @@ export const postShotStoryboardRender = async ({
       prompt,
       width: STORYBOARD_IMAGE_SIZE.width,
       height: STORYBOARD_IMAGE_SIZE.height,
-      quality: STORYBOARD_RENDER_QUALITY,
       ...(inputImageAssetId
         ? {
             input_image_id: inputImageAssetId,

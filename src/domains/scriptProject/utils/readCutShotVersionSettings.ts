@@ -15,6 +15,7 @@ export type CutShotVersionSettings = {
 
 const SHOT_REFERENCE_CATEGORIES = [
   "characters",
+  "crowds",
   "environments",
   "props"
 ] as const;

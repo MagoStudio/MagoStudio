@@ -1,6 +1,11 @@
 import { Icon } from "@components/Icon";
 import { Input } from "@components/Input";
+import { Text } from "@components/Text";
 import { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent } from "storybook/test";
+
+const INPUT_STROKE_RULE =
+  "Stroke rule: the grey glyph-stroke-2 stroke appears on hover and on focus. Never blue.";
 
 const meta = {
   title: "Inputs and control elements/Input",
@@ -26,8 +31,11 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="w-[266px]">
+      <div className="flex w-[266px] flex-col gap-3">
         <Story />
+        <Text variant="2xs" color="glyph-tertiary">
+          {INPUT_STROKE_RULE}
+        </Text>
       </div>
     )
   ]
@@ -38,6 +46,13 @@ type Story = StoryObj<typeof meta>;
 
 export const LabelInsideDefault: Story = {
   name: "Label inside — Default"
+};
+
+export const LabelInsideActive: Story = {
+  name: "Label inside — Active (Focus) — grey stroke",
+  play: async () => {
+    await userEvent.tab();
+  }
 };
 
 export const LabelInsideDisabled: Story = {

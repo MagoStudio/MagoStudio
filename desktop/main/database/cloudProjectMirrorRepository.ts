@@ -269,7 +269,7 @@ export class CloudProjectMirrorRepository {
     const settings = {
       ...existingSettings,
       ...incomingSettings,
-      type: project.type === "script_to_shots" ? "script_to_shots" : "timeline",
+      type: project.type,
       origin: "cloud",
       cloudSummary
     };

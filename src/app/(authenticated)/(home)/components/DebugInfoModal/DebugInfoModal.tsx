@@ -47,11 +47,7 @@ export function DebugInfoModal() {
     forceNonTeamMemberOverride,
     mockOnboardingIncompleteOverride,
     forceOnboardingCompleteOverride,
-    forceOnboardingEnabledOverride,
-    relaxedDayUsedPctOverride,
-    relaxedDayResetAtOverride,
-    relaxedWeekUsedPctOverride,
-    relaxedWeekResetAtOverride
+    forceOnboardingEnabledOverride
   } = useSubscriptionOverride();
   const { copyToClipboard } = useCopyToClipboard();
 
@@ -80,11 +76,7 @@ export function DebugInfoModal() {
           forceNonTeamMemberOverride,
           mockOnboardingIncompleteOverride,
           forceOnboardingCompleteOverride,
-          forceOnboardingEnabledOverride,
-          relaxedDayUsedPctOverride,
-          relaxedDayResetAtOverride,
-          relaxedWeekUsedPctOverride,
-          relaxedWeekResetAtOverride
+          forceOnboardingEnabledOverride
         })
       );
     }

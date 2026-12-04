@@ -3,6 +3,7 @@ import { useBulkRendersRunStepsForRuns } from "@domains/bulkRendersRun/useBulkRe
 
 import { PLAN_STEPS_POLL_INTERVAL_MS } from "./constants";
 import { collectInProgressSheetTokens } from "./utils/collectInProgressSheetTokens";
+import { hasPlanReportedSheetTokens } from "./utils/hasPlanReportedSheetTokens";
 import { isPlanRunFinished } from "./utils/isPlanRunFinished";
 
 /**
@@ -12,7 +13,10 @@ import { isPlanRunFinished } from "./utils/isPlanRunFinished";
  */
 export const useInProgressSheetTokens = (
   projectId: string | undefined
-): Set<string> => {
+): {
+  inProgressSheetTokens: Set<string>;
+  planIdsReportingSheetTokens: Set<string>;
+} => {
   const { data: projectPlans } = useBulkRendersRunsForProject(projectId);
 
   const unfinishedPlanStepsRequests = (projectPlans ?? [])
@@ -24,12 +28,25 @@ export const useInProgressSheetTokens = (
     PLAN_STEPS_POLL_INTERVAL_MS
   );
 
-  const inProgressTokens = new Set<string>();
+  const inProgressSheetTokens = new Set<string>();
   for (const steps of stepsPerPlan) {
     for (const token of collectInProgressSheetTokens(steps)) {
-      inProgressTokens.add(token);
+      inProgressSheetTokens.add(token);
     }
   }
 
-  return inProgressTokens;
+  const finishedPlanIds = (projectPlans ?? [])
+    .filter((plan) => isPlanRunFinished(plan.status))
+    .map((plan) => plan.id);
+  const unfinishedPlanIdsWithReportedSheetTokens = unfinishedPlanStepsRequests
+    .filter((_request, planIndex) =>
+      hasPlanReportedSheetTokens(stepsPerPlan[planIndex])
+    )
+    .map((request) => request.bulkRunId);
+  const planIdsReportingSheetTokens = new Set([
+    ...finishedPlanIds,
+    ...unfinishedPlanIdsWithReportedSheetTokens
+  ]);
+
+  return { inProgressSheetTokens, planIdsReportingSheetTokens };
 };

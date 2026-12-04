@@ -1,5 +1,4 @@
 import {
-  SequentialShotConfig,
   ShotGenerateResult,
   ShotGenerateResultSchema
 } from "@schemas/scriptProject";
@@ -18,12 +17,6 @@ export type GenerateProjectShotsRequest = {
   /** The same filter, by timeline id — the only way to target one shot of an atomic cast,
    * where every beat of a scene shares that scene's sequence id. */
   timelineIds?: string[];
-  /** Overrides for this run only. Precedence, lowest first: `default`, the shot's persisted
-   * preference, then this run's entry for that shot. */
-  sequential?: {
-    default?: SequentialShotConfig;
-    shots?: Record<string, Partial<SequentialShotConfig>>;
-  };
 };
 
 export const postGenerateProjectShots = async ({
@@ -32,8 +25,7 @@ export const postGenerateProjectShots = async ({
   outputSize,
   videoSettings,
   sequenceIds,
-  timelineIds,
-  sequential
+  timelineIds
 }: GenerateProjectShotsRequest): Promise<ShotGenerateResult> => {
   const response = await backendApiClient.post(
     `/projects/${projectId}/shots/generate`,
@@ -45,7 +37,6 @@ export const postGenerateProjectShots = async ({
       },
       ...(sequenceIds ? { sequence_ids: sequenceIds } : {}),
       ...(timelineIds ? { timeline_ids: timelineIds } : {}),
-      ...(sequential ? { sequential } : {}),
       dry_run: isDryRun
     }
   );

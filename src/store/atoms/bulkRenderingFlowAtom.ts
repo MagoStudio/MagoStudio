@@ -1,5 +1,4 @@
 import { Img2ImgType } from "@home/components/Navbar/Img2ImgModalV2/schemas";
-import { GptImage2Quality } from "@home/components/Navbar/Img2ImgModalV2/schemas/gptImage2.schema";
 import { Nanobanana2Resolution } from "@home/components/Navbar/Img2ImgModalV2/schemas/nanobanana2.schema";
 import { VideoModelDefinition, VideoSettings } from "@models/video/types";
 import { atom } from "jotai";
@@ -13,7 +12,6 @@ export interface BulkRendersRunDraftMasterSettings {
 }
 
 export interface BulkRenderingDraftShotImageSettingPatch {
-  quality?: GptImage2Quality;
   resolution?: Nanobanana2Resolution;
 }
 

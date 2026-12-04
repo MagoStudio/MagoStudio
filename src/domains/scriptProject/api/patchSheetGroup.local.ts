@@ -15,6 +15,7 @@ export type EditSheetGroupRequest = {
   token: string;
   voiceSignature?: VoiceSignature | null;
   name?: string;
+  headcount?: number | null;
   description?: string;
   prompt?: string;
   enabled?: boolean;
@@ -34,6 +35,9 @@ export const patchSheetGroup = async (
         payload: {
           token: request.token,
           ...(request.name === undefined ? {} : { name: request.name }),
+          ...(request.headcount === undefined
+            ? {}
+            : { headcount: request.headcount }),
           ...(request.bodyPlan === undefined
             ? {}
             : { body_plan: request.bodyPlan }),
@@ -61,6 +65,9 @@ export const patchSheetGroup = async (
         ? {}
         : { voice_signature: request.voiceSignature }),
       ...(request.name === undefined ? {} : { name: request.name }),
+      ...(request.headcount === undefined
+        ? {}
+        : { headcount: request.headcount }),
       ...(request.bodyPlan === undefined
         ? {}
         : { body_plan: request.bodyPlan }),

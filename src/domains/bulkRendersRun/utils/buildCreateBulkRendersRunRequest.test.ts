@@ -22,7 +22,7 @@ const buildImageSettings = (
   overrides: Record<string, unknown> = {}
 ): Img2ImgType =>
   Img2ImgSchema.parse({
-    model: "gpt_image_2",
+    model: "gpt_image_2_6",
     frameType: "video",
     ...overrides
   });
@@ -43,7 +43,7 @@ const buildBaseInput = (
   frameRange: [0, 48],
   imageSettings: buildImageSettings(),
   imagePrompt: "stylize into anime",
-  imageRenderModel: "gpt_image_2",
+  imageRenderModel: "gpt_image_2_6",
   imageReferenceAssetIds: ["asset-1", "asset-2"],
   isTeamMember: false,
   firstFrameSource: "generated",
@@ -126,9 +126,8 @@ describe("buildCreateBulkRendersRunRequest", () => {
 
     expect(request.img2img_settings).toEqual({
       num_images: 1,
-      quality: "medium",
       prompt: "stylize into anime",
-      render_model: "gpt_image_2",
+      render_model: "gpt_image_2_6",
       render_mode: RenderMode.CREDITS,
       reference_images: ["asset-1", "asset-2"],
       img_file_type: "jpg"
@@ -179,7 +178,7 @@ describe("buildCreateBulkRendersRunRequest", () => {
     const request = buildCreateBulkRendersRunRequest(
       buildBaseInput({
         imagePrompt: "",
-        imageRenderModel: "gpt_image_2",
+        imageRenderModel: "gpt_image_2_6",
         imageReferenceAssetIds: []
       })
     );
@@ -188,7 +187,7 @@ describe("buildCreateBulkRendersRunRequest", () => {
     expect(Object.keys(request.img2img_settings ?? {}).length).toBeGreaterThan(
       0
     );
-    expect(request.img2img_settings?.render_model).toBe("gpt_image_2");
+    expect(request.img2img_settings?.render_model).toBe("gpt_image_2_6");
     expect(request.img2img_settings?.render_mode).toBe(RenderMode.CREDITS);
   });
 

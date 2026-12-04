@@ -7,6 +7,7 @@ import {
   buildMiniMaxH3LocalGraph,
   clampMiniMaxH3Dimension,
   ComfyMiniMaxH3Client,
+  planMiniMaxH3Render,
   type MiniMaxH3LocalGraphInput,
   snapMiniMaxH3LengthFrames
 } from "./comfyMiniMaxH3Client";
@@ -152,6 +153,25 @@ describe("MiniMax H3 sizing", () => {
 });
 
 describe("ComfyMiniMaxH3Client", () => {
+  it("accepts a prompt-only Text to Video render", () => {
+    const plan = planMiniMaxH3Render({
+      prompt: "A quiet street",
+      width: 720,
+      height: 1280,
+      durationSeconds: 5,
+      steps: 8,
+      referenceImagePaths: [],
+      allowTextOnly: true,
+      useReferenceVideoAudio: false,
+      vfxMode: "none",
+      isEditedFrameProvided: false,
+      vfxLoraStrength: 1,
+      crossviewCamera: { azimuthDegrees: 30, elevationDegrees: 0 }
+    });
+    expect(plan.referenceImagePaths).toEqual([]);
+    expect(plan.referenceVideoPath).toBeUndefined();
+  });
+
   it("refuses a render with no reference at all", async () => {
     await expect(
       new ComfyMiniMaxH3Client("http://127.0.0.1:8188").submitMiniMaxH3({

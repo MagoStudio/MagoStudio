@@ -1,6 +1,7 @@
 import { FE_ONLY_SETTING_KEYS } from "@domains/renders/buildRenderPayload";
 import { stripLegacySourceSettingKey } from "@domains/renders/shapeRenderDataForBackend";
 import { doesModelDisableFacemeshBlending } from "@domains/renders/utils/doesModelDisableFacemeshBlending";
+import { resolveLegacyImageModel } from "@domains/renders/utils/resolveLegacyImageModel";
 import { getAdapter } from "@home/components/Navbar/Img2ImgModalV2/adapters";
 import {
   Img2ImgSchema,
@@ -27,10 +28,9 @@ export function mapImg2ImgSettingsToFormValues(
   const baseFields = {
     ...settings,
     frameType: "video" as const,
-    model: settings.render_model,
+    model: resolveLegacyImageModel(settings.render_model),
     negativePrompt: settings.negative_prompt,
-    referenceImages: settings.reference_images ?? [],
-    maskImages: settings.mask_image_id ? [settings.mask_image_id] : []
+    referenceImages: settings.reference_images ?? []
   };
   const withOriginal = Img2ImgSchema.safeParse(baseFields);
   if (withOriginal.success) {
@@ -58,8 +58,6 @@ export function mapImg2ImgToPlanSettings(
 ): Img2ImgSettings {
   const referenceImages =
     "referenceImages" in data ? (data.referenceImages as string[]) : undefined;
-  const maskImages =
-    "maskImages" in data ? (data.maskImages as string[]) : undefined;
 
   return {
     ...getAdapter(data).buildSettings(data),
@@ -71,7 +69,6 @@ export function mapImg2ImgToPlanSettings(
     negative_prompt:
       "negativePrompt" in data ? (data.negativePrompt as string) : undefined,
     reference_images: referenceImages?.length ? referenceImages : undefined,
-    mask_image_id: maskImages?.[0] || undefined,
     skip_polling: flags.skipPolling || undefined,
     skip_metrics: flags.skipMetrics || undefined,
     use_adapt_prompt: flags.useAdaptPrompt || undefined,

@@ -4,7 +4,10 @@ import { SceneShotDraft } from "./buildEmptySceneShotDraft";
 import { formatSceneShotSeconds } from "./formatSceneShotSeconds";
 import { hasSceneShotDraftContent } from "./hasSceneShotDraftContent";
 import { parseSceneShotDraftSeconds } from "./parseSceneShotDraftSeconds";
-import { SceneShotLayout } from "./parseSceneShotsFromVideoPrompt";
+import {
+  STEADY_CAMERA_MOVEMENT,
+  SceneShotLayout
+} from "./parseSceneShotsFromVideoPrompt";
 import { parseShotDialogue } from "./shotDialogueText";
 
 const asSentence = (text: string) => {
@@ -16,10 +19,17 @@ const asSentence = (text: string) => {
 const joinLinesIntoOneShotLine = (text: string) =>
   text.replace(/\s*\n\s*/g, " ");
 
+const joinSentencesIntoOneCameraSentence = (text: string) =>
+  joinLinesIntoOneShotLine(text).replace(/[.!?]+\s+(?=\S)/g, "; ");
+
 const describeCameraMovement = (cameraMovement: string) => {
-  const trimmedCameraMovement = cameraMovement.trim();
+  const trimmedCameraMovement =
+    joinSentencesIntoOneCameraSentence(cameraMovement).trim();
   if (!trimmedCameraMovement) return "";
-  return /^the camera\b/i.test(trimmedCameraMovement)
+  const isBackendSteadyCameraSentence =
+    trimmedCameraMovement.replace(/[.!?]$/, "").toLowerCase() ===
+    STEADY_CAMERA_MOVEMENT.toLowerCase();
+  return isBackendSteadyCameraSentence
     ? asSentence(trimmedCameraMovement)
     : `Camera: ${asSentence(trimmedCameraMovement)}`;
 };
@@ -91,7 +101,7 @@ export const buildVideoPromptFromSceneShots = (
         shotTiming,
         asSentence(joinLinesIntoOneShotLine(shot.framing)),
         asSentence(joinLinesIntoOneShotLine(shot.description)),
-        describeCameraMovement(joinLinesIntoOneShotLine(shot.cameraMovement)),
+        describeCameraMovement(shot.cameraMovement),
         ...dialogueReferences
       ]
         .filter(Boolean)

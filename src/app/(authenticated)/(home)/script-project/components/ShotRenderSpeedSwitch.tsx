@@ -1,9 +1,9 @@
 import { RadioPill, RadioPillOption } from "@components/RadioPill";
 import {
-  SELECTABLE_SHOT_RENDER_ENGINES,
-  SHOT_RENDER_SPEED_LABEL_KEY_BY_ENGINE,
+  SHOT_RENDER_ENGINE_LABEL_KEY_BY_ENGINE,
   ShotRenderEngine
 } from "@domains/scriptProject/constants";
+import { listShotRenderEnginesAvailableForUser } from "@domains/scriptProject/utils/listShotRenderEnginesAvailableForUser";
 import { useTranslation } from "react-i18next";
 
 type Props = {
@@ -20,9 +20,12 @@ export const ShotRenderSpeedSwitch: React.FC<Props> = ({
   const { t } = useTranslation();
 
   const options: RadioPillOption<ShotRenderEngine>[] =
-    SELECTABLE_SHOT_RENDER_ENGINES.map((engine) => ({
+    listShotRenderEnginesAvailableForUser({
+      isTeamMember: false,
+      selectedShotEngine: shotEngine
+    }).map((engine) => ({
       value: engine,
-      label: t(SHOT_RENDER_SPEED_LABEL_KEY_BY_ENGINE[engine]),
+      label: t(SHOT_RENDER_ENGINE_LABEL_KEY_BY_ENGINE[engine]),
       isDisabled
     }));
 

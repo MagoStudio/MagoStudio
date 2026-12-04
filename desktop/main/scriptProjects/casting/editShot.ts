@@ -51,7 +51,7 @@ const ADD_SHOT_FIELDS = [
 const HEADING_MAX_LENGTH = 200;
 const FIELDS_THAT_ARE_NOT_SHOT_EDITS = new Set(["locked", "heading"]);
 
-const TAG_GROUPS = ["characters", "environments", "props"] as const;
+const TAG_GROUPS = ["characters", "environments", "props", "crowds"] as const;
 const ALLOWED_TURN_FIELDS = new Set([
   "speaker",
   "speaker_token",

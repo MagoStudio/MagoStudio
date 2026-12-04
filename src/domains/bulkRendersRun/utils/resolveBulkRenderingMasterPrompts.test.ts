@@ -12,7 +12,7 @@ import { resolveBulkRenderingMasterPrompts } from "./resolveBulkRenderingMasterP
 
 const buildImageSettings = (prompt: string): Img2ImgType =>
   Img2ImgSchema.parse({
-    model: "gpt_image_2",
+    model: "gpt_image_2_6",
     frameType: "video",
     prompt
   });
@@ -32,7 +32,7 @@ const buildMasterSettings = ({
 });
 
 const MODEL_DEFAULT_IMAGE_PROMPT = Img2ImgSchema.parse({
-  model: "gpt_image_2"
+  model: "gpt_image_2_6"
 }).prompt;
 
 describe("resolveBulkRenderingMasterPrompts", () => {

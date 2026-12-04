@@ -16,10 +16,10 @@ const KEEP_THE_GRID =
 const REDRAW_THE_SKETCHES =
   "The director has sketched inside some panels. Redraw those sketches as the storyboard: keep who is where, the framing and the composition of each. Where a sketch and its panel description disagree, follow the sketch.";
 
-const describeCharacterReferences = (characterNames: string[]): string =>
-  characterNames.length === 0
+const describeCastReferences = (castNames: string[]): string =>
+  castNames.length === 0
     ? ""
-    : `The reference images show the characters: ${characterNames.join(", ")}. Draw them as the same crude sketch figures, but recognisable by silhouette, hair and costume.`;
+    : `The reference images show the characters: ${castNames.join(", ")}. Draw them as the same crude sketch figures, but recognisable by silhouette, hair and costume.`;
 
 const describeOrientation = ({
   widthUnits,
@@ -80,13 +80,13 @@ export const buildStoryboardPrompt = ({
   hasUserSketch,
   panelAspectRatio,
   stylePrompt,
-  characterNames
+  castNames
 }: {
   cutList: ShotCutList;
   hasUserSketch: boolean;
   panelAspectRatio: ScriptProjectAspectRatio;
   stylePrompt: string;
-  characterNames: string[];
+  castNames: string[];
 }): string => {
   const sceneContext = cutList.sceneDescription.trim();
 
@@ -94,7 +94,7 @@ export const buildStoryboardPrompt = ({
     stylePrompt.trim() || STORYBOARD_DEFAULT_STYLE_PROMPT,
     describeGridTemplate(cutList.beats.length, panelAspectRatio),
     hasUserSketch && REDRAW_THE_SKETCHES,
-    describeCharacterReferences(characterNames),
+    describeCastReferences(castNames),
     "No other text, captions or speech bubbles anywhere.",
     sceneContext && `The scene: ${sceneContext}`,
     ...cutList.beats.map((beat, beatIndex) =>

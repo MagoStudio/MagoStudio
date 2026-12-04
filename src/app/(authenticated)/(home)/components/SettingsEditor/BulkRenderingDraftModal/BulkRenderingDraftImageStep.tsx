@@ -8,7 +8,6 @@ import { BulkRenderingDraftShotImageSettingsState } from "@domains/bulkRendersRu
 import { BulkRenderingDraftShotImageSourceFramesState } from "@domains/bulkRendersRun/useBulkRenderingDraftShotImageSourceFrames";
 import { BulkRenderingDraftShotPromptsState } from "@domains/bulkRendersRun/useBulkRenderingDraftShotPrompts";
 import { getBulkRenderingImageSettingKeyForModel } from "@domains/bulkRendersRun/utils/getBulkRenderingImageSettingKeyForModel";
-import { GptImage2Quality } from "@home/components/Navbar/Img2ImgModalV2/schemas/gptImage2.schema";
 import { Nanobanana2Resolution } from "@home/components/Navbar/Img2ImgModalV2/schemas/nanobanana2.schema";
 import { Layer } from "@schemas/layer";
 import { useTranslation } from "react-i18next";
@@ -70,7 +69,6 @@ export function BulkRenderingDraftImageStep({
                   shotId,
                   imageSettingKey
                 ) ?? shotImageSettings?.[imageSettingKey]) as
-                  | GptImage2Quality
                   | Nanobanana2Resolution
                   | undefined)
               : undefined;

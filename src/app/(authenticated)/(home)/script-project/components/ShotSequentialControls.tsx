@@ -7,11 +7,11 @@ import {
   ShotRenderEngine
 } from "@domains/scriptProject/constants";
 import { formatShotTitle } from "@domains/scriptProject/utils/formatShotTitle";
+import { isSeedance2_5ShotRenderEngine } from "@domains/scriptProject/utils/isSeedance2_5ShotRenderEngine";
 import { resolveDefaultSequentialPrompt } from "@domains/scriptProject/utils/resolveDefaultSequentialPrompt";
 import { ResolvedSequentialShotConfig } from "@domains/scriptProject/utils/resolveSequentialShotConfig";
 import { resolveShotChainPositionLabelKey } from "@domains/scriptProject/utils/resolveShotChainPositionLabelKey";
 import { withSequentialContinuation } from "@domains/scriptProject/utils/withSequentialContinuation";
-import { VideoEngine } from "@models/video/types";
 import { SequentialPromptDefaults, ShotState } from "@schemas/scriptProject";
 import { useState } from "react";
 import { Button } from "react-aria-components/Button";
@@ -85,7 +85,7 @@ export const ShotSequentialControls: React.FC<Props> = ({
   const showsPromptOnlyOpeningFrameHint =
     showsOpeningFrame &&
     sequential.opening_frame === "pin" &&
-    shotEngine === VideoEngine.seedance_2_5;
+    isSeedance2_5ShotRenderEngine(shotEngine);
 
   return (
     <div

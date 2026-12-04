@@ -1,31 +1,27 @@
-import { TRACK_WIDTH_WITHOUT_BORDER } from "@config/constants";
 import { useShotMaxFrames } from "@domains/shot/useShotMaxFrames";
 import { trackRangeAtom } from "@store/atoms/trackRangeAtom";
+import { getClipPositionAndSize } from "@utils";
 import { useAtomValue } from "jotai";
 
-const TRACK_LEFT_BUTTONS_WIDTH = 92;
+import { useTimelineTrackWidthPx } from "../../../hooks/useTimelineTrackWidthPx";
 
 export const TrackRangeOverlay: React.FC = () => {
   const trackRange = useAtomValue(trackRangeAtom);
+  const trackWidth = useTimelineTrackWidthPx();
   const shotMaxFrames = useShotMaxFrames();
 
   const [rangeMin, rangeMax] = trackRange;
 
-  if (!shotMaxFrames || rangeMax === 0 || rangeMin >= rangeMax) {
-    return null;
-  }
+  if (!shotMaxFrames || rangeMin > rangeMax) return null;
 
-  const getPixelOffsetFromFrames = (frames: number): number => {
-    if (shotMaxFrames === 0) return 0;
-    return (
-      (frames / shotMaxFrames) * TRACK_WIDTH_WITHOUT_BORDER +
-      TRACK_LEFT_BUTTONS_WIDTH
+  const { clipOffset: rangeStart, clipWidth: rangeWidth } =
+    getClipPositionAndSize(
+      rangeMin,
+      rangeMax - rangeMin,
+      shotMaxFrames,
+      trackWidth
     );
-  };
-
-  const rangeStart = getPixelOffsetFromFrames(rangeMin);
-  const rangeEnd = getPixelOffsetFromFrames(rangeMax);
-  const rangeWidth = rangeEnd - rangeStart;
+  const rangeEnd = rangeStart + rangeWidth;
 
   return (
     <>

@@ -11,6 +11,45 @@ import {
 
 afterEach(() => vi.restoreAllMocks());
 
+it("saves the headcount inside a cloud chat text reply after editing a crowd", async () => {
+  let state: Record<string, unknown> = {
+    keys: [{ token: "fans", kind: "crowd", name: "Fans" }],
+    shots: []
+  };
+  const service = new LocalScriptProjectService(
+    {
+      get: async () => ({ origin: "local", type: "script_to_shots" })
+    } as never,
+    {
+      get: async () => ({ state }),
+      put: async (input: { state: Record<string, unknown> }) => {
+        state = input.state;
+      }
+    } as never,
+    async () => "http://localhost:8188",
+    undefined,
+    undefined,
+    async () => ({
+      content: JSON.stringify({
+        text: JSON.stringify({ size: 12, density: "dense" })
+      })
+    })
+  );
+  await service.update({
+    projectId: "p",
+    operation: "edit-sheet",
+    payload: { token: "fans", prompt: "A dozen supporters" }
+  });
+  await vi.waitFor(() =>
+    expect(state.keys).toMatchObject([
+      {
+        estimated_headcount: { size: 12, density: "dense" },
+        estimate_started_at: null
+      }
+    ])
+  );
+});
+
 it("refreshes version status from this snapshot's plans without scanning other projects", async () => {
   const plans: Record<string, Record<string, unknown>> = {
     casting: { status: "RUNNING", steps: [] }
@@ -1211,6 +1250,42 @@ const stepStatusesFor = (
     .map((step) => step.status);
 
 describe("local sheet group creation", () => {
+  it.each([7, 700])(
+    "routes Sunburst to the cloud and includes the crowd of %i in its prompt",
+    async (headcount) => {
+      const { service, plans } = createInMemoryScriptProjectStore({
+        keys: [
+          {
+            token: "fans",
+            kind: "crowd",
+            name: "Fans",
+            prompt: "Football supporters",
+            headcount,
+            images: []
+          }
+        ],
+        shots: []
+      });
+      const result = await service.generateSheets({
+        projectId: "project-1",
+        isDryRun: false,
+        tokens: ["fans"],
+        settings: { render_model: "gpt_image_2_6_t2i" }
+      });
+      expect(plans.get(String(result.plan_id))).toMatchObject({
+        local_executor: "mago-cloud-renderer",
+        local_targets: [
+          {
+            _local_spec: { render_model: "gpt_image_2_6_t2i" },
+            _local_render_prompt: expect.stringContaining(
+              `approximately ${headcount} people`
+            )
+          }
+        ]
+      });
+    }
+  );
+
   it("creates the entity added from the Assets tab and renders it", async () => {
     const { service, stored, plans } = createInMemoryScriptProjectStore({
       keys: [{ token: "mara", name: "Mara", prompt: "Mara", images: [] }],
@@ -1252,7 +1327,7 @@ describe("local sheet group creation", () => {
     ]);
   });
 
-  it("does not save the entity when the render cannot start", async () => {
+  it("saves the entity and queues its render while another run is active", async () => {
     const { service, stored } = createInMemoryScriptProjectStore({
       keys: [{ token: "mara", name: "Mara", prompt: "Mara", images: [] }],
       shots: []
@@ -1273,12 +1348,15 @@ describe("local sheet group creation", () => {
         tokens: ["baker"],
         sheetGroupToCreate: { name: "The Baker", kind: "character" }
       })
-    ).rejects.toThrow("already has a job running");
+    ).resolves.toMatchObject({
+      plan_id: expect.any(String),
+      would_run: ["baker"]
+    });
     expect(
       (stored.state.keys as Array<Record<string, unknown>>).some(
         (key) => key.token === "baker"
       )
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("does not save the entity on a dry run", async () => {
@@ -1535,15 +1613,17 @@ describe("local cloud sheet plans", () => {
       expect.objectContaining({ local_executor: "mago-cloud-renderer" })
     );
     // Busy until the renderer reports back.
-    await expect(
-      service.generateSheets({
-        projectId: "project-1",
-        isDryRun: false,
-        settings: { render_model: "seedream_5_pro_t2i" },
-        tokens: ["mara"],
-        referenceAssetIds: []
-      })
-    ).rejects.toThrow("already has a job running");
+    const queued = await service.generateSheets({
+      projectId: "project-1",
+      isDryRun: false,
+      settings: { render_model: "seedream_5_pro_t2i" },
+      tokens: ["mara"],
+      referenceAssetIds: []
+    });
+    expect(await service.getPlan(String(queued.plan_id))).toMatchObject({
+      status: "PENDING"
+    });
+    await service.cancelPlan(String(queued.plan_id));
 
     await service.update({
       projectId: "project-1",

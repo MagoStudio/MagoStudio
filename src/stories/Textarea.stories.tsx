@@ -1,6 +1,10 @@
+import { Text } from "@components/Text";
 import { Textarea } from "@components/Textarea";
 import { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
+
+const TEXTAREA_STROKE_RULE =
+  "Stroke rule: no stroke on hover. The grey glyph-stroke-2 stroke appears only on focus. Never blue.";
 
 const meta = {
   title: "Inputs and control elements/Textarea",
@@ -10,7 +14,17 @@ const meta = {
   },
   args: {
     "aria-label": "Prompt"
-  }
+  },
+  decorators: [
+    (Story) => (
+      <div className="flex w-[428px] flex-col gap-3">
+        <Story />
+        <Text variant="2xs" color="glyph-tertiary">
+          {TEXTAREA_STROKE_RULE}
+        </Text>
+      </div>
+    )
+  ]
 } satisfies Meta<typeof Textarea>;
 
 export default meta;
@@ -25,6 +39,7 @@ export const Hint: Story = {
 };
 
 export const Hover: Story = {
+  name: "Hover — no stroke",
   args: { defaultValue: "A rendered prompt" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -33,7 +48,7 @@ export const Hover: Story = {
 };
 
 export const Active: Story = {
-  name: "Active (Focus)",
+  name: "Active (Focus) — grey stroke",
   args: { defaultValue: "A rendered prompt" },
   play: async () => {
     await userEvent.tab();

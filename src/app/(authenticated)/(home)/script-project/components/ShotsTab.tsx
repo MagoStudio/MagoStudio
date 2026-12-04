@@ -7,14 +7,14 @@ import type { RequiredLocalInstall } from "@app/components/LocalSetupWizard/requ
 import { SetupMagoStudioButton } from "@app/components/LocalSetupWizard/SetupMagoStudioButton";
 import { Checkbox } from "@components/Checkbox";
 import { Text } from "@components/Text";
+import { useDoesSubscriptionAllowUnsafe } from "@domains/payment/useDoesSubscriptionAllowUnsafe";
 import { useProject } from "@domains/project/useProject";
 import {
   DEFAULT_LOCAL_H3_MODEL,
   DEFAULT_LOCAL_H3_TEXT_ENCODER,
   SKIP_REASON_DROPPED,
   SKIP_REASON_HIDDEN,
-  STORYBOARD_IMAGE_SIZE,
-  STORYBOARD_RENDER_QUALITY
+  STORYBOARD_IMAGE_SIZE
 } from "@domains/scriptProject/constants";
 import { isLocalSheetRenderModel } from "@domains/scriptProject/constants";
 import { useAddProjectShot } from "@domains/scriptProject/useAddProjectShot";
@@ -30,6 +30,7 @@ import { useProjectCut } from "@domains/scriptProject/useProjectCut";
 import { useProjectOutputSize } from "@domains/scriptProject/useProjectOutputSize";
 import { useProjectShotsDryRun } from "@domains/scriptProject/useProjectShotsDryRun";
 import { useRecordShotVersionBaseline } from "@domains/scriptProject/useRecordShotVersionBaseline";
+import { useRunmuxSafeMode } from "@domains/scriptProject/useRunmuxSafeMode";
 import { useScriptProjectRenderAccess } from "@domains/scriptProject/useScriptProjectRenderAccess";
 import { useShotRenderEngine } from "@domains/scriptProject/useShotRenderEngine";
 import { buildCutShotByTimelineId } from "@domains/scriptProject/utils/buildCutShotByTimelineId";
@@ -52,11 +53,14 @@ import { getShotRunRefusalDescriptionKey } from "@domains/scriptProject/utils/ge
 import { hasCharacterReadyVoice } from "@domains/scriptProject/utils/hasCharacterReadyVoice";
 import { haveDialogueVoiceLinksChanged } from "@domains/scriptProject/utils/haveDialogueVoiceLinksChanged";
 import { isPreviousListedShotThePredecessor } from "@domains/scriptProject/utils/isPreviousListedShotThePredecessor";
+import { isRunmuxSafeModeLockedOnForUser } from "@domains/scriptProject/utils/isRunmuxSafeModeLockedOnForUser";
+import { isRunmuxSafeModeToggleAvailableForUser } from "@domains/scriptProject/utils/isRunmuxSafeModeToggleAvailableForUser";
 import { isSheetRenderModel } from "@domains/scriptProject/utils/isSheetRenderModel";
 import { isShotBlockedForNoReferenceImage } from "@domains/scriptProject/utils/isShotBlockedForNoReferenceImage";
 import { isShotDurationOutOfBounds } from "@domains/scriptProject/utils/isShotDurationOutOfBounds";
 import { isShotSequentialReferenceIgnored } from "@domains/scriptProject/utils/isShotSequentialReferenceIgnored";
 import { linkDialogueSpeakersToConnectedVoices } from "@domains/scriptProject/utils/linkDialogueSpeakersToConnectedVoices";
+import { listResolutionIdsSelectableForShotEngine } from "@domains/scriptProject/utils/listResolutionIdsSelectableForShotEngine";
 import { listScenesAwaitingStoryboard } from "@domains/scriptProject/utils/listScenesAwaitingStoryboard";
 import { listSpeakersWithoutVoice } from "@domains/scriptProject/utils/listSpeakersWithoutVoice";
 import { listUntaggedSpeakers } from "@domains/scriptProject/utils/listUntaggedSpeakers";
@@ -66,6 +70,7 @@ import { partitionSkippedByRenderProgress } from "@domains/scriptProject/utils/p
 import { STORYBOARD_TAG_CATEGORY } from "@domains/scriptProject/utils/planStoryboardSceneTagChanges";
 import { SceneShotDraftEdits } from "@domains/scriptProject/utils/resolveSceneShotDraftEdits";
 import { resolveShotChangedPaths } from "@domains/scriptProject/utils/resolveShotChangedPaths";
+import { resolveShotOutputSize } from "@domains/scriptProject/utils/resolveShotOutputSize";
 import { resolveUnsavedPromptShotRetry } from "@domains/scriptProject/utils/resolveUnsavedPromptShotRetry";
 import { resolveWouldRunShotTimelineIds } from "@domains/scriptProject/utils/resolveWouldRunShotTimelineIds";
 import { scrollToShotInContainer } from "@domains/scriptProject/utils/scrollToShotInContainer";
@@ -73,8 +78,8 @@ import { Beat } from "@domains/scriptProject/utils/shotCutListTypes";
 import { withShotTagRemoved } from "@domains/scriptProject/utils/shotTagCategories";
 import { suggestShotHeading } from "@domains/scriptProject/utils/suggestShotHeading";
 import { withPendingShotHiddenEdits } from "@domains/scriptProject/utils/withPendingShotHiddenEdits";
-import { GPT_IMAGE_2_QUALITY_COST } from "@home/components/Navbar/Img2ImgModalV2/schemas/gptImage2.schema";
 import { useLatestRef } from "@hooks/useLatestRef";
+import { useIsTeamMember } from "@hooks/userLocalStorage/useIsTeamMember";
 import { useSceneTimelineVisibilitySetting } from "@hooks/userLocalStorage/useSceneTimelineVisibilitySetting";
 import {
   ProjectState,
@@ -98,6 +103,8 @@ import { useScenesLayout } from "./hooks/useScenesLayout";
 import { LocalH3StepsDropdown } from "./LocalH3StepsDropdown";
 import { NothingToGenerateReason } from "./NothingToGenerateReason";
 import { ProjectOutputSizeControls } from "./ProjectOutputSizeControls";
+import { RunmuxSafeModeCheckbox } from "./RunmuxSafeModeCheckbox";
+import { RunmuxSafeModeLockedOnCheckbox } from "./RunmuxSafeModeLockedOnCheckbox";
 import { ScenesLayoutSwitcher } from "./ScenesLayoutSwitcher";
 import { SceneStoryboardRenderPoller } from "./SceneStoryboardRenderPoller";
 import { SequenceTimeline } from "./SequenceTimeline";
@@ -107,10 +114,11 @@ import { ShotDragHandle } from "./ShotDragHandle";
 import { ShotDropTarget } from "./ShotDropTarget";
 import { ShotInsertButton } from "./ShotInsertButton";
 import { ShotListRowGap } from "./ShotListRowGap";
-import { ShotRenderSpeedSwitch } from "./ShotRenderSpeedSwitch";
+import { ShotRenderEngineDropdown } from "./ShotRenderEngineDropdown";
 import { ShotRow } from "./ShotRow";
 import { ShotSequentialSettingsDialog } from "./ShotSequentialSettingsDialog";
 import { ShotStripGap } from "./ShotStripGap";
+import { TabToolbarWithCollapsibleSettings } from "./TabToolbarWithCollapsibleSettings";
 import { resolveSceneCardPreviewMiddlePx } from "./utils/resolveSceneCardPreviewMiddlePx";
 import { ScenesView } from "./utils/scenesView";
 
@@ -121,12 +129,13 @@ const MINIMAL_MODEL_GROUP_INSTALL: RequiredLocalInstall = {
 
 type Props = {
   projectId: string;
+  isRunActive?: boolean;
+  tabToolbarContainer?: HTMLElement | null;
   projectState: ProjectState;
   storyboardSheetGroups: SheetGroup[];
   scenesView: ScenesView;
   renderingShotTimelineIds: Set<string>;
   failedShotTimelineIds: Set<string>;
-  isRunActive: boolean;
   canRender: boolean;
   onRunStarted: (planId: string, shotTimelineIds: string[]) => void;
 };
@@ -134,11 +143,12 @@ type Props = {
 export const ShotsTab: React.FC<Props> = ({
   projectId,
   projectState,
+  isRunActive = false,
+  tabToolbarContainer = null,
   storyboardSheetGroups,
   scenesView,
   renderingShotTimelineIds,
   failedShotTimelineIds,
-  isRunActive,
   canRender,
   onRunStarted
 }) => {
@@ -148,7 +158,7 @@ export const ShotsTab: React.FC<Props> = ({
   const { data: project } = useProject(projectId);
   const isLocalProject = project?.origin === "local";
   const {
-    outputSize,
+    outputSize: storedOutputSize,
     setOutputSize,
     shotFrames,
     shotQualityRetries,
@@ -182,6 +192,32 @@ export const ShotsTab: React.FC<Props> = ({
     : {};
   const { shotEngine, isSavingShotRenderEngine, setShotRenderEngine } =
     useShotRenderEngine(projectId);
+  const isTeamMember = useIsTeamMember();
+  const {
+    isRunmuxSafeModeEnabled,
+    isSavingRunmuxSafeMode,
+    setRunmuxSafeModeEnabled
+  } = useRunmuxSafeMode(projectId);
+  const doesSubscriptionAllowUnsafe = useDoesSubscriptionAllowUnsafe();
+  const isRunmuxSafeModeToggleShown = isRunmuxSafeModeToggleAvailableForUser({
+    isTeamMember,
+    doesSubscriptionAllowUnsafe,
+    shotEngine
+  });
+  const isRunmuxSafeModeLockedOnShown = isRunmuxSafeModeLockedOnForUser({
+    isTeamMember,
+    doesSubscriptionAllowUnsafe,
+    shotEngine
+  });
+  const isSavingShotsTabProjectSettings =
+    isSavingShotRenderEngine || isSavingRunmuxSafeMode || isSavingOutputSize;
+  const selectableResolutionIds =
+    project && !isLocalProject && scenesView === "video"
+      ? listResolutionIdsSelectableForShotEngine(shotEngine)
+      : undefined;
+  const outputSize = selectableResolutionIds
+    ? resolveShotOutputSize(storedOutputSize, selectableResolutionIds)
+    : storedOutputSize;
   const shotVideoSettings = {
     ...buildShotVideoSettings({
       shotEngine,
@@ -293,7 +329,7 @@ export const ShotsTab: React.FC<Props> = ({
   } = useGenerateSceneStoryboard({
     projectId,
     sheetsTimelineId: projectState.sheets_timeline_id,
-    projectOutputSize: outputSize,
+    projectOutputSize: storedOutputSize,
     sheetGroups: projectState.keys,
     storyboardSheetGroups,
     onStoryboardRenderAccepted: markSceneAwaitingStoryboard
@@ -342,14 +378,9 @@ export const ShotsTab: React.FC<Props> = ({
     (!!scene.storyboard || canGenerateSceneStoryboardsFromSheets);
   const resolveStoryboardCreditsForScene = (scene: ShotState) =>
     scene.storyboard?.credits_per_render ??
-    (isLocalProject &&
-    isSheetRenderModel(storyboardModel.renderModel) &&
-    storyboardModel.renderModel !== "gpt_image_2_t2i"
-      ? estimateSheetImageCredits(storyboardModel.renderModel, [
-          STORYBOARD_IMAGE_SIZE.width,
-          STORYBOARD_IMAGE_SIZE.height
-        ])
-      : GPT_IMAGE_2_QUALITY_COST[STORYBOARD_RENDER_QUALITY]);
+    (isLocalProject && isSheetRenderModel(storyboardModel.renderModel)
+      ? estimateSheetImageCredits(storyboardModel.renderModel, storedOutputSize)
+      : 0);
   const generateStoryboardForScene = async ({
     scene,
     storyboardBeats,
@@ -521,9 +552,12 @@ export const ShotsTab: React.FC<Props> = ({
   };
 
   const imageUrlsByAssetId = buildSheetImageUrlIndex(projectState.keys);
-  const tokenByAssetId = new Map(
+  const groupsByAssetId = new Map(
     projectState.keys.flatMap((group) =>
-      group.images.map((image) => [image.asset_id, group.token] as const)
+      group.images.map(
+        (image) =>
+          [image.asset_id, { token: group.token, kind: group.kind }] as const
+      )
     )
   );
 
@@ -531,6 +565,9 @@ export const ShotsTab: React.FC<Props> = ({
     resolveWouldRunShotTimelineIds(dryRun, shotsInActiveScript)
   );
   const staleShotCount = staleShotTimelineIds.size;
+  const revoiceTimelineIds = new Set(
+    isLocalProject ? [] : (dryRun?.would_revoice_timeline_ids ?? [])
+  );
   const isEverySceneUpToDate =
     !!dryRun && shotsInActiveScript.length > 0 && staleShotCount === 0;
   const hasOutOfBoundsStaleShot = shotsInActiveScript.some(
@@ -577,10 +614,10 @@ export const ShotsTab: React.FC<Props> = ({
 
   const trackRunOrExplainRefusal = (result: ShotGenerateResult) => {
     if (result.plan_id) {
-      onRunStarted(
-        result.plan_id,
-        resolveWouldRunShotTimelineIds(result, shotsInActiveScript)
-      );
+      onRunStarted(result.plan_id, [
+        ...resolveWouldRunShotTimelineIds(result, shotsInActiveScript),
+        ...result.revoiced.map((entry) => entry.timeline_id)
+      ]);
       return;
     }
 
@@ -607,6 +644,13 @@ export const ShotsTab: React.FC<Props> = ({
     );
   };
 
+  const areShotsTabProjectSettingsLocked =
+    !project ||
+    isRunActive ||
+    renderingShotTimelineIds.size > 0 ||
+    renderInProgressShotCount > 0 ||
+    isGeneratingShots ||
+    isSavingShotsTabProjectSettings;
   const generateShotsButton = (
     <GenerateRunButton
       label={t("script_project.generate_shots_button.label")}
@@ -622,20 +666,15 @@ export const ShotsTab: React.FC<Props> = ({
       }
       isDisabled={
         !canRender ||
-        staleShotCount === 0 ||
+        (staleShotCount === 0 && revoiceTimelineIds.size === 0) ||
         isGeneratingShots ||
         isConfirmingLocalShotsSetup ||
-        isSavingOutputSize ||
-        isRunActive ||
+        isSavingShotsTabProjectSettings ||
         hasOutOfBoundsStaleShot ||
         !localReady
       }
-      isPending={
-        isGeneratingShots || isConfirmingLocalShotsSetup || isRunActive
-      }
-      isPriceLoading={
-        isDryRunFetching || isSavingShotRenderEngine || isSavingOutputSize
-      }
+      isPending={isGeneratingShots || isConfirmingLocalShotsSetup}
+      isPriceLoading={isDryRunFetching || isSavingShotsTabProjectSettings}
       onPress={() => void generateStaleShotsOnceSetupIsConfirmed()}
       testId="script-project-generate-shots"
     />
@@ -671,6 +710,13 @@ export const ShotsTab: React.FC<Props> = ({
         )
       }
       testId="script-project-generate-storyboards"
+    />
+  );
+
+  const scenesLayoutSwitcher = listedShots.length > 0 && (
+    <ScenesLayoutSwitcher
+      scenesLayout={scenesLayout}
+      onScenesLayoutChange={setScenesLayout}
     />
   );
 
@@ -728,19 +774,14 @@ export const ShotsTab: React.FC<Props> = ({
             }
           />
         )}
-      <div className="flex items-center gap-3 border-b border-element-primary px-6 py-3">
-        {listedShots.length > 0 && (
-          <ScenesLayoutSwitcher
-            scenesLayout={scenesLayout}
-            onScenesLayoutChange={setScenesLayout}
-          />
-        )}
-        {isStoryboardViewSelected && (
+      {isStoryboardViewSelected && (
+        <div className="flex items-center gap-3 border-b border-element-primary px-6 py-3">
+          {scenesLayoutSwitcher}
           <div className="flex flex-1 items-center justify-end gap-3">
             {isLocalProject && (
               <SheetRenderModelDropdown
                 sheetRenderModel={storyboardModel.renderModel}
-                isDisabled={storyboardModel.isSavingRenderModel || isRunActive}
+                isDisabled={storyboardModel.isSavingRenderModel}
                 onChange={storyboardModel.setRenderModel}
                 isLocalProject
                 includeCloudModels={storyboardModel.canUseCloudModels}
@@ -769,110 +810,133 @@ export const ShotsTab: React.FC<Props> = ({
               generateStoryboardsButton
             )}
           </div>
-        )}
-        {isVideoViewSelected && (
-          <div className="flex flex-1 items-center justify-end gap-3">
-            {cutShotsInActiveScript.length > 0 && (
-              <Text variant="xs" color="glyph-secondary">
-                {t("script_project.cut_membership_count.label", {
-                  count: shotsInCutCount,
-                  total: cutShotsInActiveScript.length
-                })}
-              </Text>
-            )}
-            {blockedShotCount > 0 && (
-              <Text variant="xs" color="glyph-error">
-                {t("script_project.dry_run_blocked.label", {
-                  count: blockedShotCount
-                })}
-              </Text>
-            )}
-            {renderInProgressShotCount > 0 && (
-              <Text variant="xs" color="glyph-tertiary">
-                {t("script_project.dry_run_render_in_progress.label", {
-                  count: renderInProgressShotCount
-                })}
-              </Text>
-            )}
-            {unchangedShotCount > 0 && (
-              <Text variant="xs" color="glyph-tertiary">
-                {t("script_project.dry_run_skipped.label", {
-                  count: unchangedShotCount
-                })}
-              </Text>
-            )}
-            {sequentialShotCount > 0 && (
-              <Checkbox
-                inputId="script-project-suspend-sequential"
-                isChecked={isSequentialSuspendedForRun}
-                onChange={() =>
-                  setIsSequentialSuspendedForRun(!isSequentialSuspendedForRun)
-                }
-                label={t("script_project.suspend_sequential_for_run.label", {
-                  count: sequentialShotCount
-                })}
+        </div>
+      )}
+      {isVideoViewSelected && (
+        <TabToolbarWithCollapsibleSettings
+          container={tabToolbarContainer}
+          settingsAriaLabel={t(
+            "script_project.scenes_settings_button.ariaLabel"
+          )}
+          settingsTestId="script-project-scenes-settings"
+          settings={
+            <>
+              {scenesLayoutSwitcher}
+              {isLocalProject && (
+                <LocalH3StepsDropdown
+                  steps={
+                    usesConfiguredSpeedup ? "model_settings" : localH3Speedup
+                  }
+                  configuredFilename={configuredSpeedup?.filename}
+                  isDisabled={areShotsTabProjectSettingsLocked}
+                  isStepLoraInstalled={
+                    localH3StepLoraInstallState.isStepLoraInstalled
+                  }
+                  onChange={setLocalH3Speedup}
+                />
+              )}
+              {project && !isLocalProject && (
+                <>
+                  <ShotRenderEngineDropdown
+                    shotEngine={shotEngine}
+                    isDisabled={areShotsTabProjectSettingsLocked}
+                    onChange={setShotRenderEngine}
+                    testId="script-project-shot-engine"
+                  />
+                  {isRunmuxSafeModeToggleShown && (
+                    <RunmuxSafeModeCheckbox
+                      isRunmuxSafeModeEnabled={isRunmuxSafeModeEnabled}
+                      isDisabled={areShotsTabProjectSettingsLocked}
+                      onChange={setRunmuxSafeModeEnabled}
+                    />
+                  )}
+                  {isRunmuxSafeModeLockedOnShown && (
+                    <RunmuxSafeModeLockedOnCheckbox
+                      isDisabled={areShotsTabProjectSettingsLocked}
+                    />
+                  )}
+                </>
+              )}
+              <ProjectOutputSizeControls
+                outputSize={outputSize}
+                isAspectRatioHidden
+                selectableResolutionIds={selectableResolutionIds}
+                isDisabled={areShotsTabProjectSettingsLocked}
+                onChange={setOutputSize}
               />
-            )}
-            {isLocalProject && (
-              <LocalH3StepsDropdown
-                steps={
-                  usesConfiguredSpeedup ? "model_settings" : localH3Speedup
+              {cutShotsInActiveScript.length > 0 && (
+                <Text variant="xs" color="glyph-secondary">
+                  {t("script_project.cut_membership_count.label", {
+                    count: shotsInCutCount,
+                    total: cutShotsInActiveScript.length
+                  })}
+                </Text>
+              )}
+              {blockedShotCount > 0 && (
+                <Text variant="xs" color="glyph-error">
+                  {t("script_project.dry_run_blocked.label", {
+                    count: blockedShotCount
+                  })}
+                </Text>
+              )}
+              {renderInProgressShotCount > 0 && (
+                <Text variant="xs" color="glyph-tertiary">
+                  {t("script_project.dry_run_render_in_progress.label", {
+                    count: renderInProgressShotCount
+                  })}
+                </Text>
+              )}
+              {unchangedShotCount > 0 && (
+                <Text variant="xs" color="glyph-tertiary">
+                  {t("script_project.dry_run_skipped.label", {
+                    count: unchangedShotCount
+                  })}
+                </Text>
+              )}
+              {sequentialShotCount > 0 && (
+                <Checkbox
+                  inputId="script-project-suspend-sequential"
+                  isChecked={isSequentialSuspendedForRun}
+                  disabled={areShotsTabProjectSettingsLocked}
+                  onChange={() =>
+                    setIsSequentialSuspendedForRun(!isSequentialSuspendedForRun)
+                  }
+                  label={t("script_project.suspend_sequential_for_run.label", {
+                    count: sequentialShotCount
+                  })}
+                />
+              )}
+            </>
+          }
+          actions={
+            <>
+              <NothingToGenerateReason
+                reason={
+                  isEverySceneUpToDate
+                    ? t("script_project.toolbar_nothing_to_generate.noChanges")
+                    : undefined
                 }
-                configuredFilename={configuredSpeedup?.filename}
-                isDisabled={
-                  isGeneratingShots || isRunActive || isSavingOutputSize
+                isPending={isGeneratingShots}
+                isPriceLoading={
+                  isDryRunFetching || isSavingShotsTabProjectSettings
                 }
-                isStepLoraInstalled={
-                  localH3StepLoraInstallState.isStepLoraInstalled
-                }
-                onChange={setLocalH3Speedup}
+                testId="script-project-generate-shots"
               />
-            )}
-            {!isLocalProject && (
-              <ShotRenderSpeedSwitch
-                shotEngine={shotEngine}
-                isDisabled={
-                  isGeneratingShots || isRunActive || isSavingShotRenderEngine
-                }
-                onChange={setShotRenderEngine}
-              />
-            )}
-            <ProjectOutputSizeControls
-              outputSize={outputSize}
-              isAspectRatioHidden
-              isDisabled={
-                isSavingOutputSize || isGeneratingShots || isRunActive
-              }
-              onChange={setOutputSize}
-            />
-            <NothingToGenerateReason
-              reason={
-                isEverySceneUpToDate
-                  ? t("script_project.toolbar_nothing_to_generate.noChanges")
-                  : undefined
-              }
-              isPending={isGeneratingShots || isRunActive}
-              isPriceLoading={
-                isDryRunFetching ||
-                isSavingShotRenderEngine ||
-                isSavingOutputSize
-              }
-              testId="script-project-generate-shots"
-            />
-            {!localReady ? (
-              <LaunchComfyOrSetupMagoStudioButton
-                setupMessage={t(
-                  "localSetup.localRenderBlocked.setupUnfinished"
-                )}
-                requiredLocalInstall={MINIMAL_MODEL_GROUP_INSTALL}
-                lockedRenderButton={generateShotsButton}
-              />
-            ) : (
-              generateShotsButton
-            )}
-          </div>
-        )}
-      </div>
+              {!localReady ? (
+                <LaunchComfyOrSetupMagoStudioButton
+                  setupMessage={t(
+                    "localSetup.localRenderBlocked.setupUnfinished"
+                  )}
+                  requiredLocalInstall={MINIMAL_MODEL_GROUP_INSTALL}
+                  lockedRenderButton={generateShotsButton}
+                />
+              ) : (
+                generateShotsButton
+              )}
+            </>
+          }
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-6">
         <EarlierScriptVersionToggle
@@ -998,6 +1062,9 @@ export const ShotsTab: React.FC<Props> = ({
                       }}
                     >
                       <ShotRow
+                        doesShotNeedVoices={revoiceTimelineIds.has(
+                          shot.timeline_id
+                        )}
                         onSaveHeading={(heading) =>
                           editShot({
                             projectId,
@@ -1009,7 +1076,7 @@ export const ShotsTab: React.FC<Props> = ({
                         onReuseVersionSettings={(version) => {
                           const restored = buildVersionSettingsRestore(
                             version,
-                            tokenByAssetId
+                            groupsByAssetId
                           );
                           if (!restored) {
                             showToast({
@@ -1082,7 +1149,9 @@ export const ShotsTab: React.FC<Props> = ({
                           editingShotRequest?.isShotLocked !== undefined &&
                           editingShotRequest.timelineId === shot.timeline_id
                         }
-                        isRenderDisabled={!canRender}
+                        isRenderDisabled={
+                          !canRender || isSavingShotsTabProjectSettings
+                        }
                         onPinVersion={(assetId) =>
                           pinShot({
                             projectId,

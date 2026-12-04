@@ -15,15 +15,12 @@ import { useIsOnboardingActive } from "@domains/onboarding/useIsOnboardingActive
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
 import { useIsUnlimitedModeActive } from "@domains/payment/useIsUnlimitedModeActive";
 import { useOpenNewUsersPaywall } from "@domains/payment/useOpenNewUsersPaywall";
-import { useRelaxedLimitState } from "@domains/payment/useRelaxedLimitState";
-import { isModelAllowedInRelaxedMode } from "@domains/payment/utils/isModelAllowedInRelaxedMode";
 import { isSubscriptionKnownToLackAccess } from "@domains/payment/utils/isSubscriptionKnownToLackAccess";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useAdjustedFrameRange } from "@domains/renders/useAdjustedFrameRange";
 import { useBlockRenderWhileLocalSetupRuns } from "@domains/renders/useBlockRenderWhileLocalSetupRuns";
 import { useRefreshRendersInProgress } from "@domains/renders/useRefreshRendersInProgress";
 import { useRenderDurationLimits } from "@domains/renders/useRenderDurationLimits";
-import { useRendersInProgress } from "@domains/renders/useRendersInProgress";
 import { useRenderSubmissionState } from "@domains/renders/useRenderSubmissionState";
 import { isShotCroppedSectionOfInputVideo } from "@domains/renders/utils/cropRect";
 import {
@@ -42,8 +39,6 @@ import { useMockTrackDuringGeneration } from "@domains/track/useMockTrackDuringG
 import { useFpsForShot } from "@domains/videoPlayer/useFpsForShot";
 import { useFloating } from "@floating-ui/react";
 import { PaymentAlertAddCredits } from "@home/components/PaymentAlertAddCredits";
-import { PaymentUnlimitedAlert } from "@home/components/PaymentUnlimitedAlert";
-import { useRelaxedAllowedModels } from "@hooks/payment/useRelaxedAllowedModels";
 import { useFloatingRefCallbacks } from "@hooks/useFloatingRefCallbacks";
 import { useTimeoutAlert } from "@hooks/useTimeoutAlert";
 import { VideoEngine, VideoSettings } from "@models/video/types";
@@ -75,21 +70,15 @@ import { useSubmitVideoRender } from "./hooks/useSubmitVideoRender";
 
 export const RenderBottom: React.FC = () => {
   const { t } = useTranslation();
-  const {
-    subscription,
-    isModeToggleAvailable,
-    doesSubscriptionGrantAccess,
-    isLoading: isSubscriptionLoading
-  } = useCurrentSubscription();
+  const { doesSubscriptionGrantAccess, isLoading: isSubscriptionLoading } =
+    useCurrentSubscription();
   const openNewUsersPaywall = useOpenNewUsersPaywall();
   const isPaywallEligible = isSubscriptionKnownToLackAccess({
     isSubscriptionLoading,
     doesSubscriptionGrantAccess
   });
-  const relaxedAllowedModels = useRelaxedAllowedModels();
   const { refreshRendersInProgressIfNeeded } = useRefreshRendersInProgress();
   const { isUnlimitedModeActive } = useIsUnlimitedModeActive();
-  const { activeLimit, resetAtSeconds, isRateLimited } = useRelaxedLimitState();
   const shotMaxFrames = useShotMaxFrames();
   const isOnboardingActive = useIsOnboardingActive();
   const {
@@ -147,28 +136,10 @@ export const RenderBottom: React.FC = () => {
   const queryClient = useQueryClient();
   const { showToast, showHintToast } = useToast();
   const setSelectedTrackIds = useSetSelectedTrackIds();
-  const { data: rendersInProgressData } = useRendersInProgress();
 
   const [disabledMessage, setDisabledMessage] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const buttonsContainerRef = useRef<HTMLDivElement | null>(null);
-
-  const unlimitedCurrentGenerationCount =
-    rendersInProgressData?.unlimited?.video || 0;
-  const simultaneousVideoRendersLimit =
-    subscription?.features?.simultaneous_video_renders || 0;
-
-  const shouldShowUnlimitedAlert = useTimeoutAlert({
-    alertKey: "unlimitedAlertDismissedTime",
-    timeoutMs: FIVE_MINUTES_IN_MS,
-    shouldShowCondition:
-      isUnlimitedModeActive &&
-      unlimitedCurrentGenerationCount >= simultaneousVideoRendersLimit
-  });
-
-  const isModelNotAllowedInMode =
-    isUnlimitedModeActive &&
-    !isModelAllowedInRelaxedMode(relaxedAllowedModels, selectedModel.name);
 
   const fullClipRange: [number, number] = [0, shotMaxFrames];
 
@@ -439,31 +410,11 @@ export const RenderBottom: React.FC = () => {
 
   return (
     <div className="relative h-fit w-full shrink-0 border-t border-glyph-invert-main bg-surface-secondary-opacity-90">
-      {isRateLimited && (
-        <PaymentUnlimitedAlert
-          floatingStyles={floatingStyles}
-          ref={setFloatingElement}
-          variant="panel"
-          reason={activeLimit ?? undefined}
-          resetAtSeconds={resetAtSeconds}
-        />
-      )}
-
-      {!isRateLimited && shouldShowUnlimitedAlert && (
-        <PaymentUnlimitedAlert
-          floatingStyles={floatingStyles}
-          ref={setFloatingElement}
-          variant="panel"
-          limit={simultaneousVideoRendersLimit}
-        />
-      )}
-
-      {!isRateLimited && shouldShowAddCreditsAlert && (
+      {shouldShowAddCreditsAlert && (
         <PaymentAlertAddCredits
           floatingStyles={floatingStyles}
           ref={setFloatingElement}
           variant="panel"
-          isUnlimitedAvailable={isModeToggleAvailable}
         />
       )}
 
@@ -471,16 +422,6 @@ export const RenderBottom: React.FC = () => {
         <div className="w-full p-3 pb-1">
           <Alert alertVariant="warning" canClose={false}>
             {selectedComfyModelWarning}
-          </Alert>
-        </div>
-      )}
-
-      {!isRateLimited && isModelNotAllowedInMode && (
-        <div className="w-full p-3 pb-1">
-          <Alert alertVariant="warning" canClose={false}>
-            {t(
-              "notifications.payment_flow_relaxed_mode_model_restriction.description"
-            )}
           </Alert>
         </div>
       )}

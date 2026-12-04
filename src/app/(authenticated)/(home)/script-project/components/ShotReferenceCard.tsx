@@ -6,7 +6,6 @@ import { toDesktopCloudStorageUrl } from "@domains/asset/utils/toDesktopCloudSto
 import { SheetImageUrls } from "@domains/scriptProject/utils/buildSheetImageUrlIndex";
 import { ShotReferenceChip } from "@domains/scriptProject/utils/buildShotReferenceChips";
 import { cn } from "@utils";
-import { Button as AriaButton } from "react-aria-components/Button";
 import { useTranslation } from "react-i18next";
 import { useIntersectionObserver } from "usehooks-ts";
 
@@ -64,22 +63,17 @@ export const ShotReferenceCard: React.FC<Props> = ({
         }
         name={referenceName}
         alt={chip.name}
+        zoomOnImageClick={{
+          ariaLabel: t("script_project.zoom_reference_button.ariaLabel", {
+            name: chip.name
+          }),
+          testId: `shot-zoom-reference-${chip.token}`
+        }}
         classNames={{
           root: "h-full w-full rounded border-transparent hover:border-transparent",
           controlsContainer: "hidden"
         }}
-      >
-        {(openZoom) => (
-          <AriaButton
-            aria-label={t("script_project.zoom_reference_button.ariaLabel", {
-              name: chip.name
-            })}
-            onPress={openZoom}
-            className="absolute inset-0 cursor-zoom-in outline-hidden"
-            data-testid={`shot-zoom-reference-${chip.token}`}
-          />
-        )}
-      </ImageThumbnail>
+      />
 
       {hasVoice && (
         <div

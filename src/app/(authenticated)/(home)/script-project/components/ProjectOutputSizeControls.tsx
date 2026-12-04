@@ -2,7 +2,6 @@ import { Dropdown } from "@components/Dropdown";
 import { Text } from "@components/Text";
 import {
   SCRIPT_PROJECT_ASPECT_RATIOS,
-  SCRIPT_PROJECT_RESOLUTIONS,
   ScriptProjectAspectRatioId,
   ScriptProjectResolutionId
 } from "@domains/scriptProject/constants";
@@ -10,6 +9,7 @@ import {
   buildOutputSize,
   matchOutputSize
 } from "@domains/scriptProject/utils/buildOutputSize";
+import { findNearestSelectableResolutionId } from "@domains/scriptProject/utils/findNearestSelectableResolutionId";
 import { useTranslation } from "react-i18next";
 
 type Props = {
@@ -18,19 +18,33 @@ type Props = {
   onChange: (outputSize: [number, number]) => void;
   isAspectRatioHidden?: boolean;
   isResolutionHidden?: boolean;
+  selectableResolutionIds?: [
+    ScriptProjectResolutionId,
+    ...ScriptProjectResolutionId[]
+  ];
 };
+
+const DEFAULT_RESOLUTIONS: NonNullable<Props["selectableResolutionIds"]> = [
+  "480p",
+  "720p",
+  "1080p"
+];
 
 export const ProjectOutputSizeControls: React.FC<Props> = ({
   outputSize,
   isDisabled,
   onChange,
   isAspectRatioHidden = false,
-  isResolutionHidden = false
+  isResolutionHidden = false,
+  selectableResolutionIds
 }) => {
   const { t } = useTranslation();
   const { aspectRatioId, resolutionId } = matchOutputSize(outputSize);
-  const offeredResolutionId: ScriptProjectResolutionId =
-    resolutionId === "768p" ? "720p" : resolutionId;
+  const resolutions = selectableResolutionIds ?? DEFAULT_RESOLUTIONS;
+  const offeredResolutionId = findNearestSelectableResolutionId({
+    resolutionId,
+    selectableResolutionIds: resolutions
+  });
 
   return (
     <div className="flex flex-wrap items-end gap-3">
@@ -67,11 +81,9 @@ export const ProjectOutputSizeControls: React.FC<Props> = ({
             aria-label={t("script_project.resolution_input.label")}
             isDisabled={isDisabled}
             selectedKey={offeredResolutionId}
-            items={SCRIPT_PROJECT_RESOLUTIONS.filter(
-              (resolution) => resolution.id !== "768p"
-            ).map((resolution) => ({
-              key: resolution.id,
-              label: resolution.id
+            items={resolutions.map((id) => ({
+              key: id,
+              label: id
             }))}
             onSelectionChange={(key) =>
               onChange(
@@ -81,7 +93,7 @@ export const ProjectOutputSizeControls: React.FC<Props> = ({
                 )
               )
             }
-            className="w-28"
+            className={selectableResolutionIds ? "w-23" : "w-28"}
             data-testid="script-project-resolution"
           />
         </label>

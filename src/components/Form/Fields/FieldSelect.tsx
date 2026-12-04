@@ -3,7 +3,7 @@ import {
   DropdownWithLabelInsideProps
 } from "@components/DropdownWithLabelInside";
 import { useCallback } from "react";
-import { useFormContext, useWatch } from "react-hook-form";
+import { useFormContext, useFormState, useWatch } from "react-hook-form";
 
 import { DropdownItem, DropdownType } from "../../Dropdown";
 
@@ -18,10 +18,8 @@ export function FieldSelect<T extends DropdownItem, M extends DropdownType>(
   props: FieldSelectProps<T, M>
 ) {
   const { name, isDisabled, onChange: propsOnChange, ...rest } = props;
-  const {
-    setValue,
-    formState: { errors, isValidating }
-  } = useFormContext();
+  const { setValue } = useFormContext();
+  const { errors, isValidating } = useFormState({ name });
   const value = useWatch({ name });
 
   const handleChange = useCallback(

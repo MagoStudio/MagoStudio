@@ -1,11 +1,12 @@
+import { MAX_LOCAL_IMAGE_EDIT_INPUTS } from "../../shared/localImageEditInputs";
 // Workflow graph adapted from Comfy Org's official Qwen Image Edit 2511
 // template (MIT). See NOTICE.md.
 import type { ComfyGraph } from "../comfy/comfyGraph";
 
 export const QWEN_IMAGE_EDIT_OUTPUT_NODE_ID = "9";
-
-const REFERENCE_IMAGE_NODE_IDS = ["41", "83", "84"] as const;
-export const MAX_QWEN_IMAGE_EDIT_REFERENCES = REFERENCE_IMAGE_NODE_IDS.length;
+const REFERENCE_IMAGE_NODE_IDS = ["41", "83", "84"] as const satisfies {
+  length: typeof MAX_LOCAL_IMAGE_EDIT_INPUTS;
+};
 
 export type QwenImageEditModelSetup = {
   unetLoader: "UNETLoader" | "UnetLoaderGGUF";
@@ -30,7 +31,7 @@ export const buildQwenImageEditGraph = ({
 }): ComfyGraph => {
   const usedReferenceImages = referenceImages.slice(
     0,
-    MAX_QWEN_IMAGE_EDIT_REFERENCES
+    MAX_LOCAL_IMAGE_EDIT_INPUTS
   );
   const graph: ComfyGraph = {
     "161": {

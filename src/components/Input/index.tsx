@@ -15,7 +15,13 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 }
 
 const severityClasses: Record<string, string> = {
-  error: "text-glyph-error hover:text-glyph-error-hover"
+  error:
+    "border-glyph-error hover:border-glyph-error focus-visible:border-glyph-error"
+};
+
+const severityLabelInsideClasses: Record<string, string> = {
+  error:
+    "border-glyph-error has-[input:hover]:border-glyph-error has-[input:focus-visible]:border-glyph-error"
 };
 
 const textAlignClasses: Record<string, string> = {
@@ -114,9 +120,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         <div
           className={cn(
             "flex h-8 min-w-0 items-center gap-1.5 rounded border border-element-primary bg-element-primary py-1.5 pr-0.5 pl-2",
-            "has-[input:hover]:border-glyph-action-main has-[input:focus-visible]:border-glyph-action-main",
+            "has-[input:hover]:border-glyph-stroke-2 has-[input:focus-visible]:border-glyph-stroke-2",
             disabled &&
               "pointer-events-none select-none has-[input:hover]:border-element-primary",
+            severity && severityLabelInsideClasses[severity],
             className
           )}
         >
@@ -139,7 +146,6 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               "focus-visible:text-glyph-primary focus-visible:outline-hidden",
               "hover:text-glyph-primary",
               disabled && "text-glyph-disabled placeholder:text-glyph-disabled",
-              severity && severityClasses[severity],
               textAlignClasses[textAlign]
             )}
             ref={ref}
@@ -163,9 +169,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           className={cn(
             numberAppearanceClassName,
             "relative flex items-center pl-2 py-1 h-8 min-w-0 w-full rounded border border-element-primary bg-element-primary font-normal text-glyph-secondary text-md",
-            endButton ? "pr-10" : "pr-2.5",
-            "focus-visible:outline-hidden focus-visible:border-glyph-action-main focus-visible:text-glyph-primary",
-            "hover:border-glyph-action-main hover:text-glyph-primary",
+            endButton ? "pr-10" : endIcon ? "pr-8" : "pr-2.5",
+            "focus-visible:outline-hidden focus-visible:border-glyph-stroke-2 focus-visible:text-glyph-primary",
+            "hover:border-glyph-stroke-2 hover:text-glyph-primary",
             disabled &&
               "text-glyph-disabled bg-element-primary pointer-events-none select-none placeholder:text-glyph-disabled placeholder:select-none",
             disabled &&

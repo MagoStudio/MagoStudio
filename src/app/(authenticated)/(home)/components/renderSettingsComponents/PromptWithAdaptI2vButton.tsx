@@ -2,7 +2,6 @@ import { useAdaptableI2vPrompt } from "@domains/prompt/useAdaptableI2vPrompt";
 import { buildAdaptPromptReferenceAssetIds } from "@domains/prompt/utils/buildAdaptPromptReferenceAssetIds";
 import { useSourceVideoAssetId } from "@domains/track/useSourceVideoAssetId";
 import { referenceFrameAssetIdsFromSources } from "@models/video/referenceFrameAssetIdsFromSources";
-import { VideoEngine } from "@models/video/types";
 import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
 import { useAtomValue } from "jotai";
 
@@ -12,8 +11,9 @@ import { PromptWithRewriteButton } from "./PromptWithRewriteButton";
 export const PromptWithAdaptI2vButton: React.FC<
   RenderSettingComponentProps<string | undefined>
 > = (props) => {
-  const { sourcesAtom } = useRenderSettingsAtoms();
+  const { sourcesAtom, selectedModelAtom } = useRenderSettingsAtoms();
   const sources = useAtomValue(sourcesAtom);
+  const selectedModel = useAtomValue(selectedModelAtom);
   const sourceVideoAssetId = useSourceVideoAssetId();
   const isVideoReferenceEnabled =
     props.allValues?.use_video_reference !== false;
@@ -30,7 +30,7 @@ export const PromptWithAdaptI2vButton: React.FC<
       value: props.value,
       onChange: props.setValue,
       referenceAssetIds,
-      engine: props.allValues?.mago_engine as VideoEngine
+      engine: selectedModel.name
     });
 
   return (

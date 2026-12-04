@@ -1,6 +1,6 @@
 import { Img2ImgType } from "../schemas";
 
-import { gptImage2Adapter } from "./gptImage2.adapter";
+import { gptImage26Adapter } from "./gptImage26.adapter";
 import { nanobanana2Adapter } from "./nanobanana2.adapter";
 import { nanobananaProAdapter } from "./nanobananaPro.adapter";
 import { qwenAdapter } from "./qwen.adapter";
@@ -12,7 +12,7 @@ export const modelAdapters = {
   nanobanana_2: nanobanana2Adapter,
   nanobanana_pro: nanobananaProAdapter,
   qwen: qwenAdapter,
-  gpt_image_2: gptImage2Adapter
+  gpt_image_2_6: gptImage26Adapter
 } satisfies {
   [M in Img2ImgType["model"]]: ModelAdapter<Extract<Img2ImgType, { model: M }>>;
 };

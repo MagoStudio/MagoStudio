@@ -8,6 +8,7 @@ const DEFAULT_OFFSET_PX = 10;
 
 interface PopoverProps {
   children: React.ReactNode;
+  "aria-label"?: string;
   placement?: "top" | "bottom" | "left" | "right" | "start" | "end";
   offset?: number;
   className?: string;
@@ -35,6 +36,7 @@ const arrowVariants = {
 
 export function Popover({
   children,
+  "aria-label": ariaLabel,
   placement = "top",
   offset: offsetPx = DEFAULT_OFFSET_PX,
   className,
@@ -77,7 +79,10 @@ export function Popover({
           <path d="M0 0L4.93934 4.93934C5.52513 5.52513 6.47487 5.52513 7.06066 4.93934L12 0" />
         </svg>
       </OverlayArrow>
-      <Dialog className="min-h-0 max-h-[calc(100vh-2rem)] overflow-x-hidden overflow-y-auto scrollbar-custom p-3 text-sm leading-5 outline-none whitespace-pre-line">
+      <Dialog
+        aria-label={ariaLabel}
+        className="min-h-0 max-h-[calc(100vh-2rem)] overflow-x-hidden overflow-y-auto scrollbar-custom p-3 text-sm leading-5 outline-none whitespace-pre-line"
+      >
         {children}
       </Dialog>
     </AriaPopover>

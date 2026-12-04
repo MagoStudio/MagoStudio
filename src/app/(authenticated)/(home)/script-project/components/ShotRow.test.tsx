@@ -37,14 +37,14 @@ const shot = ProjectStateSchema.parse({
       sequence_id: 1,
       video_prompt: "Original",
       dialogue: [],
-      tags: { characters: ["HERO"], environments: [], props: [] },
+      tags: { characters: ["HERO"], environments: [], props: [], crowds: [] },
       references: { characters: [{ token: "HERO", asset_id: "hero-image" }] }
     }
   ]
 }).shots[0]!;
 const shotWithoutReferences = {
   ...shot,
-  tags: { characters: [], environments: [], props: [] },
+  tags: { characters: [], environments: [], props: [], crowds: [] },
   references: {}
 };
 const shotWithTaggedReferenceWithoutImage = {
@@ -76,6 +76,7 @@ const setup = ({
   sceneStoryboard,
   cutShotUnderTest,
   hasShotChangedSinceRender = true,
+  doesShotNeedVoices = false,
   changedPaths,
   untaggedSpeakers = []
 }: {
@@ -90,6 +91,7 @@ const setup = ({
   sceneStoryboard?: SceneStoryboardView;
   cutShotUnderTest?: CutShot;
   hasShotChangedSinceRender?: boolean;
+  doesShotNeedVoices?: boolean;
   changedPaths?: string[];
   untaggedSpeakers?: UntaggedSpeaker[];
 } = {}) => {
@@ -148,6 +150,7 @@ const setup = ({
       onToggleLocked={onToggleLocked}
       dragHandle={null}
       isBusy={isRowBusy}
+      doesShotNeedVoices={doesShotNeedVoices}
       isLockPending={false}
       isRenderDisabled={isRenderDisabled}
     />
@@ -227,6 +230,53 @@ describe("scene shot table", () => {
     );
   });
 });
+describe("regenerating only a scene's voices", () => {
+  const renderedCut = ProjectCutSchema.parse({
+    project_id: "project",
+    shots: [
+      {
+        timeline_id: shot.timeline_id,
+        shot_index: 1,
+        sequence_id: 1,
+        asset_id: "render-1",
+        versions: [
+          {
+            layer_id: "l1",
+            asset_id: "render-1",
+            ready: true,
+            status: "finished",
+            url: null,
+            poster_url: null
+          }
+        ]
+      }
+    ]
+  }).shots[0]!;
+
+  it("offers Regenerate voices when nothing changed but the voices did", () => {
+    const screen = setup({
+      cutShotUnderTest: renderedCut,
+      hasShotChangedSinceRender: false,
+      doesShotNeedVoices: true
+    });
+    const button = screen.getByTestId("shot-rerender-1");
+    expect(button.textContent).toContain("Regenerate voices");
+    expect(screen.queryByTestId("shot-generate-no-changes-1")).toBeNull();
+    fireEvent.click(button);
+    expect(screen.onRetryRender).toHaveBeenCalled();
+  });
+
+  it("keeps Generate when the scene has its own changes to render", () => {
+    const screen = setup({
+      cutShotUnderTest: renderedCut,
+      doesShotNeedVoices: true
+    });
+    expect(screen.getByTestId("shot-rerender-1").textContent).not.toContain(
+      "Regenerate voices"
+    );
+  });
+});
+
 describe("Storyboard and Video views", () => {
   it("shows the storyboard and Generate storyboard in the Storyboard view, without the video controls", () => {
     const screen = setup({ scenesView: "storyboard" });
@@ -340,9 +390,9 @@ describe("scene storyboard from the backend", () => {
 
     const videoScreen = setup({ sceneStoryboard });
     expect(
-      videoScreen.getByTestId("shot-video-without-stale-storyboard-1")
-    ).toBeTruthy();
-    expect(videoScreen.queryByTestId("shot-storyboard-reference-1")).toBeNull();
+      videoScreen.queryByTestId("shot-video-without-stale-storyboard-1")
+    ).toBeNull();
+    expect(videoScreen.getByTestId("shot-storyboard-reference-1")).toBeTruthy();
   });
 
   it("hints at a failed last attempt while the earlier version stays in use", () => {
@@ -395,7 +445,10 @@ describe("scene storyboard from the backend", () => {
   it("shows a failed storyboard as failed on its card, not as missing", () => {
     const screen = setup({
       scenesView: "storyboard",
-      sceneStoryboard: backendStoryboard({ status: "failed", version_count: 1 })
+      sceneStoryboard: backendStoryboard({
+        status: "failed",
+        version_count: 1
+      })
     });
     expect(screen.getByTestId("shot-storyboard-version-1-failed")).toBeTruthy();
   });

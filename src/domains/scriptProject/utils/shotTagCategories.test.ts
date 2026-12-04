@@ -10,7 +10,8 @@ import {
 const tags: ShotTags = {
   characters: ["sergeant", "medic"],
   environments: ["colony"],
-  props: []
+  props: [],
+  crowds: []
 };
 
 describe("getTagCategoryForSheetKind", () => {
@@ -18,6 +19,7 @@ describe("getTagCategoryForSheetKind", () => {
     expect(getTagCategoryForSheetKind("character")).toBe("characters");
     expect(getTagCategoryForSheetKind("environment")).toBe("environments");
     expect(getTagCategoryForSheetKind("prop")).toBe("props");
+    expect(getTagCategoryForSheetKind("crowd")).toBe("crowds");
   });
 
   it("is null for an entity the backend gave no kind, which cannot be tagged", () => {

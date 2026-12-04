@@ -2,6 +2,7 @@ import { useIsUnlimitedModeActive } from "@domains/payment/useIsUnlimitedModeAct
 import { useAddRender } from "@domains/renders/useAddRender";
 import { useBlockRenderWhileLocalSetupRuns } from "@domains/renders/useBlockRenderWhileLocalSetupRuns";
 import { useHandleRenderSubmitError } from "@domains/renders/useHandleRenderSubmitError";
+import { deriveFrameRangeFromDuration } from "@domains/renders/utils/deriveFrameRangeFromDuration";
 import { extractRenderErrorMessage } from "@domains/renders/utils/extractRenderErrorMessage";
 import { useQueue } from "@hooks/queue/useQueue";
 import { trackingUtils } from "@hooks/tracking/trackingUtils";
@@ -14,7 +15,6 @@ import { useTranslation } from "react-i18next";
 import { isComfyLocalVideoModel } from "@/platform/localVideoModels";
 import { queryKeys } from "@/queryKeys";
 
-import { deriveImageToVideoFrameRange } from "../utils/deriveImageToVideoFrameRange";
 import { getImageToVideoValidationErrorMessage } from "../utils/getImageToVideoValidationErrorMessage";
 
 interface SubmitImageToVideoRenderParams {
@@ -56,7 +56,7 @@ export const useSubmitImageToVideoRender = () => {
       return false;
     }
 
-    const frameRange = deriveImageToVideoFrameRange(durationInSeconds, fps);
+    const frameRange = deriveFrameRangeFromDuration(durationInSeconds, fps);
 
     try {
       const renderMode = isUnlimitedModeActive

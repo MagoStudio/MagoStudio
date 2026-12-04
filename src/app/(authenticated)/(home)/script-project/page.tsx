@@ -1,8 +1,6 @@
 "use client";
 
 import { ProjectDataWarning } from "@app/components/LibraryHealth";
-import { CircularProgress } from "@components/CircularProgress";
-import { Icon } from "@components/Icon";
 import { TabMenuRegular } from "@components/TabMenuRegular";
 import { Text } from "@components/Text";
 import { useProject } from "@domains/project/useProject";
@@ -11,7 +9,6 @@ import { SCRIPT_PROJECT_TAB_IDS } from "@domains/scriptProject/constants";
 import { useFailedShotTimelineIds } from "@domains/scriptProject/useFailedShotTimelineIds";
 import { useInProgressSheetTokens } from "@domains/scriptProject/useInProgressSheetTokens";
 import { useInProgressShotTimelineIds } from "@domains/scriptProject/useInProgressShotTimelineIds";
-import { useMigrateRetiredShotRenderEngine } from "@domains/scriptProject/useMigrateRetiredShotRenderEngine";
 import { useProjectScriptVersions } from "@domains/scriptProject/useProjectScriptVersions";
 import { useProjectState } from "@domains/scriptProject/useProjectState";
 import { useProjectTypeRedirect } from "@domains/scriptProject/useProjectTypeRedirect";
@@ -24,14 +21,19 @@ import { useSelectedScriptProjectTabId } from "@domains/scriptProject/useSelecte
 import { useSheetRenderModel } from "@domains/scriptProject/useSheetRenderModel";
 import { hasUsableScriptVersion } from "@domains/scriptProject/utils/hasUsableScriptVersion";
 import { isStoryboardSheetGroup } from "@domains/scriptProject/utils/isStoryboardSheetGroup";
-import { resolveRenderingShotTimelineIds } from "@domains/scriptProject/utils/resolveRenderingShotTimelineIds";
+import { resolveRenderingSheetTokens } from "@domains/scriptProject/utils/resolveRenderingSheetTokens";
+import { resolveShotRenderStates } from "@domains/scriptProject/utils/resolveShotRenderStates";
 import { withoutStoryboardSheetGroups } from "@domains/scriptProject/utils/withoutStoryboardSheetGroups";
 import { AssetsTab } from "@home/script-project/components/AssetsTab";
-import { ScriptProjectRunProgress } from "@home/script-project/components/ScriptProjectRunProgress";
 import { ScriptProjectStatsTooltip } from "@home/script-project/components/ScriptProjectStatsTooltip";
 import { ScriptTab } from "@home/script-project/components/ScriptTab";
 import { ShotsTab } from "@home/script-project/components/ShotsTab";
 import { TimelineTab } from "@home/script-project/components/TimelineTab";
+import {
+  TAB_LIST_SCROLLER_ATTRIBUTE,
+  TAB_ROW_ATTRIBUTE
+} from "@home/script-project/components/utils/scriptProjectTabRowAttributes";
+import { useState } from "react";
 import { TabPanel, Tabs } from "react-aria-components/Tabs";
 import { useTranslation } from "react-i18next";
 
@@ -60,16 +62,7 @@ export default function ScriptProjectPage() {
   const recoverableCastingRun = useRecoverableCastingRun(projectId ?? "");
   useProjectTypeRedirect(projectId, "script_to_shots");
 
-  const {
-    startRun,
-    isRunActive,
-    runOwnerTabId,
-    renderingSheetTokens,
-    renderingShotTimelineIds: renderingShotTimelineIdsFromRun,
-    runProgressPercent,
-    runStepsCompleted,
-    runStepsTotal
-  } = useScriptProjectRun(
+  const { startRun, isRunActive, activeRuns } = useScriptProjectRun(
     projectId ?? "",
     setSelectedTabId,
     recoverableCastingRun?.status === "PENDING" ||
@@ -81,29 +74,29 @@ export default function ScriptProjectPage() {
         }
       : null
   );
-  const isCloudScriptProject = project?.origin === "cloud";
-  useMigrateRetiredShotRenderEngine(
-    isCloudScriptProject ? projectId : undefined,
-    isRunActive
-  );
 
   /* The run this tab launched knows its own shots immediately; the backend knows every shot any
    * plan is still working on, including after a reload. A shot counts as rendering if either
    * says so. */
-  const inProgressShotTimelineIds = useInProgressShotTimelineIds(projectId);
   useRefreshScriptProjectRunOutputs(projectId);
-  const failedShotTimelineIds = useFailedShotTimelineIds(projectId);
-  const inProgressSheetTokens = useInProgressSheetTokens(projectId);
-  const renderingAssetTokens = new Set([
-    ...renderingSheetTokens,
-    ...inProgressSheetTokens
-  ]);
-  const renderingShotTimelineIds = resolveRenderingShotTimelineIds({
-    renderingShotTimelineIdsFromRun,
-    inProgressShotTimelineIds,
-    failedShotTimelineIds
+  const shotPlans = useInProgressShotTimelineIds(projectId);
+  const sheetPlans = useInProgressSheetTokens(projectId);
+  const renderingAssetTokens = resolveRenderingSheetTokens({
+    activeRuns,
+    inProgressSheetTokens: sheetPlans.inProgressSheetTokens,
+    planIdsReportingSheetTokens: sheetPlans.planIdsReportingSheetTokens
   });
+  const { renderingShotTimelineIds, failedShotTimelineIds } =
+    resolveShotRenderStates({
+      activeRuns,
+      planIdsTrackedByBackend: shotPlans.planIdsTrackedByBackend,
+      inProgressShotTimelineIds: shotPlans.inProgressShotTimelineIds,
+      failedShotTimelineIds: useFailedShotTimelineIds(projectId)
+    });
   useRefreshCutWhileShotsRender(projectId, renderingShotTimelineIds);
+
+  const [tabToolbarContainer, setTabToolbarContainer] =
+    useState<HTMLDivElement | null>(null);
 
   if (!projectId) {
     return (
@@ -123,6 +116,10 @@ export default function ScriptProjectPage() {
         : undefined
   });
 
+  const latestActiveRunFromScriptTab = activeRuns.findLast(
+    (run) => run.ownerTabId === SCRIPT_PROJECT_TAB_IDS.script
+  );
+
   const startSheetRunFromTab =
     (tabId: string) =>
     (planId: string, sheetTokens: string[] = []) =>
@@ -130,10 +127,18 @@ export default function ScriptProjectPage() {
 
   const startShotRunFromTab =
     (tabId: string) =>
-    (planId: string, shotTimelineIds: string[] = []) =>
-      startRun({ planId, ...runOwnedBy(tabId), shotTimelineIds });
+    (
+      planId: string,
+      shotTimelineIds: string[] = [],
+      followUpPlanIds: string[] = []
+    ) =>
+      startRun({
+        planId,
+        ...runOwnedBy(tabId),
+        shotTimelineIds,
+        followUpPlanIds
+      });
 
-  const runningTabIcon = <CircularProgress size="sm" color="glyph-secondary" />;
   /* A project with entities or shots is past casting whatever the version list says. Gating on
    * that list alone meant one unreadable response locked a finished project down to an empty
    * Script tab, with no way to reach the assets and renders it had already paid for. */
@@ -142,32 +147,16 @@ export default function ScriptProjectPage() {
     (projectState?.shots.length ?? 0) > 0;
   const isScriptSent = hasUsableScriptVersion(versionList);
   const areTabsAfterScriptLocked = !isScriptSent && !hasCastEntitiesOrShots;
-  const scriptLockedTabIcon = (
-    <Icon iconSet="16" iconName="lock" className="h-3.5 w-3.5" />
-  );
 
   const tabs = [
     {
       id: SCRIPT_PROJECT_TAB_IDS.script,
-      name: t("script_project.tab_script.label"),
-      tooltip: isScriptSent
-        ? t("script_project.script_locked.ariaLabel")
-        : undefined,
-      icon:
-        runOwnerTabId === SCRIPT_PROJECT_TAB_IDS.script
-          ? runningTabIcon
-          : isScriptSent
-            ? scriptLockedTabIcon
-            : undefined
+      name: t("script_project.tab_script.label")
     },
     {
       id: SCRIPT_PROJECT_TAB_IDS.assets,
       name: t("script_project.tab_assets.label"),
-      isDisabled: areTabsAfterScriptLocked,
-      icon:
-        runOwnerTabId === SCRIPT_PROJECT_TAB_IDS.assets
-          ? runningTabIcon
-          : undefined
+      isDisabled: areTabsAfterScriptLocked
     },
     {
       id: SCRIPT_PROJECT_TAB_IDS.storyboard,
@@ -177,11 +166,7 @@ export default function ScriptProjectPage() {
     {
       id: SCRIPT_PROJECT_TAB_IDS.shots,
       name: t("script_project.tab_shots.label"),
-      isDisabled: areTabsAfterScriptLocked,
-      icon:
-        runOwnerTabId === SCRIPT_PROJECT_TAB_IDS.shots
-          ? runningTabIcon
-          : undefined
+      isDisabled: areTabsAfterScriptLocked
     },
     {
       id: SCRIPT_PROJECT_TAB_IDS.timeline,
@@ -201,25 +186,29 @@ export default function ScriptProjectPage() {
         onSelectionChange={(key) => setSelectedTabId(String(key))}
         className="flex h-full min-h-0 flex-col"
       >
-        <TabMenuRegular
-          tabs={tabs}
-          className="gap-4 border-b border-element-primary px-6"
-          afterTabs={
+        <div
+          {...{ [TAB_ROW_ATTRIBUTE]: "" }}
+          className="flex items-stretch gap-4 border-b border-element-primary px-6 max-md:gap-1 max-md:px-1"
+        >
+          <div
+            {...{ [TAB_LIST_SCROLLER_ATTRIBUTE]: "" }}
+            className="flex min-w-0 items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <TabMenuRegular tabs={tabs} className="shrink-0 gap-1" />
+          </div>
+          <div className="flex items-center">
             <ScriptProjectStatsTooltip
               projectId={projectId}
               projectState={projectState}
               origin={project?.origin}
             />
-          }
-        />
-
-        {isRunActive && (
-          <ScriptProjectRunProgress
-            stepsCompleted={runStepsCompleted}
-            stepsTotal={runStepsTotal}
-            progressPercent={runProgressPercent}
+          </div>
+          <div
+            ref={setTabToolbarContainer}
+            className="flex shrink-0 grow items-center justify-end gap-3 py-2 max-md:gap-1"
+            data-testid="script-project-tab-toolbar"
           />
-        )}
+        </div>
 
         <TabPanel
           id={SCRIPT_PROJECT_TAB_IDS.script}
@@ -227,7 +216,12 @@ export default function ScriptProjectPage() {
         >
           <ScriptTab
             projectId={projectId}
+            tabToolbarContainer={tabToolbarContainer}
             isRunActive={isRunActive}
+            isRunFromThisTabActive={!!latestActiveRunFromScriptTab}
+            runCurrentStepToolName={
+              latestActiveRunFromScriptTab?.runCurrentStepToolName ?? null
+            }
             isScriptSent={isScriptSent}
             onRunStarted={startSheetRunFromTab(SCRIPT_PROJECT_TAB_IDS.script)}
           />
@@ -241,7 +235,6 @@ export default function ScriptProjectPage() {
               projectId={projectId}
               projectState={projectState}
               renderingSheetTokens={renderingAssetTokens}
-              isRunActive={isRunActive}
               canRender={canRenderSheets}
               onRunStarted={startSheetRunFromTab(SCRIPT_PROJECT_TAB_IDS.assets)}
             />
@@ -259,7 +252,6 @@ export default function ScriptProjectPage() {
               scenesView="storyboard"
               renderingShotTimelineIds={renderingShotTimelineIds}
               failedShotTimelineIds={failedShotTimelineIds}
-              isRunActive={isRunActive}
               canRender={canRender}
               onRunStarted={startShotRunFromTab(SCRIPT_PROJECT_TAB_IDS.shots)}
             />
@@ -275,9 +267,10 @@ export default function ScriptProjectPage() {
               projectState={projectState}
               storyboardSheetGroups={storyboardSheetGroups}
               scenesView="video"
+              tabToolbarContainer={tabToolbarContainer}
+              isRunActive={isRunActive}
               renderingShotTimelineIds={renderingShotTimelineIds}
               failedShotTimelineIds={failedShotTimelineIds}
-              isRunActive={isRunActive}
               canRender={canRender}
               onRunStarted={startShotRunFromTab(SCRIPT_PROJECT_TAB_IDS.shots)}
             />
@@ -287,7 +280,10 @@ export default function ScriptProjectPage() {
           id={SCRIPT_PROJECT_TAB_IDS.timeline}
           className="min-h-0 flex-1 outline-hidden"
         >
-          <TimelineTab projectId={projectId} />
+          <TimelineTab
+            projectId={projectId}
+            tabToolbarContainer={tabToolbarContainer}
+          />
         </TabPanel>
       </Tabs>
     </div>

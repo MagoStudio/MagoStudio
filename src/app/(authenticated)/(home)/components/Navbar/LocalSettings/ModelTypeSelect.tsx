@@ -15,6 +15,11 @@ import type {
 import { modelSetupStatus } from "./modelSetupStatus";
 import { SettingsStatusMark } from "./SettingsStatusMark";
 
+const modelsInDisplayOrder = [
+  ...LOCAL_MODEL_DEFINITIONS.filter((model) => model.id === "minimax"),
+  ...LOCAL_MODEL_DEFINITIONS.filter((model) => model.id !== "minimax")
+];
+
 export const ModelTypeSelect = ({
   value,
   onChange,
@@ -30,7 +35,7 @@ export const ModelTypeSelect = ({
   const portalContainer = useModalPortalContainer();
   // React Aria caches collection rows by item identity. Include live status in
   // the items instead of closing over snapshots with static definitions.
-  const items = LOCAL_MODEL_DEFINITIONS.map((definition) => ({
+  const items = modelsInDisplayOrder.map((definition) => ({
     ...definition,
     ready: modelSetupStatus(
       snapshots.find((item) => item?.model === definition.id)
