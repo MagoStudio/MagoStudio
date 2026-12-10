@@ -21,7 +21,7 @@
 [![Node](https://img.shields.io/badge/node-24.15-339933?logo=node.js&logoColor=white)](.nvmrc)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational)](https://github.com/MagoStudio/MagoStudio/releases/latest)
 
-https://github.com/user-attachments/assets/b85e4ffa-5d25-4cfa-be3e-74c8dd6f8a6c
+https://github.com/user-attachments/assets/fa134f93-4ae3-47da-bf0c-8e6206300838
 
 [Mago](https://mago.studio) AI 视频编辑器的本地优先桌面版。你的项目和视频都保存在你自己的电脑上。渲染通过 ComfyUI 在你自己的 GPU 上运行，登录后也可以在 Mago Cloud 中运行。
 

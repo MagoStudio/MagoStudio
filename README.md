@@ -21,7 +21,7 @@
 [![Node](https://img.shields.io/badge/node-24.15-339933?logo=node.js&logoColor=white)](.nvmrc)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational)](https://github.com/MagoStudio/MagoStudio/releases/latest)
 
-https://github.com/user-attachments/assets/b85e4ffa-5d25-4cfa-be3e-74c8dd6f8a6c
+https://github.com/user-attachments/assets/fa134f93-4ae3-47da-bf0c-8e6206300838
 
 The local-first desktop edition of the [Mago](https://mago.studio) AI video editor.
 Your projects and your videos stay on your machine. Renders run on your own GPU through
