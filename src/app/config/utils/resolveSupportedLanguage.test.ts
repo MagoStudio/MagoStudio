@@ -9,7 +9,10 @@ describe("resolveSupportedLanguage", () => {
     [["sv_SE"], "sv"],
     [["en-US", "sv-SE"], "en"],
     [["fr-FR", "sv-SE"], "sv"],
-    [["en-GB"], "en"]
+    [["en-GB"], "en"],
+    [["ru-RU"], "ru"],
+    [["ru"], "ru"],
+    [["fr-FR", "ru-RU"], "ru"]
   ])("maps %j to %s", (systemLanguages, expected) => {
     expect(resolveSupportedLanguage(systemLanguages)).toBe(expected);
   });
