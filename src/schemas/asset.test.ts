@@ -95,7 +95,9 @@ describe("AssetSchema data.data.sources.images unified role taxonomy", () => {
     "element_reference",
     "element_frontal",
     "motion_reference",
-    "style_reference"
+    "style_reference",
+    "first_frame",
+    "last_frame"
   ])("accepts a %s entry echoed back by the backend", (type) => {
     const result = AssetSchema.safeParse({
       ...baseAsset,

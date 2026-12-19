@@ -6,10 +6,12 @@ import {
   type LocalScriptProjectSnapshotInput
 } from "../../shared/contracts";
 import { DatabaseManager } from "../database/databaseManager";
+import { ProjectRepository } from "../database/projectRepository";
 import { ScriptProjectSnapshotRepository } from "../database/scriptProjectSnapshotRepository";
 import { LibrarySettings } from "../librarySettings";
 import { LocalScriptChatService } from "../scriptProjects/localScriptChatService";
 import { LocalScriptProjectService } from "../scriptProjects/localScriptProjectService";
+import { LocalStoryService } from "../scriptProjects/localStoryService";
 
 import { requireTrustedSender } from "./trustedSender";
 
@@ -65,12 +67,16 @@ const chatMessageInput = (value: unknown): LocalScriptChatMessageInput => {
 
 export const registerScriptProjectHandlers = ({
   repository,
+  projects,
+  describeStoryImage,
   service,
   chat,
   databaseManager,
   settings
 }: {
   repository: ScriptProjectSnapshotRepository;
+  projects: ProjectRepository;
+  describeStoryImage?: (id: string) => Promise<string | null>;
   service: LocalScriptProjectService;
   chat: LocalScriptChatService;
   databaseManager: DatabaseManager;
@@ -81,6 +87,26 @@ export const registerScriptProjectHandlers = ({
     await databaseManager.openIfClosed(await settings.getLibraryRoot());
   };
 
+  const stories = new LocalStoryService(
+    projects,
+    service,
+    (prompt, projectId) => service.completeStructuredText(projectId, prompt),
+    describeStoryImage
+  );
+  ipcMain.on(IPC_CHANNELS.storyCloudSheets, (event) => {
+    requireTrustedSender(event);
+    const sender = event.sender;
+    stories.attachCloudSheets((planId) => {
+      if (!sender.isDestroyed())
+        sender.send(IPC_CHANNELS.storyCloudSheets, planId);
+    });
+  });
+  ipcMain.handle(IPC_CHANNELS.scriptProjectsStory, async (event, input) => {
+    requireTrustedSender(event);
+    await ensureDatabase();
+    if (input?.action !== "list") requireString(input?.projectId, "projectId");
+    return stories.request(input);
+  });
   ipcMain.handle(
     IPC_CHANNELS.scriptProjectsCacheMedia,
     async (event, projectId: unknown, sourceUrl: unknown) => {

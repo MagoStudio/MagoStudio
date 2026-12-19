@@ -7,7 +7,8 @@ describe("findReferenceImageTagErrorInPrompt", () => {
     expect(
       findReferenceImageTagErrorInPrompt({
         prompt: "A fox runs through snow at dawn",
-        referenceImageAssetIds: []
+        referenceImageAssetIds: [],
+        maxReferenceImageCount: 9
       })
     ).toBeNull();
   });
@@ -16,7 +17,8 @@ describe("findReferenceImageTagErrorInPrompt", () => {
     expect(
       findReferenceImageTagErrorInPrompt({
         prompt: "A fox like @Image1 runs through snow",
-        referenceImageAssetIds: []
+        referenceImageAssetIds: [],
+        maxReferenceImageCount: 9
       })
     ).toEqual({
       translationKey: "generate_video_page.reference_images.tag_without_image",
@@ -28,7 +30,8 @@ describe("findReferenceImageTagErrorInPrompt", () => {
     expect(
       findReferenceImageTagErrorInPrompt({
         prompt: "@Image1 meets @image2",
-        referenceImageAssetIds: ["asset-1"]
+        referenceImageAssetIds: ["asset-1"],
+        maxReferenceImageCount: 9
       })
     ).toEqual({
       translationKey: "generate_video_page.reference_images.tag_without_image",
@@ -40,7 +43,8 @@ describe("findReferenceImageTagErrorInPrompt", () => {
     expect(
       findReferenceImageTagErrorInPrompt({
         prompt: "@Image1 in the snow",
-        referenceImageAssetIds: ["asset-1", "asset-2"]
+        referenceImageAssetIds: ["asset-1", "asset-2"],
+        maxReferenceImageCount: 9
       })
     ).toEqual({
       translationKey: "generate_video_page.reference_images.image_without_tag",
@@ -52,7 +56,8 @@ describe("findReferenceImageTagErrorInPrompt", () => {
     expect(
       findReferenceImageTagErrorInPrompt({
         prompt: "@Image1 meets @Image2",
-        referenceImageAssetIds: ["asset-1", "asset-2"]
+        referenceImageAssetIds: ["asset-1", "asset-2"],
+        maxReferenceImageCount: 9
       })
     ).toBeNull();
   });
@@ -62,7 +67,8 @@ describe("findReferenceImageTagErrorInPrompt", () => {
       expect(
         findReferenceImageTagErrorInPrompt({
           prompt: `@IMAGE${slot}`,
-          referenceImageAssetIds: ["asset-1"]
+          referenceImageAssetIds: ["asset-1"],
+          maxReferenceImageCount: 9
         })
       ).toEqual({
         translationKey: "generate_video_page.reference_images.tag_out_of_range",
@@ -70,4 +76,20 @@ describe("findReferenceImageTagErrorInPrompt", () => {
       });
     }
   );
+
+  it("accepts @Image10 when the model takes 50 images", () => {
+    expect(
+      findReferenceImageTagErrorInPrompt({
+        prompt: Array.from(
+          { length: 10 },
+          (_, index) => `@Image${index + 1}`
+        ).join(" "),
+        referenceImageAssetIds: Array.from(
+          { length: 10 },
+          (_, index) => `asset-${index + 1}`
+        ),
+        maxReferenceImageCount: 50
+      })
+    ).toBeNull();
+  });
 });

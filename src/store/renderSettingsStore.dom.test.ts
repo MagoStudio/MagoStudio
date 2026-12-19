@@ -1,4 +1,10 @@
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
+import { RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE } from "@domains/scriptProject/constants";
+import {
+  GENERATE_VIDEO_MODEL_DEFINITION_BY_MODEL,
+  GENERATE_VIDEO_MODELS
+} from "@home/generate-video/constants";
+import type { Tool } from "@hooks/tool/parseTool";
 import { replaceMultipleCharactersPreset } from "@models/preset/presets/replaceMultipleCharacters";
 import { RENDER_MODELS } from "@models/video/constants";
 import { extractDefaultVideoSettings } from "@models/video/extractDefaultVideoSettings";
@@ -25,12 +31,22 @@ vi.mock("@platform/identity", async (importOriginal) => ({
 }));
 
 vi.mock("@domains/project/useSelectedProjectId");
+
+const toolUnderTest = vi.hoisted(() => ({ current: "render-video" as Tool }));
+vi.mock("@hooks/tool/useTool", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@hooks/tool/useTool")>()),
+  useTool: () => ({ tool: toolUnderTest.current, setTool: vi.fn() })
+}));
 vi.mock("@domains/shot/useSelectedShotId", () => ({
   useSelectedShotId: () => ({
     selectedShotId: "test-shot-id",
     setSelectedShotId: vi.fn()
   })
 }));
+
+const GENERATE_VIDEO_MODEL_DEFINITIONS = GENERATE_VIDEO_MODELS.map(
+  (model) => GENERATE_VIDEO_MODEL_DEFINITION_BY_MODEL[model]
+);
 
 const TEST_PROJECT_ID = "test-project-id";
 const TEST_USER_ID = baseUser.id!;
@@ -929,7 +945,8 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
           { asset_id: "bg1", type: "reference_frame" },
           { asset_id: "legacy", type: "reference_frame" }
         ],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -959,11 +976,149 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
       result.current.loadSettings({
         values: { mago_engine: VideoEngine.minimax_h3_max } as VideoSettings,
         sources: minimaxReferenceImages,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
     expect(result.current.sources).toEqual(minimaxReferenceImages);
+  });
+
+  test.each([
+    VideoEngine.runmux_seedance_2_5_fl2v,
+    VideoEngine.runmux_seedance_2_5_flash_fl2v
+  ])(
+    "loadSettings in a Generate video project selects the Seedance first/last-frame model %s and keeps both frames",
+    (firstLastFrameEngine) => {
+      const { result } = renderHook(() => {
+        const atoms = useRenderSettingsAtoms();
+        return {
+          loadSettings: useSetAtom(atoms.loadSettingsAtom),
+          storage: useAtomValue(atoms.storageAtom)
+        };
+      });
+      const firstAndLastFrames = [
+        { asset_id: "first", type: "first_frame" as const },
+        { asset_id: "last", type: "last_frame" as const }
+      ];
+
+      act(() => {
+        result.current.loadSettings({
+          values: {
+            mago_engine: firstLastFrameEngine,
+            prompt: "a cat walks"
+          } as VideoSettings,
+          sources: firstAndLastFrames,
+          targetTool: "render-video",
+          videoModelsOfProjectType: GENERATE_VIDEO_MODEL_DEFINITIONS
+        });
+      });
+
+      expect(result.current.storage.selectedModelName).toBe(
+        firstLastFrameEngine
+      );
+      expect(result.current.storage.sources).toEqual(firstAndLastFrames);
+      expect(result.current.storage.values.prompt).toBe("a cat walks");
+    }
+  );
+
+  test("loadSettings in a timeline project loads an engine outside the timeline models under the first timeline model", () => {
+    const { result } = renderHook(() => {
+      const atoms = useRenderSettingsAtoms();
+      return {
+        loadSettings: useSetAtom(atoms.loadSettingsAtom),
+        storage: useAtomValue(atoms.storageAtom)
+      };
+    });
+    const firstTimelineModelName = RENDER_MODELS[0].name;
+
+    act(() => {
+      result.current.loadSettings({
+        values: {
+          mago_engine: VideoEngine.runmux_seedance_2_5_fl2v,
+          prompt: "a cat walks"
+        } as VideoSettings,
+        sources: [{ asset_id: "first", type: "first_frame" }],
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
+      });
+    });
+
+    expect(result.current.storage.selectedModelName).toBe(
+      firstTimelineModelName
+    );
+    expect(result.current.storage.values.mago_engine).toBe(
+      firstTimelineModelName
+    );
+    expect(result.current.storage.values.prompt).toBe("a cat walks");
+    expect(result.current.storage.sources).toEqual([]);
+  });
+
+  test("loadSettings in a Generate video project loads an ARK Seedance engine under the first Generate video model", () => {
+    const { result } = renderHook(() => {
+      const atoms = useRenderSettingsAtoms();
+      return {
+        loadSettings: useSetAtom(atoms.loadSettingsAtom),
+        storage: useAtomValue(atoms.storageAtom)
+      };
+    });
+    const referenceImages = [
+      { asset_id: "reference", type: "reference_frame" as const }
+    ];
+
+    act(() => {
+      result.current.loadSettings({
+        values: {
+          mago_engine: RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+          prompt: "a cat walks"
+        } as VideoSettings,
+        sources: referenceImages,
+        targetTool: "render-video",
+        videoModelsOfProjectType: GENERATE_VIDEO_MODEL_DEFINITIONS
+      });
+    });
+
+    expect(result.current.storage.selectedModelName).toBe(
+      GENERATE_VIDEO_MODELS[0]
+    );
+    expect(result.current.storage.values.mago_engine).toBe(
+      GENERATE_VIDEO_MODELS[0]
+    );
+    expect(result.current.storage.values.prompt).toBe("a cat walks");
+    expect(result.current.storage.sources).toEqual(referenceImages);
+  });
+
+  test("loadSettings from another tool keeps the target tool's model when the values name no engine", () => {
+    const { result: renderToolResult } = renderHook(() =>
+      useAtomValue(useRenderSettingsAtoms().storageAtom)
+    );
+    const renderToolModelNameBeforeReuse =
+      renderToolResult.current.selectedModelName;
+    toolUnderTest.current = "upscale";
+
+    const { result: upscaleToolResult } = renderHook(() => {
+      const atoms = useRenderSettingsAtoms();
+      return {
+        loadSettings: useSetAtom(atoms.loadSettingsAtom),
+        storage: useAtomValue(atoms.storageAtom)
+      };
+    });
+    const upscaleToolModelName =
+      upscaleToolResult.current.storage.selectedModelName;
+
+    act(() => {
+      upscaleToolResult.current.loadSettings({
+        values: { prompt: "a cat walks" } as VideoSettings,
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
+      });
+    });
+    toolUnderTest.current = "render-video";
+
+    expect(upscaleToolModelName).not.toBe(renderToolModelNameBeforeReuse);
+    expect(
+      getStoredSettings(TEST_USER_ID, TEST_PROJECT_ID).selectedModelName
+    ).toBe(renderToolModelNameBeforeReuse);
   });
 
   test("loadSettings promotes an explicit lone reference to key_frame for V3.4 (key-frame slot only)", () => {
@@ -980,7 +1135,8 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
       result.current.loadSettings({
         values: { mago_engine: VideoEngine.V3_4_0 } as VideoSettings,
         sources: [{ asset_id: "asset-from-track", type: "reference_frame" }],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1006,7 +1162,8 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
           mago_engine: VideoEngine.V3_4_0,
           ipadapter_image_source: "legacy-asset"
         } as VideoSettings,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1032,7 +1189,8 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
           ipadapter_image_source: "legacy-asset"
         } as VideoSettings,
         sources: [{ asset_id: "from-track", type: "reference_frame" }],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1058,7 +1216,8 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
           mago_engine: VideoEngine.runmux_seedance_2_5,
           image_ids: ["reused-image"]
         } as VideoSettings,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
     expect(result.current.sources).toEqual([
@@ -1129,7 +1288,8 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
     act(() => {
       result.current.loadSettings({
         values: { mago_engine: VideoEngine.V5_0_0 } as VideoSettings,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1153,7 +1313,8 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
           image_id: "char-asset"
         } as unknown as VideoSettings,
         sources: [{ asset_id: "char-asset", type: "reference_frame" }],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1179,7 +1340,8 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
           image_id: "char-asset"
         } as unknown as VideoSettings,
         sources: [{ asset_id: "char-asset", type: "reference_frame" }],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1203,7 +1365,8 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
           mago_engine: VideoEngine.kling_3_motion_control,
           ipadapter_image_source: "legacy-char-asset"
         } as unknown as VideoSettings,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1238,7 +1401,8 @@ describe("renderSettingsStore - reusing settings restores the crop", () => {
           crop_coordinates: { top_left: [360, 0], bottom_right: [1920, 1080] },
           source_video_dimensions: [1920, 1080]
         } as unknown as VideoSettings,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1270,7 +1434,8 @@ describe("renderSettingsStore - reusing settings restores the crop", () => {
           crop_coordinates: { top_left: [360, 0], bottom_right: [1920, 1080] },
           source_video_dimensions: [1920, 1080]
         } as unknown as VideoSettings,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1279,7 +1444,8 @@ describe("renderSettingsStore - reusing settings restores the crop", () => {
     act(() => {
       result.current.loadSettings({
         values: { mago_engine: VideoEngine.V4_0_0 } as VideoSettings,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1306,7 +1472,8 @@ describe("renderSettingsStore - source_image_slot synthesis", () => {
       result.current.loadSettings({
         values: { mago_engine: VideoEngine.V3_4_0 } as VideoSettings,
         sources: [{ asset_id: "ref", type: "reference_frame" }],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1326,7 +1493,8 @@ describe("renderSettingsStore - source_image_slot synthesis", () => {
       result.current.loadSettings({
         values: { mago_engine: VideoEngine.V3_4_0 } as VideoSettings,
         sources: [{ asset_id: "kf", type: "key_frame", index: 0 }],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1345,7 +1513,8 @@ describe("renderSettingsStore - source_image_slot synthesis", () => {
     act(() => {
       result.current.loadSettings({
         values: { mago_engine: VideoEngine.V3_4_0 } as VideoSettings,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1365,7 +1534,8 @@ describe("renderSettingsStore - source_image_slot synthesis", () => {
       result.current.loadSettings({
         values: { mago_engine: VideoEngine.V5_0_0 } as VideoSettings,
         sources: [{ asset_id: "style-uuid", type: "style_reference" }],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1395,7 +1565,8 @@ describe("renderSettingsStore - image_ids / element pair synthesis", () => {
           { asset_id: "a", type: "reference_frame" },
           { asset_id: "b", type: "reference_frame" }
         ],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1414,7 +1585,8 @@ describe("renderSettingsStore - image_ids / element pair synthesis", () => {
     act(() => {
       result.current.loadSettings({
         values: { mago_engine: VideoEngine.seedance_2 } as VideoSettings,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1437,7 +1609,8 @@ describe("renderSettingsStore - image_ids / element pair synthesis", () => {
           { asset_id: "er", type: "element_reference", index: 0 },
           { asset_id: "ef", type: "element_frontal", index: 0 }
         ],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1457,7 +1630,8 @@ describe("renderSettingsStore - image_ids / element pair synthesis", () => {
     act(() => {
       result.current.loadSettings({
         values: { mago_engine: VideoEngine.kling_o1 } as VideoSettings,
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1609,7 +1783,8 @@ describe("renderSettingsStore - loadSettingsAtom fallback drops stale roles when
           { asset_id: "kf", type: "key_frame", index: 0 },
           { asset_id: "img-a", type: "reference_frame" }
         ],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 
@@ -1634,7 +1809,8 @@ describe("renderSettingsStore - loadSettingsAtom fallback drops stale roles when
           { asset_id: "kf", type: "key_frame", index: 0 },
           { asset_id: "img-a", type: "reference_frame" }
         ],
-        targetTool: "render-video"
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
       });
     });
 

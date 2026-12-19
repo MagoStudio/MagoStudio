@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ADAPT_PROMPT_I2V_INSTRUCTION } from "../../vlm/prompts/adaptPromptI2vMinimaxH3";
+import { ADAPT_PROMPT_I2V_INSTRUCTION } from "../../vlm/prompts/textContracts.generated";
 
 import {
   applyDialogue,

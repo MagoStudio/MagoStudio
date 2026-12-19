@@ -7,9 +7,12 @@ import {
   RenderValidationInputs,
   SAM_FRAME_NOT_IN_RANGE_ERROR_KEY
 } from "./getRenderValidationErrorKeys";
+import { isUpscaleModel } from "./isUpscaleModel";
 
 export const MODE_RESTRICTION_ERROR_KEY =
   "notifications.payment_flow_relaxed_mode_model_restriction.description";
+
+export const UNPRICED_UPSCALE_ERROR_KEY = "upscale.unpriced.description";
 
 const SKIP_CN_COUNT = true;
 
@@ -22,6 +25,7 @@ export interface RenderSubmissionInputs extends RenderValidationInputs {
   unlimitedCurrentGenerationCount: number;
   userCredits: number;
   skipCreditCheck: boolean;
+  inputVideoFps: number | undefined;
   isPaywallEligible: boolean;
   sourceVideoFrameCount?: number;
   referenceImageSizes?: ([number, number] | null)[];
@@ -89,7 +93,8 @@ export const evaluateRenderSubmission = (
     ...inputs.renderSettingsValues,
     fps: inputs.fps,
     width: inputs.inputVideoWidth,
-    height: inputs.inputVideoHeight
+    height: inputs.inputVideoHeight,
+    input_video_fps: inputs.inputVideoFps
   };
   const resolveSubmittedFrameRange = (requestedFrameRange: [number, number]) =>
     inputs.sourceVideoFrameCount === undefined
@@ -130,10 +135,15 @@ export const evaluateRenderSubmission = (
   const nonCreditGatesPass = passesNonCreditEnvironmentGates(inputs);
 
   const buildTargetState = (
-    disabledReasonKey: string | undefined,
+    validationDisabledReasonKey: string | undefined,
     estimateCredits: number,
     exceedsMaxRange: boolean
   ): RenderSubmissionTargetState => {
+    const isUnpricedUpscale =
+      isUpscaleModel(inputs.model.name) && !(estimateCredits > 0);
+    const disabledReasonKey =
+      validationDisabledReasonKey ??
+      (isUnpricedUpscale ? UNPRICED_UPSCALE_ERROR_KEY : undefined);
     const creditGatePasses = passesCreditGate(inputs, estimateCredits);
     const blockedOnlyByCredits =
       disabledReasonKey === undefined &&

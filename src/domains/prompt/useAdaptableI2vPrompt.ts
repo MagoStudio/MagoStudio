@@ -3,23 +3,31 @@ import { VideoEngine } from "@models/video/types";
 import { usePostAdaptI2vPrompt } from "./data/usePostAdaptI2vPrompt";
 import { TextModelRoute } from "./useTextModelRoute";
 import { useUndoablePromptRewrite } from "./useUndoablePromptRewrite";
-import { restorePromptTagsInAdaptedPrompt } from "./utils/restorePromptTagsInAdaptedPrompt";
+import { formatAdaptedPrompt } from "./utils/formatAdaptedPrompt";
 
 export const useAdaptableI2vPrompt = ({
   value,
+  cloudAudioAssetIds,
   onChange,
   referenceAssetIds,
   engine,
-  route
+  route,
+  durationSeconds,
+  aspect,
+  shouldStripReferenceTags = false
 }: {
   value: string | undefined;
+  cloudAudioAssetIds?: string[];
   onChange: (value: string | undefined) => void;
   referenceAssetIds: string[];
   engine: VideoEngine;
-  route?: TextModelRoute;
+  route: TextModelRoute;
+  durationSeconds?: number;
+  aspect?: string;
+  shouldStripReferenceTags?: boolean;
 }) => {
   const { mutateAsync: adaptI2vPrompt, isPending: isAdaptingPrompt } =
-    usePostAdaptI2vPrompt(route);
+    usePostAdaptI2vPrompt(route, cloudAudioAssetIds);
 
   const {
     rewritePrompt: adaptPrompt,
@@ -28,15 +36,20 @@ export const useAdaptableI2vPrompt = ({
   } = useUndoablePromptRewrite({
     value,
     onChange,
-    rewritePrompt: async (prompt) =>
-      restorePromptTagsInAdaptedPrompt({
+    rewritePrompt: async (prompt) => {
+      const adaptedPrompt = await adaptI2vPrompt({
+        prompt,
+        reference_asset_ids: referenceAssetIds,
         engine,
-        adaptedPrompt: await adaptI2vPrompt({
-          prompt,
-          reference_asset_ids: referenceAssetIds,
-          engine
-        })
-      }),
+        duration_s: durationSeconds,
+        aspect
+      });
+      return formatAdaptedPrompt(
+        engine,
+        adaptedPrompt,
+        shouldStripReferenceTags
+      );
+    },
     rewriteFailedMessageKey: "notifications.adapt_prompt_failed.description"
   });
 

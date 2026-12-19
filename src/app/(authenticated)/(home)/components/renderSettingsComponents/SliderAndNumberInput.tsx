@@ -16,6 +16,7 @@ export const SliderAndNumberInput = forwardRef<
       setValue,
       name,
       label,
+      ariaLabel,
       tooltip,
       tooltipImage,
       isDisabled,
@@ -65,6 +66,7 @@ export const SliderAndNumberInput = forwardRef<
         <div className="col-span-7 flex items-center gap-1 pr-2">
           <div className="flex-1 flex gap-1 items-center">
             <Slider
+              ariaLabel={ariaLabel}
               isDisabled={isDisabled}
               onChange={handleSliderChange}
               onChangeEnd={handleSliderChange}
@@ -76,6 +78,7 @@ export const SliderAndNumberInput = forwardRef<
             />
             <Input
               id={name}
+              aria-label={ariaLabel}
               disabled={isDisabled}
               readOnly={isDisabled}
               max={max}

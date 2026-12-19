@@ -141,7 +141,7 @@ export function ShotCard({
           <div className="flex h-8 min-w-0 flex-1 items-center rounded border border-glyph-action-main bg-element-primary px-2">
             <input
               defaultValue={shotName}
-              className="w-full min-w-0 overflow-hidden text-ellipsis whitespace-nowrap bg-transparent text-left text-[length:11px] leading-4 text-glyph-primary outline-hidden [direction:rtl]"
+              className="w-full min-w-0 overflow-hidden text-ellipsis whitespace-nowrap bg-transparent text-left text-md text-glyph-primary outline-hidden [direction:rtl]"
               onClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => event.stopPropagation()}
             />

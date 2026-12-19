@@ -120,7 +120,10 @@ const select = (data: QueueItem[]) => {
 
 const queueCountCache = { errorCount: 0, finishedCount: 0 };
 
-export function useQueue(props?: { enabled?: boolean }): UseQueueResult {
+export function useQueue(props?: {
+  enabled?: boolean;
+  areRendersExpectedToAppear?: boolean;
+}): UseQueueResult {
   const enabled = props?.enabled ?? true;
   const queryClient = useQueryClient();
 
@@ -161,7 +164,9 @@ export function useQueue(props?: { enabled?: boolean }): UseQueueResult {
       return data;
     },
     refetchInterval: (queryState: Query<QueueItem[], Error>) =>
-      queueRefetchInterval(queryState),
+      props?.areRendersExpectedToAppear
+        ? POLL_INTERVAL
+        : queueRefetchInterval(queryState),
     refetchIntervalInBackground: true,
     enabled,
     select

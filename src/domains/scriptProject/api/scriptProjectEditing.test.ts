@@ -127,6 +127,7 @@ describe("script project API contracts", () => {
     );
   });
   it.each([
+    ["gpt_image_2_5_azure_t2i", "gpt_image_2_5_azure"],
     ["gpt_image_2_6_t2i", "gpt_image_2_6"],
     ["seedream_5_pro_t2i", "seedream_5_pro"],
     ["nanobanana_2_t2i", "nanobanana_2"]

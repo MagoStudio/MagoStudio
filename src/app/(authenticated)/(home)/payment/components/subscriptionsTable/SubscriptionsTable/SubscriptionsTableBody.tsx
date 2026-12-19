@@ -25,6 +25,7 @@ import {
 } from "../../helpers/formatPrice";
 import { getCurrencySymbol } from "../../helpers/getCurrencySymbol";
 import { getPlanTierLevel } from "../../helpers/getPlanTierLevel";
+import { isFreeScenePreviewIncludedInPlan } from "../../helpers/isFreeScenePreviewIncludedInPlan";
 import { isUnsafeEnabledForPlan } from "../../helpers/isUnsafeEnabledForPlan";
 import { PaymentSubscriptionButtons } from "../PaymentSubscriptionButtons";
 
@@ -361,7 +362,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
               <td>
                 <TextWithTooltip
                   text={t("payment.monthly_credits.description")}
-                  className="justify-start"
+                  className="justify-start text-left"
                 />
               </td>
               <td>
@@ -399,7 +400,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
               <td>
                 <TextWithTooltip
                   text={t("payment.nsfw_generations.description")}
-                  className="justify-start"
+                  className="justify-start text-left"
                 />
               </td>
               <td>
@@ -422,8 +423,33 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
             <tr>
               <td>
                 <TextWithTooltip
+                  text={t("payment.free_script_preview.description")}
+                  tooltip={t("payment.free_script_preview.tooltip")}
+                  className="justify-start text-left"
+                />
+              </td>
+              <td>
+                <Cross />
+              </td>
+              {displayPlans.map((dp) => (
+                <td key={`free-script-preview-${dp.planType}`}>
+                  {isFreeScenePreviewIncludedInPlan(dp.plan.features) ? (
+                    <Check />
+                  ) : (
+                    <Cross />
+                  )}
+                </td>
+              ))}
+              <td>
+                <Check />
+              </td>
+            </tr>
+
+            <tr>
+              <td>
+                <TextWithTooltip
                   text={t("payment.cloud_storage.description")}
-                  className="justify-start"
+                  className="justify-start text-left"
                 />
               </td>
               <td>
@@ -443,7 +469,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
               <td>
                 <TextWithTooltip
                   text={t("payment.unlimited_llms.description")}
-                  className="justify-start"
+                  className="justify-start text-left"
                 />
               </td>
               <td>
@@ -463,7 +489,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
               <td>
                 <TextWithTooltip
                   text={t("payment.support.description")}
-                  className="justify-start"
+                  className="justify-start text-left"
                 />
               </td>
               <td>
@@ -481,7 +507,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
                 </td>
               ))}
               <td>
-                <div className="flex flex-col items-center justify-center gap-0.5">
+                <div className="flex flex-col items-center justify-center gap-0.5 text-center">
                   <Text color="glyph-primary">
                     {t("payment.support_enterprise.description")}
                   </Text>
@@ -496,7 +522,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
               <td>
                 <TextWithTooltip
                   text={t("payment.onboarding_session.description")}
-                  className="justify-start"
+                  className="justify-start text-left"
                 />
               </td>
               <td>
@@ -520,7 +546,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
               <td>
                 <TextWithTooltip
                   text={t("payment.team_training.description")}
-                  className="justify-start"
+                  className="justify-start text-left"
                 />
               </td>
               <td>
@@ -540,7 +566,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
               <td>
                 <TextWithTooltip
                   text={t("payment.dedicated_infrastructure.description")}
-                  className="justify-start"
+                  className="justify-start text-left"
                 />
               </td>
               <td>
@@ -560,7 +586,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
               <td>
                 <TextWithTooltip
                   text={t("payment.custom_models.description")}
-                  className="justify-start"
+                  className="justify-start text-left"
                 />
               </td>
               <td>
@@ -582,7 +608,7 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
                   text={t(
                     "payment.custom_moderation_and_safeguards.description"
                   )}
-                  className="justify-start"
+                  className="justify-start text-left"
                 />
               </td>
               <td>
@@ -700,7 +726,7 @@ const TextWithTooltip = ({
 
   return (
     <div
-      className={cn("flex justify-center gap-2", className)}
+      className={cn("flex justify-center gap-2 text-center", className)}
       onMouseEnter={showTooltip}
       onMouseLeave={hideTooltip}
     >

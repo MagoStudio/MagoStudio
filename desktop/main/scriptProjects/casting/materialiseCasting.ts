@@ -192,6 +192,7 @@ export type MaterialisedCasting = {
  */
 export const materialiseCasting = (input: {
   previousState: JsonRecord | null | undefined;
+  croppedStory?: boolean;
   casting: JsonRecord;
   maxShots?: number;
   scriptVersion?: number;
@@ -203,6 +204,12 @@ export const materialiseCasting = (input: {
   const scriptVersion = input.scriptVersion ?? 1;
   const normalized = normalizeCasting(input.casting);
   const breakdown = buildBreakdown(normalized, maxShots);
+  if (input.croppedStory)
+    for (const shot of breakdown.shots) {
+      const camera = shot.camera as JsonRecord | null;
+      if (camera?.vertical_crop === true)
+        shot.camera = { ...camera, cropped: true };
+    }
   const statedLengths = normalized.sequences.map(
     (sequence) => sequence.stated_duration_s
   );
@@ -236,7 +243,15 @@ export const materialiseCasting = (input: {
     [shots, sequenceWarnings, plannedTotalS] = packedBreakdownShots(
       breakdown.shots,
       input.engine || DEFAULT_ENGINE,
-      targetDurationS
+      targetDurationS,
+      new Map(
+        normalized.sequences.flatMap((sequence) =>
+          typeof sequence.stated_duration_s === "number" &&
+          sequence.stated_duration_s > 0
+            ? [[String(sequence.id), sequence.stated_duration_s] as const]
+            : []
+        )
+      )
     );
   }
   shots = numberedHeadings(shots);

@@ -72,6 +72,7 @@ export const AssetSchema = z.object({
   origin: z.enum(["uploaded", "generated"]),
   last_used: z.coerce.date(),
   rate: z.number(),
+  can_finalize_draft: z.boolean().optional(),
 
   data: z.looseObject({
     origin: z.enum(["uploaded", "generated"]).optional(),
@@ -109,6 +110,9 @@ export const AssetSchema = z.object({
       })
       .optional(),
     queue_status: z.enum(AssetStatus).optional(),
+    draft_expires_at: z.string().optional(),
+    final_asset_id: z.string().optional(),
+    source_draft_asset_id: z.string().optional(),
     error: z
       .object({
         error: z.string().optional(),
@@ -143,6 +147,14 @@ export const AssetSchema = z.object({
                   asset_id: z.string().min(1),
                   type: z.enum(SOURCE_IMAGE_TYPES),
                   index: z.number().int().optional()
+                })
+              )
+              .optional(),
+            audios: z
+              .array(
+                z.looseObject({
+                  asset_id: z.string().min(1),
+                  type: z.literal("reference_audio")
                 })
               )
               .optional()

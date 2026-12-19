@@ -100,6 +100,53 @@ describe("executeCloudSheetPlan", () => {
     });
   };
 
+  it.each([false, true])(
+    "keeps local Story generation on free Azure even with references (%s)",
+    async (hasReference) => {
+      succeed();
+      const plan = cloudPlan([
+        target({ _local_reference_asset_ids: hasReference ? ["source"] : [] })
+      ]);
+      ensureCloudImageAsset.mockResolvedValue("cloud-source");
+      Object.assign(plan.local_request.settings, {
+        render_model: "gpt_image_2_5_azure_t2i",
+        story_free_images: true
+      });
+      const update = installBridge(plan);
+      await Promise.all([
+        executeCloudSheetPlan("plan-1"),
+        executeCloudSheetPlan("plan-1")
+      ]);
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        "/assets/img2img/render",
+        expect.objectContaining({
+          render_model: hasReference
+            ? "gpt_image_2_5_azure"
+            : "gpt_image_2_5_azure_t2i"
+        })
+      );
+      expect(update.mock.calls.at(-1)?.[0].operation).toBe(
+        "add-cloud-sheet-render"
+      );
+    }
+  );
+  it("refuses a paid panorama fallback before submitting any free Story images", async () => {
+    const plan = cloudPlan([
+      target(),
+      target({
+        kind: "environment",
+        _local_spec: { environment_reference: "wide" }
+      })
+    ]);
+    Object.assign(plan.local_request.settings, {
+      render_model: "gpt_image_2_5_azure_t2i",
+      story_free_images: true
+    });
+    const update = installBridge(plan);
+    await executeCloudSheetPlan("plan-1");
+    expect(post).not.toHaveBeenCalled();
+    expect(update.mock.calls[0]?.[0].operation).toBe("fail-cloud-sheet-render");
+  });
   it("renders text-to-image and hands the image back with its spec", async () => {
     succeed();
     const update = installBridge(cloudPlan([target()]));
@@ -132,6 +179,36 @@ describe("executeCloudSheetPlan", () => {
         renderSpec: { kind: "sheet", token: "mara", prompt: "Mara, turnaround" }
       })
     );
+  });
+
+  it("sends a frozen wide environment to the panorama model from a local project", async () => {
+    succeed();
+    const update = installBridge(
+      cloudPlan([
+        target({
+          kind: "environment",
+          _local_spec: {
+            environment_reference: "wide",
+            render_model: "nanobanana_2_t2i"
+          }
+        })
+      ])
+    );
+    await executeCloudSheetPlan("plan-1");
+    expect(post).toHaveBeenCalledWith(
+      "/assets/img2img/render",
+      expect.objectContaining({
+        sheet_kind: "environment",
+        environment_reference: "wide",
+        render_model: "seedream_5_pro_t2i",
+        settings: expect.objectContaining({ width: 2048, height: 1024 })
+      })
+    );
+    expect(update.mock.calls.at(-1)?.[0].payload.renderSpec).toMatchObject({
+      environment_reference: "wide",
+      render_model: "seedream_5_pro_t2i",
+      output_size: [2048, 1024]
+    });
   });
 
   it("renders a variant through the edit sibling, its master first", async () => {

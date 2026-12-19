@@ -7,7 +7,7 @@ import {
   ShotRenderEngine
 } from "@domains/scriptProject/constants";
 import { formatShotTitle } from "@domains/scriptProject/utils/formatShotTitle";
-import { isSeedance2_5ShotRenderEngine } from "@domains/scriptProject/utils/isSeedance2_5ShotRenderEngine";
+import { isShotRenderEnginePlannedLikeSeedance2_5 } from "@domains/scriptProject/utils/isShotRenderEnginePlannedLikeSeedance2_5";
 import { resolveDefaultSequentialPrompt } from "@domains/scriptProject/utils/resolveDefaultSequentialPrompt";
 import { ResolvedSequentialShotConfig } from "@domains/scriptProject/utils/resolveSequentialShotConfig";
 import { resolveShotChainPositionLabelKey } from "@domains/scriptProject/utils/resolveShotChainPositionLabelKey";
@@ -85,7 +85,7 @@ export const ShotSequentialControls: React.FC<Props> = ({
   const showsPromptOnlyOpeningFrameHint =
     showsOpeningFrame &&
     sequential.opening_frame === "pin" &&
-    isSeedance2_5ShotRenderEngine(shotEngine);
+    isShotRenderEnginePlannedLikeSeedance2_5(shotEngine);
 
   return (
     <div

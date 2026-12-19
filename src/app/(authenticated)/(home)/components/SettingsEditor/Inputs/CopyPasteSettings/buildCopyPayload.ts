@@ -1,4 +1,4 @@
-import { SourceImage } from "@domains/renders/types";
+import { RenderSource } from "@domains/renders/types";
 import { VideoModelDefinition, VideoSettings } from "@models/video/types";
 import { flattenSettingsGroups } from "@models/video/utils/flattenSettingsGroups";
 
@@ -6,14 +6,14 @@ import { normalizeValue } from "./normalizeValue";
 
 export type CopyPayload = Partial<VideoSettings> & {
   presetId?: string;
-  sources: SourceImage[];
+  sources: RenderSource[];
 };
 
 export const buildCopyPayload = (
   model: VideoModelDefinition,
   renderSettings: Partial<VideoSettings>,
   presetId: string | undefined,
-  sources: SourceImage[]
+  sources: RenderSource[]
 ): CopyPayload => {
   const allSettings = flattenSettingsGroups(model).flatMap(
     (section) => section.settings

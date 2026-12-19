@@ -6,7 +6,10 @@ import {
   hardwareVariantLabel,
   SCRIPT_TEXT_MODEL_GROUP_ID
 } from "../../shared/localModelGroups";
-import { QWEN_IMAGE_2512_UNET_URL } from "../../shared/localModelManifest";
+import {
+  QWEN38_GGUF_FILES,
+  QWEN_IMAGE_2512_UNET_URL
+} from "../../shared/localModelManifest";
 import { LTX_TILED_SAMPLER_CLASS } from "../imageRenders/comfyLtxUpscaleClient";
 import { FLUX2_KLEIN_MODEL_FILES } from "../imageRenders/comfyQwenClient";
 import {
@@ -195,10 +198,8 @@ export const optionalScriptSetups = (
         node: "scriptTextInventory",
         input: "model",
         folder: "text_encoders",
-        url: hf(
-          "unsloth/Qwen3.8-27B-GGUF",
-          LOCAL_SCRIPT_TEXT_MODEL_FILES[settings.scriptTextModel]
-        )
+        url: QWEN38_GGUF_FILES[settings.scriptTextModel].url,
+        sha256: QWEN38_GGUF_FILES[settings.scriptTextModel].sha256
       }
     ]
   },

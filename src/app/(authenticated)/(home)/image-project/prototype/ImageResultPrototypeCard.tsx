@@ -64,7 +64,8 @@ export const ImageResultPrototypeCard: React.FC<Props> = ({
   const resultModelLabel = resolveImageRenderModelLabel(
     typeof resultSettings?.render_model === "string"
       ? resultSettings.render_model
-      : undefined
+      : undefined,
+    t
   );
   const isResultFinished = resultState === "finished";
   const reuseSettings = resultSettings

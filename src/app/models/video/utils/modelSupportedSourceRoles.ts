@@ -1,12 +1,12 @@
-import { SourceImageType } from "@domains/renders/types";
+import { RenderSourceType } from "@domains/renders/types";
 import { parseSourceImageTypes } from "@domains/renders/utils/parseSourceImageTypes";
 import { VideoModelDefinition } from "@models/video/types";
 import { flattenSettingsGroups } from "@models/video/utils/flattenSettingsGroups";
 
 export const modelSupportedSourceRoles = (
   model: VideoModelDefinition
-): Set<SourceImageType> => {
-  const roles = new Set<SourceImageType>();
+): Set<RenderSourceType> => {
+  const roles = new Set<RenderSourceType>();
 
   for (const section of flattenSettingsGroups(model)) {
     for (const setting of section.settings) {
@@ -20,6 +20,10 @@ export const modelSupportedSourceRoles = (
 
   for (const role of model.capabilities.wireSourceRoles ?? []) {
     roles.add(role);
+  }
+
+  if (model.capabilities.supportsReferenceAudioSources) {
+    roles.add("reference_audio");
   }
 
   return roles;

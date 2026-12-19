@@ -6,8 +6,8 @@ export type DescribeSheetGroupRequest = {
   token: string;
   /** Describes this specific version instead of the group's pinned/effective image. */
   assetId?: string;
-  /** Replace text the user already wrote. Off by default — the backend never overwrites
-   * otherwise, so a plain call only fills a blank description. */
+  /** Replace an existing description. Omitted or false, the backend only fills a blank one;
+   * the "Describe from image" button sets it so every click describes the image again. */
   shouldOverwrite?: boolean;
 };
 
@@ -21,7 +21,7 @@ export const postDescribeSheetGroup = async ({
     `/timelines/${timelineId}/sheets/${encodeURIComponent(token)}/describe`,
     {
       ...(assetId ? { asset_id: assetId } : {}),
-      ...(shouldOverwrite ? { overwrite: true } : {})
+      ...(shouldOverwrite !== undefined ? { overwrite: shouldOverwrite } : {})
     }
   );
 };

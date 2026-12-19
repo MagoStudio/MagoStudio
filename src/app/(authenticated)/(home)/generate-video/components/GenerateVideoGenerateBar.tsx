@@ -24,11 +24,12 @@ export const GenerateVideoGenerateBar: React.FC<Props> = ({
 
   const userLacksCreditsForThisVideo =
     balance !== undefined && balance.amount < estimatedCredits;
+  const isNotEnoughCreditsAlertShown = userLacksCreditsForThisVideo;
   const isGenerateButtonDisabled = isGenerateBlocked || isGeneratingVideo;
 
   return (
     <div className="relative h-fit w-full shrink-0 border-t border-glyph-invert-main bg-surface-secondary-opacity-90">
-      {userLacksCreditsForThisVideo && (
+      {isNotEnoughCreditsAlertShown && (
         <div className="w-full p-3 pb-1">
           <GenerateVideoNotEnoughCreditsAlert />
         </div>
@@ -44,6 +45,7 @@ export const GenerateVideoGenerateBar: React.FC<Props> = ({
           {t("generate_video_page.generate.label")}
           <CreditCoin
             count={toFixed(estimatedCredits)}
+            isFree={estimatedCredits === 0}
             disabled={isGenerateButtonDisabled}
             marginLeft
             monochrome

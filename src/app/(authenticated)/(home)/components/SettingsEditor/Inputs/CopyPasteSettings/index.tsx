@@ -1,13 +1,14 @@
 import { useSelectedProjectType } from "@domains/project/useSelectedProjectType";
-import { SourceImage } from "@domains/renders/types";
+import { RenderSource } from "@domains/renders/types";
 import { isCopiedRenderSettingsFromProjectType } from "@domains/renders/utils/isCopiedRenderSettingsFromProjectType";
+import { isSourceImage } from "@domains/renders/utils/isSourceImage";
 import { TIMELINE_PROJECT_TYPE } from "@domains/scriptProject/constants";
+import { useVideoModelsOfSelectedProjectType } from "@home/hooks/useVideoModelsOfSelectedProjectType";
 import { FIRSTFRAME_MODEL_MIN_STEPS } from "@hooks/renders/data/magov2/data";
 import { getToolForEngine } from "@hooks/tool/getToolForEngine";
 import { useTool } from "@hooks/tool/useTool";
 import { useClipboardMessage } from "@hooks/useClipboardMessage";
 import { useCopiedRenderSettings } from "@hooks/userLocalStorage/useCopiedRenderSettings";
-import { RENDER_MODELS } from "@models/video/constants";
 import { generateVideoValidationSchema } from "@models/video/generateVideoValidationSchema";
 import { VideoEngine, VideoSettings } from "@models/video/types";
 import { flattenSettingsGroups } from "@models/video/utils/flattenSettingsGroups";
@@ -25,7 +26,7 @@ const ENGINE_SWITCH_DELAY_MS = 100;
 
 type PastedPayload = Partial<VideoSettings> & {
   presetId?: string;
-  sources?: SourceImage[];
+  sources?: RenderSource[];
 };
 
 export const CopyPasteSettings: React.FC = () => {
@@ -52,6 +53,7 @@ export const CopyPasteSettings: React.FC = () => {
   const [renderSettings, setRenderSettings] = useAtom(renderSettingsValuesAtom);
   const selectedModel = useAtomValue(selectedModelAtom);
   const onLoadSettings = useSetAtom(loadSettingsAtom);
+  const videoModelsOfProjectType = useVideoModelsOfSelectedProjectType();
   const selectedPresetState = useAtomValue(selectedPresetAtom);
   const sources = useAtomValue(sourcesAtom);
   const { tool, setTool } = useTool();
@@ -133,22 +135,24 @@ export const CopyPasteSettings: React.FC = () => {
 
       const { presetId, sources: pastedSources = [], ...settings } = parsedData;
 
-      const targetEngine = settings.mago_engine;
-      if (!targetEngine || typeof targetEngine !== "string") {
+      const pastedEngine = settings.mago_engine;
+      if (!pastedEngine || typeof pastedEngine !== "string") {
         throw new Error("No model specified in pasted settings");
       }
 
-      const targetModel = RENDER_MODELS.find(
-        (model) => model.name === targetEngine
-      );
+      const targetModel =
+        videoModelsOfProjectType.find((model) => model.name === pastedEngine) ??
+        videoModelsOfProjectType.at(0);
 
       if (!targetModel) {
-        throw new Error(`Unknown model: ${targetEngine}`);
+        throw new Error(`Unknown model: ${pastedEngine}`);
       }
+
+      const targetEngine = targetModel.name;
 
       const validationResult = generateVideoValidationSchema(
         targetModel,
-        pastedSources
+        pastedSources.filter(isSourceImage)
       ).safeParse(settings);
       if (!validationResult.success) {
         const invalidPaths = validationResult.error.issues
@@ -207,7 +211,8 @@ export const CopyPasteSettings: React.FC = () => {
           values: valueSettings,
           sources: pastedSources,
           presetId,
-          targetTool
+          targetTool,
+          videoModelsOfProjectType
         });
         showPasteMessage(t("notifications.pasted.description"), "success");
       } else if (isEngineSwitchRequired) {
@@ -221,7 +226,8 @@ export const CopyPasteSettings: React.FC = () => {
             values: valueSettings,
             sources: pastedSources,
             presetId,
-            targetTool
+            targetTool,
+            videoModelsOfProjectType
           });
           showPasteMessage(t("notifications.pasted.description"), "success");
         }, ENGINE_SWITCH_DELAY_MS);
@@ -231,7 +237,8 @@ export const CopyPasteSettings: React.FC = () => {
           values: updated as VideoSettings,
           sources: pastedSources,
           presetId,
-          targetTool
+          targetTool,
+          videoModelsOfProjectType
         });
         showPasteMessage(t("notifications.pasted.description"), "success");
       }

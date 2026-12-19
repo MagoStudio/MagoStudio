@@ -1,3 +1,4 @@
+import { DraftRenderOptions } from "@domains/renders/types";
 import { deriveFrameRangeFromDuration } from "@domains/renders/utils/deriveFrameRangeFromDuration";
 import { getFrameRangeLength } from "@domains/renders/utils/getFrameRangeLength";
 import { estimateMinimaxH3MaxCredits } from "@models/video/minimaxH3MaxModel";
@@ -17,21 +18,27 @@ export const estimateGenerateVideoCredits = (
   generateVideoFormValues: Pick<
     GenerateVideoFormValues,
     "model" | "resolution" | "durationSeconds"
-  >,
-  referenceImageSizes: ([number, number] | null)[] = []
+  > &
+    Partial<
+      Pick<GenerateVideoFormValues, "isDraftModeOn" | "isHappyWanPrimeSelected">
+    >,
+  referenceImageSizes: ([number, number] | null)[] = [],
+  draftRenderOptions?: DraftRenderOptions,
+  referenceAudioSeconds = 0
 ): number => {
   if (generateVideoFormValues.model === "minimax_h3_max")
     return estimateMinimaxH3MaxCredits(
       generateVideoFormValues.resolution,
       generateVideoFormValues.durationSeconds * GENERATE_VIDEO_FPS,
-      referenceImageSizes
+      referenceImageSizes,
+      referenceAudioSeconds
     );
   const renderSettings = buildGenerateVideoRenderSettings(
     {
       ...GENERATE_VIDEO_FORM_DEFAULT_VALUES,
       ...generateVideoFormValues
     },
-    { isRunmuxSafeModeOptOutAvailableForUser: false }
+    { isRunmuxSafeModeOptOutAvailableForUser: false, draftRenderOptions }
   );
   const frameRange = deriveFrameRangeFromDuration(
     generateVideoFormValues.durationSeconds,

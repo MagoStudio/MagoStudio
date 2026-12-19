@@ -87,7 +87,8 @@ export const estimateRenderedVideoCredits = (
         referenceImageSizes: Array.from(
           { length: countReferenceImages(renderSpec) },
           () => null
-        )
+        ),
+        isHappyWanPrimeSelected: engineSettings?.prime === true
       });
     }
   }

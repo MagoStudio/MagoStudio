@@ -20,9 +20,16 @@ export const useAddRender = () => {
   return {
     ...mutation,
     mutateAsync: async (params: PostRenderParams) => {
-      void Notification.requestPermission().then((permission) => {
-        trackingUtils.magoActions.notificationPermission(permission);
-      });
+      if (typeof window.Notification?.requestPermission === "function") {
+        void Promise.resolve()
+          .then(() => window.Notification.requestPermission())
+          .then((permission) =>
+            trackingUtils.magoActions.notificationPermission(permission)
+          )
+          .catch((error: unknown) =>
+            console.warn("Notification permission request failed", error)
+          );
+      }
       try {
         return await mutation.mutateAsync(params);
       } finally {

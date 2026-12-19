@@ -17,8 +17,8 @@ import { useTool } from "@hooks/tool/useTool";
 import type { DropEvent } from "@react-types/shared";
 import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
 import { useSetAtom, useAtomValue } from "jotai";
-import type { ChangeEvent } from "react";
 import { useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { RenderSettingComponentProps } from "../interface";

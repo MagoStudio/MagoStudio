@@ -14,7 +14,7 @@ export const ScriptBox = forwardRef<HTMLTextAreaElement, Props>(
       ref={ref}
       className={cn(
         "w-full min-w-0 cursor-text resize-none appearance-none rounded border border-element-primary bg-element-primary p-20",
-        "font-screenplay text-[14px] font-normal text-glyph-primary placeholder:text-glyph-tertiary",
+        "font-screenplay text-sm font-normal text-glyph-primary placeholder:text-glyph-tertiary",
         "scrollbar-custom outline-none",
         "disabled:pointer-events-none disabled:text-glyph-disabled disabled:select-none disabled:placeholder:text-glyph-disabled",
         className

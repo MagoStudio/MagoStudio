@@ -1,6 +1,7 @@
 import { backendCloudApi } from "@domains/cloud/backendCloudApi";
 import { MirrorProgress } from "@domains/cloud/mirrorService";
 import { refreshProjectAfterCloudRender } from "@domains/cloud/refreshProjectAfterCloudRender";
+import { resolveCloudProjectImage } from "@domains/cloud/resolveCloudProjectImage";
 import { resolveImageToVideoRenderContext } from "@domains/cloud/resolveImageToVideoRenderContext";
 import { resolveRenderContext } from "@domains/cloud/resolveRenderContext";
 import { submitCloudImageToVideoRender } from "@domains/cloud/submitCloudImageToVideoRender";
@@ -22,6 +23,7 @@ import {
 import { buildLocalVideoRenderSettings } from "../utils/buildLocalVideoRenderSettings";
 import { collectLocalVideoReferenceImageIds } from "../utils/collectLocalVideoReferenceImageIds";
 import { isImageToVideoModel } from "../utils/isImageToVideoModel";
+import { isSourceImage } from "../utils/isSourceImage";
 
 import {
   buildRenderPayload,
@@ -103,9 +105,29 @@ export const postRender = async (
 
   if (isLocalApp && params.textToVideoProjectId && !params.inputTrackId) {
     if (await isCloudProject(params.textToVideoProjectId)) {
+      const api = backendCloudApi();
+      const cloudIds = new Map<string, string>();
+      for (const source of params.sources) {
+        if (!isSourceImage(source) || cloudIds.has(source.asset_id)) continue;
+        const { cloudAssetId } = await resolveCloudProjectImage(
+          api,
+          params.textToVideoProjectId,
+          source.asset_id,
+          onProgress
+        );
+        cloudIds.set(source.asset_id, cloudAssetId);
+      }
+      const sources = params.sources.map((source) =>
+        isSourceImage(source)
+          ? {
+              ...source,
+              asset_id: cloudIds.get(source.asset_id) ?? source.asset_id
+            }
+          : source
+      );
       const { data } = await backendApiClient.post<Layer>(
         "/assets/add_render",
-        body
+        buildRenderPayload({ ...params, sources })
       );
       await refreshProjectAfterCloudRender(params.textToVideoProjectId);
       return data;

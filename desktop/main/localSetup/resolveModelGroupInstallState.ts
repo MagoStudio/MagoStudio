@@ -5,39 +5,36 @@ import type { ModelGroupItem } from "./listModelGroupItems";
 export const resolveModelGroupInstallState = ({
   items,
   recordedItemSha256s,
+  verifiedHashes,
   presentItems
 }: {
   items: ModelGroupItem[];
   recordedItemSha256s: string[] | undefined;
+  verifiedHashes?: ReadonlyMap<ModelGroupItem, string | null>;
   presentItems: Set<ModelGroupItem>;
 }): {
   state: LocalModelGroupInstallState;
   missingItems: ModelGroupItem[];
   shouldRecordAsInstalled: boolean;
 } => {
-  if (recordedItemSha256s === undefined) {
-    const missingItems = items.filter((item) => !presentItems.has(item));
-    if (missingItems.length === 0)
-      return {
-        state: "installed",
-        missingItems,
-        shouldRecordAsInstalled: true
-      };
-    const hasAnyModelFileOnDisk = items.some(
-      (item) => item.kind === "model-file" && presentItems.has(item)
-    );
+  const recorded = recordedItemSha256s && new Set(recordedItemSha256s);
+  const missingItems = items.filter((item) => {
+    if (!presentItems.has(item)) return true;
+    const verifiedHash = verifiedHashes?.get(item);
+    if (verifiedHash !== undefined) return verifiedHash === null;
+    return recorded !== undefined && !recorded.has(item.sha256);
+  });
+  if (missingItems.length === 0)
     return {
-      state: hasAnyModelFileOnDisk ? "partial" : "not-installed",
+      state: "installed",
       missingItems,
-      shouldRecordAsInstalled: false
+      shouldRecordAsInstalled: recorded === undefined
     };
-  }
-  const recorded = new Set(recordedItemSha256s);
-  const missingItems = items.filter(
-    (item) => !recorded.has(item.sha256) || !presentItems.has(item)
+  const hasAnyModelFileOnDisk = items.some(
+    (item) => item.kind === "model-file" && presentItems.has(item)
   );
   return {
-    state: missingItems.length === 0 ? "installed" : "partial",
+    state: recorded || hasAnyModelFileOnDisk ? "partial" : "not-installed",
     missingItems,
     shouldRecordAsInstalled: false
   };

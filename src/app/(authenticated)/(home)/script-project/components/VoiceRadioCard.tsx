@@ -8,10 +8,14 @@ import { Radio } from "react-aria-components";
 type Props = {
   value: string;
   title: string;
+  titleSuffix?: string;
   subtitle?: string;
   isChoosingVoice?: boolean;
+  isPreviewPlaying: boolean;
   playPreviewAriaLabel: string;
+  stopPreviewAriaLabel: string;
   onPlayPreview: () => void;
+  onStopPreview: () => void;
   playPreviewButtonTestId?: string;
   "data-testid"?: string;
 };
@@ -19,10 +23,14 @@ type Props = {
 export const VoiceRadioCard = ({
   value,
   title,
+  titleSuffix,
   subtitle,
   isChoosingVoice = false,
+  isPreviewPlaying,
   playPreviewAriaLabel,
+  stopPreviewAriaLabel,
   onPlayPreview,
+  onStopPreview,
   playPreviewButtonTestId,
   "data-testid": testId
 }: Props) => (
@@ -59,9 +67,27 @@ export const VoiceRadioCard = ({
           </span>
         )}
         <span className="flex min-w-0 flex-col">
-          <Text variant="xs" weight="semibold">
-            {title}
-          </Text>
+          <span className="flex min-w-0 items-baseline gap-1">
+            <Text
+              component="span"
+              variant="xs"
+              weight="semibold"
+              className="min-w-0 truncate"
+            >
+              {title}
+            </Text>
+            {titleSuffix && (
+              <Text
+                component="span"
+                variant="xs"
+                color="glyph-tertiary"
+                className="max-w-32 shrink-0 truncate"
+                data-testid="voice-radio-card-title-suffix"
+              >
+                {titleSuffix}
+              </Text>
+            )}
+          </span>
           {subtitle && (
             <Text variant="2xs" color="glyph-tertiary">
               {subtitle}
@@ -72,9 +98,17 @@ export const VoiceRadioCard = ({
           <IconActionButton
             size="xs"
             variant="transparent"
-            icon={<Icon iconSet="16" iconName="volume-up" />}
-            aria-label={playPreviewAriaLabel}
-            onPress={onPlayPreview}
+            icon={
+              <Icon
+                iconSet="16"
+                iconName={isPreviewPlaying ? "stop" : "volume-up"}
+              />
+            }
+            aria-label={
+              isPreviewPlaying ? stopPreviewAriaLabel : playPreviewAriaLabel
+            }
+            aria-pressed={isPreviewPlaying}
+            onPress={isPreviewPlaying ? onStopPreview : onPlayPreview}
             data-testid={playPreviewButtonTestId}
           />
         </span>

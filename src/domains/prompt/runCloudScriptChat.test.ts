@@ -42,6 +42,32 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("runCloudScriptChat", () => {
+  it("returns raw Story JSON through the signed project chat without the Director text wrapper", async () => {
+    const content = JSON.stringify({
+      reply: "Done",
+      actions: [{ type: "move_scene", scene: 2, position: 1 }]
+    });
+    mocks.post.mockResolvedValue({ data: { message_id: "answer" } });
+    mocks.get.mockResolvedValue(
+      transcript({ id: "answer", status: "COMPLETED", content })
+    );
+    const pending = runCloudScriptChat(
+      "local-project",
+      { message: "Move the last scene first." },
+      new AbortController().signal,
+      "story"
+    );
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await pending).toEqual({ content });
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/chat/message",
+      expect.objectContaining({
+        project_id: "cloud-project",
+        history_messages: 1
+      }),
+      expect.anything()
+    );
+  });
   it("asks the mirrored project's chat and hands back the call it made", async () => {
     mocks.post.mockResolvedValue({ data: { message_id: "reply" } });
     mocks.get

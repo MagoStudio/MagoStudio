@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { isCloudAccountActive } from "@/platform/cloudAccount";
 import { queryKeys } from "@/queryKeys";
 
+import { resolveTextModelRoute } from "../../../desktop/shared/textModelRoute";
+
 /** An action-time check, scoped to the Script tab rather than global routing. */
 export const useScriptTextAccess = () => {
   const { t } = useTranslation();
@@ -28,7 +30,12 @@ export const useScriptTextAccess = () => {
     setIsChecking(true);
     try {
       const settings = await window.mago.comfy.get();
-      if (isCloudAccountActive() && settings.textModelProvider !== "local")
+      if (
+        resolveTextModelRoute({
+          provider: settings.textModelProvider,
+          isCloudAccountActive: isCloudAccountActive()
+        }) === "cloud"
+      )
         return true;
       // The bridge probes the configured Q3/Q5 model and its required nodes.
       // Overall setup readiness also includes render models we don't need here.

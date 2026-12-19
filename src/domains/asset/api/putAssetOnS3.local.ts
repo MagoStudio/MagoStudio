@@ -10,8 +10,17 @@ export const uploadAssetToS3 = async (params: {
   file: File;
   onUploadProgress?: (progress: number) => void;
   signal?: AbortSignal;
+  timeoutMs?: number;
+  maxAttempts?: number;
+  contentType?: string;
 }): Promise<void> => {
-  const { s3_url, file, onUploadProgress, signal } = params;
+  const { s3_url, file, onUploadProgress } = params;
+  const signal = params.timeoutMs
+    ? AbortSignal.any([
+        ...(params.signal ? [params.signal] : []),
+        AbortSignal.timeout(params.timeoutMs)
+      ])
+    : params.signal;
   signal?.throwIfAborted();
   const cloud = getLocalDesktopApi().cloud;
   const uploadId = crypto.randomUUID();
@@ -22,12 +31,23 @@ export const uploadAssetToS3 = async (params: {
   const cancel = () => void cloud.cancelUploadBytes(uploadId);
   signal?.addEventListener("abort", cancel, { once: true });
   try {
-    await cloud.uploadBytes({
-      uploadId,
-      presignedUrl: s3_url,
-      contentType: file.type || "application/octet-stream",
-      bytes: await file.arrayBuffer()
-    });
+    const bytes = await file.arrayBuffer();
+    for (let attempt = 1; ; attempt++) {
+      signal?.throwIfAborted();
+      try {
+        await cloud.uploadBytes({
+          uploadId,
+          presignedUrl: s3_url,
+          contentType:
+            params.contentType || file.type || "application/octet-stream",
+          bytes
+        });
+        return;
+      } catch (error) {
+        if (attempt >= (params.maxAttempts ?? 1) || signal?.aborted)
+          throw error;
+      }
+    }
   } finally {
     signal?.removeEventListener("abort", cancel);
     unsubscribe();

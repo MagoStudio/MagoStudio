@@ -9,7 +9,8 @@ const isImg2ImgModel = (model: string): model is Img2ImgType["model"] =>
   model in ModelSchemaMap;
 
 export const resolveImageRenderModelLabel = (
-  renderModel: string | undefined
+  renderModel: string | undefined,
+  t: (key: string) => string
 ): string | undefined => {
   if (!renderModel) return undefined;
   const modelWithoutTextToImageSuffix = renderModel.endsWith(
@@ -18,6 +19,6 @@ export const resolveImageRenderModelLabel = (
     ? renderModel.slice(0, -TEXT_TO_IMAGE_RENDER_MODEL_SUFFIX.length)
     : renderModel;
   return isImg2ImgModel(modelWithoutTextToImageSuffix)
-    ? ModelSchemaMap[modelWithoutTextToImageSuffix].label
+    ? t(ModelSchemaMap[modelWithoutTextToImageSuffix].labelKey)
     : renderModel;
 };

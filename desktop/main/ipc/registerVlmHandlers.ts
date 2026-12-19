@@ -7,6 +7,7 @@ import {
   type LocalAutoPromptInput,
   type LocalAutoPromptSaveInput,
   type LocalAutoPromptVersion,
+  type LocalEnhancePromptResult,
   type LocalEnhancePromptInput
 } from "../../shared/contracts";
 import type { LocalI2vPromptAdapter } from "../vlm/localI2vPromptAdapter";
@@ -65,10 +66,20 @@ const autoPromptSaveInput = (value: unknown): LocalAutoPromptSaveInput => {
 
 const enhancePromptInput = (value: unknown): LocalEnhancePromptInput => {
   const payload = record(value);
-  return {
-    query: text(payload.query, "query"),
-    version: optionalText(payload.version)
-  };
+  if (payload.version === "soundtrack") {
+    if (typeof payload.query !== "string")
+      throw new Error("query must be text");
+    return {
+      version: "soundtrack",
+      query: payload.query.trim(),
+      projectId: text(payload.projectId, "projectId"),
+      durationSeconds: optionalPositiveNumber(
+        payload.durationSeconds,
+        "durationSeconds"
+      )
+    };
+  }
+  return { query: text(payload.query, "query"), version: "img2img_kontext" };
 };
 
 const optionalPositiveNumber = (
@@ -85,12 +96,22 @@ const optionalPositiveNumber = (
 const adaptI2vPromptInput = (value: unknown): LocalAdaptI2vPromptInput => {
   const payload = record(value);
   const referenceAssetIds = payload.reference_asset_ids ?? [];
+  const audioReferenceCount = payload.audioReferenceCount ?? 0;
+  const maxAudioSlots = 64;
+  if (
+    typeof audioReferenceCount !== "number" ||
+    !Number.isInteger(audioReferenceCount) ||
+    audioReferenceCount < 0 ||
+    audioReferenceCount > maxAudioSlots
+  )
+    throw new Error("Invalid audio reference count");
   if (
     !Array.isArray(referenceAssetIds) ||
     !referenceAssetIds.every((id) => typeof id === "string" && id)
   )
     throw new Error("reference_asset_ids must be a list of asset ids");
   return {
+    audioReferenceCount,
     prompt: text(payload.prompt, "prompt"),
     reference_asset_ids: referenceAssetIds as string[],
     engine: optionalText(payload.engine),
@@ -101,7 +122,10 @@ const adaptI2vPromptInput = (value: unknown): LocalAdaptI2vPromptInput => {
 
 export const registerVlmHandlers = (
   service: VlmService,
-  i2vPromptAdapter: LocalI2vPromptAdapter
+  i2vPromptAdapter: LocalI2vPromptAdapter,
+  enhancePrompt: (
+    input: LocalEnhancePromptInput
+  ) => Promise<LocalEnhancePromptResult>
 ): void => {
   ipcMain.handle(IPC_CHANNELS.vlmStatus, async (event) => {
     requireTrustedSender(event);
@@ -121,7 +145,7 @@ export const registerVlmHandlers = (
   });
   ipcMain.handle(IPC_CHANNELS.vlmEnhancePrompt, async (event, input) => {
     requireTrustedSender(event);
-    return service.enhancePrompt(enhancePromptInput(input));
+    return enhancePrompt(enhancePromptInput(input));
   });
   ipcMain.handle(IPC_CHANNELS.vlmAdaptI2vPrompt, async (event, input) => {
     requireTrustedSender(event);

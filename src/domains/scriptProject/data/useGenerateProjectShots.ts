@@ -1,3 +1,4 @@
+import { ShotGenerateResult } from "@schemas/scriptProject";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { queryKeys } from "@/queryKeys";
@@ -7,17 +8,16 @@ import {
   postGenerateProjectShots
 } from "../api/postGenerateProjectShots";
 
-import { ScriptProjectMutationOptions } from "./scriptProjectMutationOptions";
-
-export const useGenerateProjectShots = (
-  options?: ScriptProjectMutationOptions<GenerateProjectShotsRequest>
-) => {
+export const useGenerateProjectShots = (options: {
+  onSuccess: (result: ShotGenerateResult) => void;
+  onError: (error: unknown, request: GenerateProjectShotsRequest) => void;
+}) => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (request: GenerateProjectShotsRequest) =>
       postGenerateProjectShots(request),
-    onSuccess: (_result, request) => {
+    onSuccess: (result, request) => {
       if (request.isDryRun) return;
 
       void queryClient.invalidateQueries({
@@ -30,7 +30,8 @@ export const useGenerateProjectShots = (
         queryKey: queryKeys.bulkRendersRuns.byProjectId(request.projectId)
       });
       void queryClient.invalidateQueries({ queryKey: queryKeys.balance.all });
+      options.onSuccess(result);
     },
-    onError: options?.onError
+    onError: options.onError
   });
 };

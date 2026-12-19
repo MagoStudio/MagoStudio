@@ -7,14 +7,14 @@ export interface UserLocalStorage {
   copiedRenderSettingsAndEngine: Record<string, unknown> | undefined;
   pastDueDismissed?: boolean;
   unlimitedAlertDismissedTime?: number | null;
-  mobileWarningDismissed?: boolean;
   appSidebarCollapsed?: boolean;
+  appSidebarCollapsedOnSocialMediaCreator?: boolean;
 }
 
 export const defaultUserLocalStorage: UserLocalStorage = {
   copiedRenderSettingsAndEngine: undefined,
   pastDueDismissed: false,
   unlimitedAlertDismissedTime: null,
-  mobileWarningDismissed: false,
-  appSidebarCollapsed: false
+  appSidebarCollapsed: false,
+  appSidebarCollapsedOnSocialMediaCreator: true
 };

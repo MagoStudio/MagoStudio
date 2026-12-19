@@ -34,7 +34,7 @@ const variantStyles = {
     "data-[disabled]:text-glyph-disabled"
   ),
   onImage: cn(
-    "backdrop-blur-xl bg-element-on-image text-glyph-primary-on-pic",
+    "backdrop-blur-[10px] bg-element-on-image text-glyph-primary-on-pic",
     "data-[hovered]:text-glyph-primary",
     "data-[pressed]:text-glyph-primary",
     "data-[disabled]:text-glyph-disabled"

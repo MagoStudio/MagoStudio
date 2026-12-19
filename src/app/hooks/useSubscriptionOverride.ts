@@ -12,6 +12,7 @@ const FORCE_NON_TEAM_MEMBER_KEY = "mago_dev_force_non_team_member_override";
 const MOCK_ONBOARDING_INCOMPLETE_KEY = "mago_dev_mock_onboarding_incomplete";
 const FORCE_ONBOARDING_COMPLETE_KEY = "mago_dev_force_onboarding_complete";
 const ONBOARDING_RESET_BASELINE_KEY = "mago_dev_onboarding_reset_baseline";
+const MOCK_ZERO_CREDITS_KEY = "mago_dev_mock_zero_credits";
 
 interface SubscriptionOverride {
   subscriptionOverride: SubscriptionType | null;
@@ -30,6 +31,8 @@ interface SubscriptionOverride {
   setForceOnboardingEnabledOverride: (value: boolean) => void;
   onboardingResetBaseline: string[];
   setOnboardingResetBaseline: (value: string[]) => void;
+  mockZeroCreditsOverride: boolean;
+  setMockZeroCreditsOverride: (value: boolean) => void;
 }
 
 export const useSubscriptionOverride = (): SubscriptionOverride => {
@@ -59,6 +62,9 @@ export const useSubscriptionOverride = (): SubscriptionOverride => {
 
   const [onboardingResetBaseline, setOnboardingResetBaselineRaw] =
     useLocalStorage<string[]>(ONBOARDING_RESET_BASELINE_KEY, []);
+
+  const [mockZeroCreditsOverride, setMockZeroCreditsRaw] =
+    useLocalStorage<boolean>(MOCK_ZERO_CREDITS_KEY, false);
 
   const setSubscriptionOverride = (type: SubscriptionType | null) => {
     if (!isRawTeamMember) return;
@@ -92,6 +98,10 @@ export const useSubscriptionOverride = (): SubscriptionOverride => {
     if (!isRawTeamMember) return;
     setOnboardingResetBaselineRaw(value);
   };
+  const setMockZeroCreditsOverride = (value: boolean) => {
+    if (!isRawTeamMember) return;
+    setMockZeroCreditsRaw(value);
+  };
   if (!isRawTeamMember) {
     return {
       subscriptionOverride: null,
@@ -109,7 +119,9 @@ export const useSubscriptionOverride = (): SubscriptionOverride => {
       forceOnboardingEnabledOverride: false,
       setForceOnboardingEnabledOverride: () => {},
       onboardingResetBaseline: [],
-      setOnboardingResetBaseline: () => {}
+      setOnboardingResetBaseline: () => {},
+      mockZeroCreditsOverride: false,
+      setMockZeroCreditsOverride: () => {}
     };
   }
 
@@ -129,6 +141,8 @@ export const useSubscriptionOverride = (): SubscriptionOverride => {
     forceOnboardingEnabledOverride,
     setForceOnboardingEnabledOverride,
     onboardingResetBaseline,
-    setOnboardingResetBaseline
+    setOnboardingResetBaseline,
+    mockZeroCreditsOverride,
+    setMockZeroCreditsOverride
   };
 };

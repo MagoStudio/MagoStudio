@@ -30,6 +30,7 @@ type VoiceSamplePanelPrototypeViewState = Omit<
   | "characterName"
   | "onSampleFilesChosen"
   | "onPlaySample"
+  | "onStopPlayback"
   | "onRemoveSample"
   | "onConsentChange"
   | "onCloneVoice"
@@ -92,7 +93,9 @@ const EMPTY_PANEL_VIEW_STATE: VoiceSamplePanelPrototypeViewState = {
   isClonedVoiceChosenForCharacter: false,
   isClonedVoiceMadeFromCurrentSamples: false,
   cloneRefusalReasons: [],
-  failedRequestMessage: null
+  failedRequestMessage: null,
+  playingSampleId: null,
+  isClonedVoicePlaying: false
 };
 
 const READY_PANEL_VIEW_STATE: VoiceSamplePanelPrototypeViewState = {

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { queryKeys } from "@/queryKeys";
 
@@ -49,14 +49,17 @@ export const useGetImageAssets = <
     staleTime: Infinity,
     gcTime: Infinity
   });
-  const allData = (() => {
-    void batchQuery.data;
-    return validAssetIds.map((id) =>
-      queryClient.getQueryData<ImageAssetResponse>(
-        queryKeys.imageAsset.byId(id)
-      )
-    );
-  })();
+  const cachedImageAssetQueries = useQueries({
+    queries: validAssetIds.map((id) => ({
+      queryKey: queryKeys.imageAsset.byId(id),
+      queryFn: () => getImageAsset(id),
+      enabled: false,
+      staleTime: Infinity,
+      gcTime: Infinity
+    }))
+  });
+  const allData: (ImageAssetResponse | undefined)[] =
+    cachedImageAssetQueries.map((query) => query.data);
   const transformedData = selectAll
     ? selectAll(allData)
     : (allData as TSelected);

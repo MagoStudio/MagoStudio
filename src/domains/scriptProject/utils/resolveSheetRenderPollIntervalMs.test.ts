@@ -23,7 +23,8 @@ const sheetImage = (
   url: null,
   thumbnail_url: null,
   created_at: createdAt,
-  has_description: false
+  has_description: false,
+  description_pending: false
 });
 
 const sheetGroup = (token: string, images: SheetImage[]): SheetGroup => ({
@@ -53,6 +54,33 @@ const resolve = (state: ProjectState | undefined) =>
   resolveSheetRenderPollIntervalMs({ projectState: state, nowMs: NOW_MS });
 
 describe("resolveSheetRenderPollIntervalMs", () => {
+  it("keeps polling fast after a render lands while its description is still being written", () => {
+    expect(
+      resolve(
+        projectState([
+          sheetGroup("crowd", [
+            {
+              ...sheetImage("v1", "success", "2026-09-23T11:59:00.000+00:00"),
+              description_pending: true
+            }
+          ])
+        ])
+      )
+    ).toBe(3000);
+  });
+
+  it("stops polling once a landed render's description is no longer pending", () => {
+    expect(
+      resolve(
+        projectState([
+          sheetGroup("crowd", [
+            sheetImage("v1", "success", "2026-09-23T11:59:00.000+00:00")
+          ])
+        ])
+      )
+    ).toBe(false);
+  });
+
   it("polls fast for a render created a minute ago", () => {
     expect(
       resolve(

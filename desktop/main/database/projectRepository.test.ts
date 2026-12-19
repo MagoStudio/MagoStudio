@@ -38,6 +38,26 @@ afterEach(async () => {
 });
 
 describe("ProjectRepository", () => {
+  test("does not list a pending Story as an empty Director Project during import", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "mago-pending-story-"));
+    temporaryDirectories.push(root);
+    const manager = new DatabaseManager();
+    managers.push(manager);
+    await manager.open(root);
+    const repository = new ProjectRepository(manager, async () => root);
+    const { id } = await repository.create({
+      name: "Story",
+      description: "",
+      settings: { type: "script_to_shots", local_story_pending: true }
+    });
+    expect(await repository.list()).toEqual([]);
+    await repository.saveStory(id, { id });
+    expect(await repository.listStories()).toMatchObject([{ project_id: id }]);
+    expect((await repository.get(id))?.settings).not.toHaveProperty(
+      "local_story_pending"
+    );
+  });
+
   test.each([
     { origin: "cloud", type: "script_to_shots" },
     { origin: "local", type: "timeline" }

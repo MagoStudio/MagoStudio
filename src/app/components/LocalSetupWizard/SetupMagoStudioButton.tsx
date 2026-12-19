@@ -9,11 +9,13 @@ import type { RequiredLocalInstall } from "./requiredLocalInstall";
 
 export const SetupMagoStudioButton = ({
   onOpen,
+  pinTooltip = true,
   setupMessage,
   requiredLocalInstall,
   lockedRenderButton
 }: {
   onOpen?: () => void;
+  pinTooltip?: boolean;
   setupMessage?: string;
   requiredLocalInstall?: RequiredLocalInstall;
   lockedRenderButton?: React.ReactNode;
@@ -55,7 +57,7 @@ export const SetupMagoStudioButton = ({
 
   return (
     <Tooltip
-      isVisible
+      isVisible={pinTooltip ? true : undefined}
       placement="top"
       textContent={message}
       trigger={

@@ -27,6 +27,12 @@ export function useHandleRenderSubmitError(options?: {
     const { kind, message } = parseRenderSubmitError(error);
 
     switch (kind) {
+      case RenderSubmitErrorKind.ImageModelUnavailable:
+        showRefusalToast(
+          t("notifications.image_model_unavailable.description")
+        );
+        return true;
+
       case RenderSubmitErrorKind.ModeNotAvailable:
         showRefusalToast(
           t("notifications.payment_flow_unlimited_not_available.description")

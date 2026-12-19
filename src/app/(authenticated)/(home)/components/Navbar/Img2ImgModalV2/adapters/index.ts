@@ -12,6 +12,11 @@ export const modelAdapters = {
   nanobanana_2: nanobanana2Adapter,
   nanobanana_pro: nanobananaProAdapter,
   qwen: qwenAdapter,
+  gpt_image_2_5_azure: {
+    buildSettings: () => ({ num_images: 1 }),
+    computeCost: () => 0,
+    availableInRelaxedMode: false
+  },
   gpt_image_2_6: gptImage26Adapter
 } satisfies {
   [M in Img2ImgType["model"]]: ModelAdapter<Extract<Img2ImgType, { model: M }>>;

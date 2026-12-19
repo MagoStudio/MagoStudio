@@ -257,23 +257,3 @@ const CreatePlanRequestSchema = z
     }
   );
 export type CreatePlanRequest = z.infer<typeof CreatePlanRequestSchema>;
-
-const CreateScenarioPlanRequestSchema = z.object({
-  script: z.string().min(1),
-  output_size: z.tuple([z.number().int(), z.number().int()]),
-  max_shots: z.number().int().optional(),
-  shot_duration_s: z.number().optional(),
-  project_id: z.string().optional(),
-  project_name: z.string().optional(),
-  render_mode: z.enum(["credits", "unlimited"]).optional(),
-  name: z.string().max(PLAN_NAME_MAX_LENGTH).optional()
-});
-export type CreateScenarioPlanRequest = z.infer<
-  typeof CreateScenarioPlanRequestSchema
->;
-
-export const ScenarioPlanCreatedSchema = z.object({
-  plan_id: z.string().uuid(),
-  status: PlanStatusSchema
-});
-export type ScenarioPlanCreated = z.infer<typeof ScenarioPlanCreatedSchema>;

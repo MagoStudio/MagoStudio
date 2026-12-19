@@ -3,7 +3,7 @@ import { SheetGroup, ShotState } from "@schemas/scriptProject";
 import { ShotRenderEngine } from "../constants";
 
 import { estimateShotRenderCredits } from "./estimateShotRenderCredits";
-import { isSeedance2_5ShotRenderEngine } from "./isSeedance2_5ShotRenderEngine";
+import { isShotRenderEnginePlannedLikeSeedance2_5 } from "./isShotRenderEnginePlannedLikeSeedance2_5";
 import { resolveShotReferenceImageSizes } from "./resolveShotReferenceImageSizes";
 import { resolveShotRenderFrames } from "./resolveShotRenderFrames";
 
@@ -18,7 +18,8 @@ export const estimateStaleShotsCredits = ({
   outputSize,
   projectShotFrames,
   attemptsPerShot,
-  sheetGroups
+  sheetGroups,
+  isHappyWanPrimeSelected
 }: {
   staleShots: ShotState[];
   shotEngine: ShotRenderEngine;
@@ -26,6 +27,7 @@ export const estimateStaleShotsCredits = ({
   projectShotFrames: number;
   attemptsPerShot: number;
   sheetGroups: SheetGroup[];
+  isHappyWanPrimeSelected: boolean;
 }): number =>
   staleShots.reduce((totalCredits, shot) => {
     const shotFrames = resolveShotRenderFrames({
@@ -42,12 +44,15 @@ export const estimateStaleShotsCredits = ({
 
     return (
       totalCredits +
-      (isSeedance2_5ShotRenderEngine(shotEngine) ? 1 : attemptsPerShot) *
+      (isShotRenderEnginePlannedLikeSeedance2_5(shotEngine)
+        ? 1
+        : attemptsPerShot) *
         estimateShotRenderCredits({
           shotEngine,
           outputSize,
           shotFrames,
-          referenceImageSizes
+          referenceImageSizes,
+          isHappyWanPrimeSelected
         })
     );
   }, 0);

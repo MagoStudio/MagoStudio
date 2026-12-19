@@ -142,7 +142,7 @@ export const OnboardingRenderModal: React.FC = () => {
               {t("titles.onboarding_render_sending.label")}
             </Text>
             <textarea
-              className="min-h-[166px] w-full resize-none rounded bg-element-for-hover p-2 text-md text-glyph-primary-on-pic placeholder:text-glyph-disabled scrollbar-custom"
+              className="min-h-[166px] w-full resize-none rounded bg-element-for-hover p-2 text-sm text-glyph-primary-on-pic placeholder:text-glyph-disabled scrollbar-custom"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder={t("titles.onboarding_render_prompt.placeholder")}

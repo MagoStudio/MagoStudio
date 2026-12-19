@@ -33,7 +33,6 @@ export const Prompt: React.FC<PromptProps> = ({
 }) => {
   const { t } = useTranslation();
   const fieldError = useRenderSettingFieldError(name, allValues);
-
   const styleReferenceImageId =
     typeof allValues?.source_image_slot === "string"
       ? allValues.source_image_slot

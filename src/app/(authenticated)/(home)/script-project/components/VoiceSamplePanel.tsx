@@ -13,12 +13,14 @@ import { LibraryVoice } from "@schemas/voiceLibrary";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { usePlayingVoicePreviewKey } from "./hooks/usePlayingVoicePreviewKey";
 import { useVoiceSampleUploads } from "./hooks/useVoiceSampleUploads";
 import { buildVoiceSampleListItems } from "./utils/buildVoiceSampleListItems";
 import { VoiceSampleListItem } from "./utils/voiceSampleListItem";
 import { VoiceSamplePanelView } from "./VoiceSamplePanelView";
 
 const CLONED_VOICE_SOURCE = "cloned";
+const CLONED_VOICE_PLAYBACK_KEY = "cloned-voice";
 
 export type VoiceSamplePanelProps = {
   characterName: string;
@@ -39,6 +41,14 @@ export const VoiceSamplePanel = ({
   const playbackAudioRef = useRef<HTMLAudioElement>(null);
   const latestPlaybackRequestIdRef = useRef(0);
   const fetchLibraryVoicePreviewUrl = useFetchLibraryVoicePreviewUrl();
+  const {
+    playingVoicePreviewKey,
+    trackVoicePreviewPlayback,
+    clearPlayingVoicePreviewKey
+  } = usePlayingVoicePreviewKey();
+  const isClonedVoicePlaying =
+    playingVoicePreviewKey === CLONED_VOICE_PLAYBACK_KEY;
+  const playingSampleId = isClonedVoicePlaying ? null : playingVoicePreviewKey;
   const [draftVoiceAssetId, setDraftVoiceAssetId] = useState<string | null>(
     null
   );
@@ -138,24 +148,35 @@ export const VoiceSamplePanel = ({
     });
   };
 
-  const playAudioFromStart = (audioUrl: string) => {
+  const playAudioFromStart = async (audioUrl: string): Promise<boolean> => {
     const playbackAudio = playbackAudioRef.current;
-    if (!playbackAudio) return;
+    if (!playbackAudio) return false;
     playbackAudio.src = audioUrl;
     playbackAudio.currentTime = 0;
-    void playbackAudio.play().catch(() => playbackAudio.pause());
+    try {
+      await playbackAudio.play();
+      return true;
+    } catch {
+      playbackAudio.pause();
+      return false;
+    }
   };
 
   const playSample = (sample: VoiceSampleListItem) => {
-    if (!sample.playbackUrl) return;
+    const samplePlaybackUrl = sample.playbackUrl;
+    if (!samplePlaybackUrl) return;
     latestPlaybackRequestIdRef.current += 1;
-    playAudioFromStart(sample.playbackUrl);
+    void trackVoicePreviewPlayback(sample.sampleId, () =>
+      playAudioFromStart(samplePlaybackUrl)
+    );
   };
 
-  const playClonedVoice = async () => {
-    if (!libraryVoice?.voice_id) return;
+  const startClonedVoicePlayback = async (): Promise<boolean> => {
+    if (!libraryVoice?.voice_id) return false;
     latestPlaybackRequestIdRef.current += 1;
     const playbackRequestId = latestPlaybackRequestIdRef.current;
+    const isLatestPlaybackRequest = () =>
+      playbackRequestId === latestPlaybackRequestIdRef.current;
     try {
       const clonedVoicePreviewUrl =
         libraryVoice.preview_url ??
@@ -163,11 +184,28 @@ export const VoiceSamplePanel = ({
           voiceAssetId: libraryVoice.asset_id,
           providerVoiceId: libraryVoice.voice_id
         }));
-      if (playbackRequestId !== latestPlaybackRequestIdRef.current) return;
-      playAudioFromStart(clonedVoicePreviewUrl);
+      if (!isLatestPlaybackRequest()) return false;
+      return await playAudioFromStart(clonedVoicePreviewUrl);
     } catch {
-      playbackAudioRef.current?.pause();
+      if (isLatestPlaybackRequest()) playbackAudioRef.current?.pause();
+      return false;
     }
+  };
+
+  const playClonedVoice = () =>
+    void trackVoicePreviewPlayback(
+      CLONED_VOICE_PLAYBACK_KEY,
+      startClonedVoicePlayback
+    );
+
+  const stopPlayback = () => {
+    latestPlaybackRequestIdRef.current += 1;
+    const playbackAudio = playbackAudioRef.current;
+    if (playbackAudio) {
+      playbackAudio.pause();
+      playbackAudio.currentTime = 0;
+    }
+    clearPlayingVoicePreviewKey();
   };
 
   const startCloningVoice = () => {
@@ -200,17 +238,25 @@ export const VoiceSamplePanel = ({
         }
         cloneRefusalReasons={cloneRefusalReasons}
         failedRequestMessage={failedRequestMessage}
+        playingSampleId={playingSampleId}
+        isClonedVoicePlaying={isClonedVoicePlaying}
         onSampleFilesChosen={chooseSampleFiles}
         onPlaySample={playSample}
+        onStopPlayback={stopPlayback}
         onRemoveSample={removeSample}
         onConsentChange={setEditedConsent}
         onCloneVoice={startCloningVoice}
         onChooseClonedVoice={() => {
           if (libraryVoice) chooseClonedVoice(libraryVoice);
         }}
-        onPlayClonedVoice={() => void playClonedVoice()}
+        onPlayClonedVoice={playClonedVoice}
       />
-      <audio ref={playbackAudioRef} preload="none" />
+      <audio
+        ref={playbackAudioRef}
+        preload="none"
+        onEnded={clearPlayingVoicePreviewKey}
+        onError={clearPlayingVoicePreviewKey}
+      />
     </>
   );
 };

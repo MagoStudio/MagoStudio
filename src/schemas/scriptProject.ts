@@ -145,7 +145,10 @@ const SheetImageSchema = z.object({
    * (`has_description`) rather than truthiness distinguishes "never described" from a
    * deliberate blank. */
   description: z.string().nullable().optional(),
-  has_description: z.boolean().default(false)
+  has_description: z.boolean().default(false),
+  /** True while the backend is still writing this version's description. It lands seconds
+   * after the render succeeds, so project state keeps polling until it does. */
+  description_pending: z.boolean().optional()
 });
 
 export type SheetImage = z.infer<typeof SheetImageSchema>;
@@ -710,6 +713,13 @@ export const ScriptChatMessageRowSchema = z.object({
 });
 
 export type ScriptChatMessageRow = z.infer<typeof ScriptChatMessageRowSchema>;
+
+export const ScriptChatReplyChoiceSchema = z.object({
+  question: z.string().trim().min(1),
+  options: z.array(z.string().trim().min(1)).min(1)
+});
+
+export type ScriptChatReplyChoice = z.infer<typeof ScriptChatReplyChoiceSchema>;
 
 export const GetScriptChatMessagesResponseSchema = z.object({
   project_id: z.string(),

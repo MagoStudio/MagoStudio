@@ -11,6 +11,7 @@ import {
   type ProjectListItem,
   fetchProjectList
 } from "./api/fetchProjectList";
+import { keepFirstProjectOfEachId } from "./utils/keepFirstProjectOfEachId";
 import { keepProjectsOfType } from "./utils/keepProjectsOfType";
 
 const SECONDS_PER_MINUTE = 60;
@@ -59,7 +60,9 @@ export const useProjectList = ({
     refetchOnReconnect: true
   });
   const allItems: ProjectListItem[] = keepProjectsOfType(
-    query.data?.pages.flatMap((page) => page.items) ?? [],
+    keepFirstProjectOfEachId(
+      query.data?.pages.flatMap((page) => page.items) ?? []
+    ),
     projectType
   );
   const totalCount = query.data?.pages[0]?.pagination.total ?? 0;

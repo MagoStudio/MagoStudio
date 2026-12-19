@@ -13,7 +13,8 @@ export interface VideoModelCategoryGroup {
 
 const PLAN_EXCLUDED_ENGINES = new Set<VideoEngine>([
   VideoEngine.V2_5_0,
-  VideoEngine.V5_1_0
+  VideoEngine.V5_1_0,
+  VideoEngine.topaz_precision
 ]);
 
 export function getSelectablePlanVideoModels(

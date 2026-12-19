@@ -7,7 +7,16 @@ import { promisify } from "node:util";
 import ffmpegPath from "ffmpeg-static";
 import { expect, it } from "vitest";
 
-import { concatenateVideos, extractMetricsFrameGrid } from "./localScriptMedia";
+import {
+  storyboardPixels,
+  concatenateVideos,
+  extractMetricsFrameGrid
+} from "./localScriptMedia";
+import {
+  templatePng,
+  videoCopyPng,
+  templateLayout
+} from "./storyboards/template";
 
 it("keeps every video frame when the original audio and music both end early", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "mago-cut-test-"));
@@ -91,5 +100,32 @@ it("extracts both a full metrics grid and the final-frame partial grid with bund
     }
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it("removes storyboard numbers and borders and softens only the video reference", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "mago-board-test-"));
+  try {
+    const sheet = path.join(directory, "board.png");
+    const size = [1280, 720];
+    const original = templatePng(2, size);
+    await writeFile(sheet, original);
+    const pixels = await storyboardPixels(sheet);
+    const panel = templateLayout(2, size).panels[0]!;
+    const center =
+      (panel.top + Math.floor(panel.height / 2)) * 1536 +
+      panel.left +
+      Math.floor(panel.width / 2);
+    pixels.fill(0, center - 20, center + 20);
+    const copy = videoCopyPng(pixels, 2, size);
+    const output = path.join(directory, "copy.png");
+    await writeFile(output, copy);
+    const softened = await storyboardPixels(output);
+    expect(softened[center]).toBeGreaterThan(140);
+    expect(softened[center]).toBeLessThan(255);
+    expect(softened[panel.top * 1536 + panel.left]).toBe(255);
+    expect(await storyboardPixels(sheet)).not.toEqual(softened);
+  } finally {
+    await rm(directory, { force: true, recursive: true });
   }
 });

@@ -27,12 +27,17 @@ describe("SidebarProjectTypeLinks", () => {
     navigation.searchParams = new URLSearchParams();
   });
 
-  it("lists the available project types in order, as text only", () => {
+  it("lists the links in the Home tools order, as text only", () => {
     renderAt("/");
 
     expect(
       screen.getAllByRole("listitem").map((item) => item.textContent)
-    ).toEqual(["Video to Video", "Mago Director", "Generate image"]);
+    ).toEqual([
+      "Mago Stories",
+      "Mago Director",
+      "Video to Video",
+      "Generate image"
+    ]);
     screen.getAllByRole("listitem").forEach((item) => {
       expect(within(item).queryByRole("img")).toBeNull();
       expect(item.querySelector("svg")).toBeNull();
@@ -42,7 +47,7 @@ describe("SidebarProjectTypeLinks", () => {
   it("links each available project type to its list page", () => {
     renderAt("/");
 
-    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getAllByRole("link")).toHaveLength(4);
     expect(screen.getByRole("link", { name: "Mago Director" })).toHaveAttribute(
       "href",
       "/projects?type=script_to_shots"
@@ -50,6 +55,10 @@ describe("SidebarProjectTypeLinks", () => {
     expect(
       screen.getByRole("link", { name: "Generate image" })
     ).toHaveAttribute("href", "/projects?type=image");
+    expect(screen.getByRole("link", { name: "Mago Stories" })).toHaveAttribute(
+      "href",
+      "/social-media-creator/projects"
+    );
   });
 
   it("shows Image to users who are not team members too", () => {
@@ -61,7 +70,12 @@ describe("SidebarProjectTypeLinks", () => {
 
     expect(
       screen.getAllByRole("listitem").map((item) => item.textContent)
-    ).toEqual(["Video to Video", "Mago Director", "Generate image"]);
+    ).toEqual([
+      "Mago Stories",
+      "Mago Director",
+      "Video to Video",
+      "Generate image"
+    ]);
     window.localStorage.removeItem("mago_dev_force_non_team_member_override");
   });
 
@@ -92,6 +106,18 @@ describe("SidebarProjectTypeLinks", () => {
       "aria-current",
       "page"
     );
+  });
+
+  it("marks Mago Stories as the current page on its own page, and no project type", () => {
+    renderAt("/social-media-creator/", "projectId=p1");
+
+    expect(screen.getByRole("link", { name: "Mago Stories" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(
+      screen.getByRole("link", { name: "Mago Director" })
+    ).not.toHaveAttribute("aria-current");
   });
 
   it("marks nothing on the home page", () => {

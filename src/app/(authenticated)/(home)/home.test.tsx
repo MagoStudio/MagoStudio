@@ -33,7 +33,7 @@ describe("Homepage", () => {
     window.localStorage.removeItem(FORCE_NON_TEAM_MEMBER_KEY);
   });
 
-  test("A team member sees a card for every tool, in the sidebar's order", () => {
+  test("A team member sees a card for every tool, Mago Stories and Mago Director first", () => {
     renderWithProviders(<HomePage />);
 
     const toolsBlock = screen.getByRole("region", { name: "Tools" });
@@ -43,8 +43,9 @@ describe("Homepage", () => {
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent)
     ).toEqual([
-      "Video to Video",
+      "Mago Stories",
       "Mago Director",
+      "Video to Video",
       "Generate image",
       "Generate video"
     ]);
@@ -53,8 +54,9 @@ describe("Homepage", () => {
         .getAllByRole("link")
         .map((toolLink) => toolLink.getAttribute("href"))
     ).toEqual([
-      "/projects?type=timeline",
+      "/social-media-creator/projects",
       "/projects?type=script_to_shots",
+      "/projects?type=timeline",
       "/projects?type=image",
       "/generate-video/projects"
     ]);
@@ -70,8 +72,9 @@ describe("Homepage", () => {
         .getAllByRole("link")
         .map((toolLink) => toolLink.getAttribute("href"))
     ).toEqual([
-      "/projects?type=timeline",
+      "/social-media-creator/projects",
       "/projects?type=script_to_shots",
+      "/projects?type=timeline",
       "/projects?type=image",
       "/generate-video/projects"
     ]);

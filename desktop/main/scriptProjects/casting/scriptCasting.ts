@@ -16,6 +16,8 @@ import {
   INCLUDE_DIALOGUE_SHOTS_INSTRUCTION,
   PROMPTS_RESPONSE_SCHEMA,
   SCRIPT_CASTING_ATOMIC_SHOTS_BATCH_SIZE,
+  CINEMA_GRAMMAR_PROMPT,
+  TARGET_LENGTH_INSTRUCTION,
   SCRIPT_CASTING_PROMPT,
   SCRIPT_CASTING_PROMPTS_PROMPT,
   SCRIPT_CASTING_SHOTS_PROMPT,
@@ -51,7 +53,7 @@ const SCRIPT_SHOT_MIN_DURATION_SECONDS = 5;
 const SCRIPT_SHOT_MAX_DURATION_SECONDS = 15;
 
 const SLUGLINE_RE =
-  /^(?<int_ext>INT\.\/EXT\.|EXT\.\/INT\.|INT\/EXT\.|EXT\/INT\.|I\/E\.|INT\.|EXT\.)\s+(?<location>.+)\s+[—–-]\s+(?<time>.+?)\s*$/gim;
+  /^(INT\.\/EXT\.|EXT\.\/INT\.|INT\/EXT\.|EXT\/INT\.|I\/E\.|INT\.|EXT\.)\s+(?:.+)\s+[—–-]\s+(.+?)\s*$/gim;
 
 const NOTES_HEADING_RE =
   /^(?:SHOOTING NOTES|Shooting Notes|Shooting notes)\s*$/gm;
@@ -116,8 +118,8 @@ export const parseSequences = (text: string): RegexSequence[] => {
     return {
       id: index + 1,
       heading: pyStrip(match[0]),
-      int_ext: normalizeIntExt(match.groups!.int_ext!),
-      time_of_day: pyStrip(match.groups!.time!),
+      int_ext: normalizeIntExt(match[1]!),
+      time_of_day: pyStrip(match[2]!),
       text: pyStrip(bodyText.slice(start, end))
     };
   });
@@ -279,7 +281,8 @@ export const buildAtomicShotsContents = (
   separateCamera = false,
   includeDialogue = false,
   sequenceMode = false,
-  crowds: JsonRecord[] = []
+  crowds: JsonRecord[] = [],
+  targetDurationS?: number | null
 ): string[] => {
   const textsById = new Map(
     regexSequences.map((sequence) => [sequence.id, sequence.text])
@@ -296,7 +299,9 @@ export const buildAtomicShotsContents = (
         : "";
     const stated =
       typeof sequence.stated_duration_s === "number"
-        ? "\nStated length: " + sequence.stated_duration_s + "s"
+        ? "\nStated length: " +
+          sequence.stated_duration_s +
+          "s — the script times this sequence, so its shots add up to about that"
         : "";
     const body = text ?? "(text not repeated here — see full script below)";
     return `${header}\n${known}${crowdInfo}${stated}\n${body}`;
@@ -321,7 +326,19 @@ export const buildAtomicShotsContents = (
     ...(crowds.length ? [formatTokenRegistryBlock("CROWDS", crowds)] : [])
   ].join("\n\n");
   if (sequenceMode) {
-    const contents = [context, registry, SCRIPT_CASTING_SHOTS_SEQUENCE_PROMPT];
+    const contents = [
+      context,
+      registry,
+      SCRIPT_CASTING_SHOTS_SEQUENCE_PROMPT,
+      CINEMA_GRAMMAR_PROMPT
+    ];
+    if (targetDurationS)
+      contents.push(
+        TARGET_LENGTH_INSTRUCTION.replaceAll(
+          "{seconds}",
+          String(targetDurationS)
+        )
+      );
     if (separateStyle) contents.push(SEPARATE_STYLE_CONTENT_ONLY_INSTRUCTION);
     if (includeDialogue) contents.push(INCLUDE_DIALOGUE_SCENES_INSTRUCTION);
     return contents;
@@ -335,7 +352,7 @@ export const buildAtomicShotsContents = (
 };
 
 /** An environment's int_ext from its own sequences. */
-const applyIntExtFromSequences = (
+export const applyIntExtFromSequences = (
   environments: JsonRecord[],
   sequencesById: Map<unknown, JsonRecord>
 ): void => {
@@ -357,7 +374,7 @@ const applyIntExtFromSequences = (
   }
 };
 
-const addTokenNames = (entities: JsonRecord[]): JsonRecord[] => {
+export const addTokenNames = (entities: JsonRecord[]): JsonRecord[] => {
   for (const entity of entities) {
     const baseToken = slugifyName(String(entity.name));
     const alt = normalizeAlt(entity.alt);
@@ -477,6 +494,9 @@ const resolvedDialogue = (lines: unknown): JsonRecord[] =>
       return { ...entry, language };
     });
 
+const MS_PER_SECOND = 1000;
+const statedSeconds = (ms: unknown) =>
+  typeof ms === "number" && ms > 0 ? ms / MS_PER_SECOND : null;
 const videoPromptsById = (
   sequenceVideoPrompts: JsonRecord[],
   knownIds: Set<unknown>
@@ -486,7 +506,7 @@ const videoPromptsById = (
     if (!knownIds.has(entry.id)) continue;
     byId.set(entry.id, {
       video_prompt: entry.video_prompt,
-      stated_duration_s: entry.stated_duration_s,
+      stated_duration_s: statedSeconds(entry.stated_duration_ms),
       needs_previous_frame: entry.needs_previous_frame ?? false,
       camera: entry.camera ?? null,
       dialogue: resolvedDialogue(entry.dialogue)
@@ -902,9 +922,11 @@ export type CastingOptions = {
   separateStyle?: boolean;
   separateCamera?: boolean;
   includeDialogue?: boolean;
+  targetDurationS?: number | null;
   sequenceMode?: boolean;
   /** The single-call word threshold. Defaults to the backend's. */
   singleCallMaxWords?: number;
+  castingPrompt?: string;
 };
 
 const dumpList = (value: unknown): JsonRecord[] =>
@@ -920,7 +942,7 @@ const singleCall = async (
     contents: buildContents(
       regexSequences,
       scriptText,
-      SCRIPT_CASTING_PROMPT,
+      options.castingPrompt,
       options.shotLimit,
       options.splitAlts,
       options.separateStyle,
@@ -947,7 +969,7 @@ const singleCall = async (
     options.splitAlts,
     (parsed.visual_style as string | null) ?? null,
     dumpList(parsed.crowds),
-    parsed.stated_total_s
+    statedSeconds(parsed.stated_total_ms)
   );
   casting.generation_mode = "single_call";
   return casting;
@@ -1030,7 +1052,7 @@ const twoCall = async (
       dumpList(structure.crowds),
       byIndex(prompts.crowds)
     ),
-    structure.stated_total_s
+    statedSeconds(structure.stated_total_ms)
   );
   casting.generation_mode = "two_call";
   return casting;
@@ -1075,7 +1097,8 @@ const generateAtomicShots = async (
           options.separateCamera,
           options.includeDialogue,
           options.sequenceMode,
-          dumpList(casting.crowds)
+          dumpList(casting.crowds),
+          options.targetDurationS
         ),
         schema: ATOMIC_SHOTS_RESPONSE_SCHEMA,
         model: CastingModel.ScriptCastingAtomicShotsResult,
@@ -1114,7 +1137,9 @@ export const generateCasting = async (
     separateStyle: !!options.separateStyle,
     separateCamera: !!options.separateCamera,
     includeDialogue: !!options.includeDialogue,
+    targetDurationS: options.targetDurationS ?? null,
     sequenceMode: !!options.sequenceMode,
+    castingPrompt: options.castingPrompt || SCRIPT_CASTING_PROMPT,
     singleCallMaxWords:
       options.singleCallMaxWords ?? SCRIPT_CASTING_SINGLE_CALL_MAX_WORDS
   };
@@ -1127,6 +1152,14 @@ export const generateCasting = async (
       ? await singleCall(call, scriptText, regexSequences, resolved)
       : await twoCall(call, scriptText, regexSequences, resolved);
   if (resolved.atomicShots) {
+    const lengths = dumpList(casting.sequences).map((s) => s.stated_duration_s);
+    resolved.targetDurationS ??=
+      typeof casting.stated_total_s === "number"
+        ? casting.stated_total_s
+        : lengths.length &&
+            lengths.every((n): n is number => typeof n === "number" && n > 0)
+          ? Number(lengths.reduce((sum, n) => sum + n, 0).toFixed(2))
+          : null;
     try {
       casting.shots = await generateAtomicShots(
         call,

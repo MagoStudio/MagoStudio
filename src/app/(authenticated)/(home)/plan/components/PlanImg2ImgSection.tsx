@@ -2,6 +2,7 @@
 import { Text } from "@components/Text";
 import { ModelSelector } from "@home/components/Navbar/Img2ImgModalV2/ModelSelector";
 import {
+  DEFAULT_IMAGE_EDIT_MODEL,
   Img2ImgSchema,
   Img2ImgType
 } from "@home/components/Navbar/Img2ImgModalV2/schemas";
@@ -22,7 +23,7 @@ interface PlanImg2ImgSectionProps {
 }
 
 const PLAN_IMG2IMG_DEFAULTS = Img2ImgSchema.parse({
-  model: "nanobanana_pro",
+  model: DEFAULT_IMAGE_EDIT_MODEL,
   frameType: "video"
 });
 

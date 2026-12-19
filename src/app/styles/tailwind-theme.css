@@ -361,6 +361,10 @@
   --animate-heroSlideUp: heroSlideUp 1.5s ease-out forwards;
   --animate-status-color-change: status-color-change 1.5s infinite ease-in-out;
   --animate-status-pulse: status-pulse 1.5s infinite ease-in-out;
+  --animate-input-attention: input-attention 1.6s 3 ease-in-out;
+  --animate-star01Anim: star01Anim 2s linear infinite;
+  --animate-star02Anim: star02Anim 2s linear infinite;
+  --animate-star03Anim: star03Anim 2s linear infinite;
   --animate-mago-shimmer: mago-shimmer 4.5s linear infinite;
   --animate-circular-progress-spin: circular-progress-spin 1.2s steps(24, end)
     infinite;
@@ -428,6 +432,18 @@
 
   50% {
     background-color: currentColor;
+  }
+}
+
+@keyframes input-attention {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+
+  50% {
+    box-shadow: 0 0 0 5px
+      color-mix(in srgb, var(--color-element-primary-on-pic) 28%, transparent);
   }
 }
 

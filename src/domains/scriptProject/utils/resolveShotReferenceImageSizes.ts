@@ -1,4 +1,4 @@
-import { SheetGroup, ShotState } from "@schemas/scriptProject";
+import { SheetGroup } from "@schemas/scriptProject";
 
 import { readOutputSize } from "./readOutputSize";
 
@@ -8,7 +8,7 @@ export const resolveShotReferenceImageSizes = ({
   outputSize,
   isContinuationSent
 }: {
-  shot: ShotState;
+  shot: { references: Record<string, { asset_id: string }[]> };
   sheetGroups: SheetGroup[];
   outputSize: [number, number];
   isContinuationSent: boolean;

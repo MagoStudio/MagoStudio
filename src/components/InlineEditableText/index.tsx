@@ -60,18 +60,12 @@ export const InlineEditableText = forwardRef<
       handleKeyDown: handleKeyDownRaw
     } = useInlineRename(value, onSave);
 
-    const startEditingRef = useRef<(e?: React.MouseEvent) => void>(() => {});
-    startEditingRef.current = (e?: React.MouseEvent) => {
+    const startEditing = (e?: React.MouseEvent) => {
       startEditingRaw(e);
       onEditingChange?.(true);
     };
-    const startEditing = (e?: React.MouseEvent) => startEditingRef.current(e);
 
-    useImperativeHandle(
-      ref,
-      () => ({ startEditing: () => startEditingRef.current() }),
-      []
-    );
+    useImperativeHandle(ref, () => ({ startEditing: () => startEditing() }));
 
     const handleSave = () => {
       handleSaveRaw();
@@ -126,15 +120,13 @@ export const InlineEditableText = forwardRef<
       );
     }
 
-    const handleDoubleClickTriggerClick = onSingleClick
-      ? () => {
-          if (clickTimerRef.current) return;
-          clickTimerRef.current = setTimeout(() => {
-            clickTimerRef.current = null;
-            onSingleClick();
-          }, DOUBLE_CLICK_DELAY_MS);
-        }
-      : undefined;
+    const handleDoubleClickTriggerClick = () => {
+      if (!onSingleClick || clickTimerRef.current) return;
+      clickTimerRef.current = setTimeout(() => {
+        clickTimerRef.current = null;
+        onSingleClick();
+      }, DOUBLE_CLICK_DELAY_MS);
+    };
 
     const handleDoubleClick = () => {
       if (clickTimerRef.current) {
@@ -149,9 +141,7 @@ export const InlineEditableText = forwardRef<
         ? { onClick: startEditing }
         : {
             onDoubleClick: handleDoubleClick,
-            ...(handleDoubleClickTriggerClick && {
-              onClick: handleDoubleClickTriggerClick
-            })
+            onClick: handleDoubleClickTriggerClick
           };
 
     return (

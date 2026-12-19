@@ -1,7 +1,8 @@
 import { VideoEngine } from "@models/video/types";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  HAPPY_WAN_SHOT_RENDER_ENGINE,
   MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
   RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
   RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
@@ -281,4 +282,51 @@ describe("estimateShotRenderCredits", () => {
     ).toBe(0);
     expect(priceMinimaxH3Max({ shotFrames: 0 })).toBe(0);
   });
+});
+
+describe("estimateShotRenderCredits on HappyWan after the discount ends", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2026, 11, 20));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    {
+      isHappyWanPrimeSelected: false,
+      outputSize: [1280, 720],
+      expectedCredits: 600
+    },
+    {
+      isHappyWanPrimeSelected: true,
+      outputSize: [1280, 720],
+      expectedCredits: 840
+    },
+    {
+      isHappyWanPrimeSelected: false,
+      outputSize: OUTPUT_SIZE_1080P,
+      expectedCredits: 1200
+    },
+    {
+      isHappyWanPrimeSelected: true,
+      outputSize: OUTPUT_SIZE_1080P,
+      expectedCredits: 1680
+    }
+  ] as const)(
+    "prices a 5 s Shot at $outputSize, Prime $isHappyWanPrimeSelected, at $expectedCredits",
+    ({ isHappyWanPrimeSelected, outputSize, expectedCredits }) => {
+      expect(
+        estimateShotRenderCredits({
+          shotEngine: HAPPY_WAN_SHOT_RENDER_ENGINE,
+          outputSize: [...outputSize],
+          shotFrames: FIVE_SECOND_TRACK_FRAMES_AT_24_FPS,
+          referenceImageSizes: squareImages(12),
+          isHappyWanPrimeSelected
+        })
+      ).toBe(expectedCredits);
+    }
+  );
 });

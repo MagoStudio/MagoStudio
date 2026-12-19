@@ -21,6 +21,7 @@ import { RadioGroup } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { useDebounceValue } from "usehooks-ts";
 
+import { usePlayingVoicePreviewKey } from "./hooks/usePlayingVoicePreviewKey";
 import { VOICE_LIBRARY_LANGUAGE_CODES } from "./utils/voiceLibraryLanguageCodes";
 import { VoiceRadioCard } from "./VoiceRadioCard";
 
@@ -42,7 +43,12 @@ export const ElevenLabsVoiceLibrary = ({
 }: Props) => {
   const { t, i18n } = useTranslation();
   const previewAudioRef = useRef<HTMLAudioElement>(null);
-  const { playVoicePreview } = usePlayVoicePreview();
+  const { playVoicePreview, stopVoicePreview } = usePlayVoicePreview();
+  const {
+    playingVoicePreviewKey: playingStockVoiceId,
+    trackVoicePreviewPlayback,
+    clearPlayingVoicePreviewKey
+  } = usePlayingVoicePreviewKey();
   const [selectedLanguageKey, setSelectedLanguageKey] = useState<string>(
     DEFAULT_LIBRARY_LANGUAGE_CODE
   );
@@ -123,10 +129,18 @@ export const ElevenLabsVoiceLibrary = ({
   const playStockVoicePreview = (stockVoice: StockVoice) => {
     const previewAudio = previewAudioRef.current;
     if (!previewAudio) return;
-    void playVoicePreview(previewAudio, {
-      voiceId: stockVoice.voice_id,
-      providerPreviewUrl: stockVoice.preview_url
-    });
+    void trackVoicePreviewPlayback(stockVoice.voice_id, () =>
+      playVoicePreview(previewAudio, {
+        voiceId: stockVoice.voice_id,
+        providerPreviewUrl: stockVoice.preview_url
+      })
+    );
+  };
+
+  const stopStockVoicePreview = () => {
+    const previewAudio = previewAudioRef.current;
+    if (previewAudio) stopVoicePreview(previewAudio);
+    clearPlayingVoicePreviewKey();
   };
 
   const selectStockVoice = (voiceId: string) => {
@@ -135,7 +149,10 @@ export const ElevenLabsVoiceLibrary = ({
     );
     if (!selectedStockVoice) return;
     onSelectStockVoice(selectedStockVoice);
-    playStockVoicePreview(selectedStockVoice);
+    const isSelectedStockVoiceAlreadyPlaying =
+      playingStockVoiceId === selectedStockVoice.voice_id;
+    if (!isSelectedStockVoiceAlreadyPlaying)
+      playStockVoicePreview(selectedStockVoice);
   };
 
   return (
@@ -228,17 +245,27 @@ export const ElevenLabsVoiceLibrary = ({
               value={stockVoice.voice_id}
               title={stockVoiceName}
               subtitle={formatStockVoiceTags(stockVoice.tags)}
+              isPreviewPlaying={playingStockVoiceId === stockVoice.voice_id}
               playPreviewAriaLabel={t(
                 "script_project.voice.eleven_labs_library.play_preview_button.ariaLabel",
                 { name: stockVoiceName }
               )}
+              stopPreviewAriaLabel={t(
+                "script_project.voice.stop_voice_button.ariaLabel"
+              )}
               onPlayPreview={() => playStockVoicePreview(stockVoice)}
+              onStopPreview={stopStockVoicePreview}
               playPreviewButtonTestId={`library-voice-play-${stockVoice.voice_id}`}
             />
           );
         })}
       </RadioGroup>
-      <audio ref={previewAudioRef} preload="none" />
+      <audio
+        ref={previewAudioRef}
+        preload="none"
+        onEnded={clearPlayingVoicePreviewKey}
+        onError={clearPlayingVoicePreviewKey}
+      />
     </div>
   );
 };

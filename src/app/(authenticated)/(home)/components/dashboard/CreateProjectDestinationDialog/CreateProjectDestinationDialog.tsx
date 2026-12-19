@@ -12,7 +12,7 @@ const DIALOG_MAX_WIDTH_PX = 640;
 const SETUP_TOOLTIP_WIDTH_CLASS_NAME = "w-auto max-w-60";
 
 type Props = {
-  projectType: ProjectType;
+  projectType: ProjectType | "story";
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   isLocalProjectCreationReady: boolean;
@@ -35,6 +35,13 @@ export const CreateProjectDestinationDialog: React.FC<Props> = ({
   onSignInToCloud
 }) => {
   const { t } = useTranslation();
+
+  const projectLabel =
+    projectType === "story"
+      ? t("social_media_creator.title.label")
+      : projectType === "text_to_video"
+        ? t("generate_video_page.title.label")
+        : t(`project_types.${projectType}.label`);
 
   const destinations = [
     {
@@ -73,7 +80,7 @@ export const CreateProjectDestinationDialog: React.FC<Props> = ({
 
         <Text component="h4" variant="xl" weight="semibold">
           {t("script_project.create_destination_dialog_title.label", {
-            projectType: t(`project_types.${projectType}.label`)
+            projectType: projectLabel
           })}
         </Text>
 

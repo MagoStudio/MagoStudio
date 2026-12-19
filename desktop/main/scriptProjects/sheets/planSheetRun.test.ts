@@ -40,6 +40,27 @@ const plan = (
   });
 
 describe("planSheetRun", () => {
+  it("fingerprints wide environments at the panorama size and uses Seedream only in the cloud", () => {
+    const wide = key("field", {
+      kind: "environment",
+      environment_reference: "wide"
+    });
+    const local = plan([wide]);
+    expect(local.planned[0].spec).toMatchObject({
+      render_model: "qwen_image_2512_local",
+      output_size: [2048, 1024]
+    });
+    const cloud = plan([wide], { renderModel: "gpt_image_2_5_azure_t2i" });
+    expect(cloud.planned[0].spec).toMatchObject({
+      render_model: "seedream_5_pro_t2i",
+      output_size: [2048, 1024]
+    });
+    const next = plan(
+      [{ ...wide, images: [{ fingerprint: cloud.planned[0].fingerprint }] }],
+      { renderModel: "nanobanana_2_t2i" }
+    );
+    expect(next.planned).toHaveLength(0);
+  });
   it("skips disabled keys and a pinned upload, and renders the rest", () => {
     const run = plan([
       key("mara"),

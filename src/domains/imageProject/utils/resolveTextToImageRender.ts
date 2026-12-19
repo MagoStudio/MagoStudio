@@ -20,6 +20,12 @@ export const resolveTextToImageRender = (
         modelSettings: {},
         credits: estimateSheetImageCredits("seedream_5_pro_t2i", outputSize)
       };
+    case "gpt_image_2_5_azure":
+      return {
+        renderModel: "gpt_image_2_5_azure_t2i",
+        modelSettings: { num_images: 1 },
+        credits: 0
+      };
     case "gpt_image_2_6":
       return {
         renderModel: "gpt_image_2_6_t2i",

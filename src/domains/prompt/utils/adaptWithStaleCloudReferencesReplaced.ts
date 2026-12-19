@@ -1,7 +1,7 @@
 import { findMissingReferenceCloudAssetId } from "./findMissingReferenceCloudAssetId";
 
 export interface MirroredAdaptPromptReference {
-  localAssetId: string;
+  localAssetId?: string;
   cloudAssetId: string;
 }
 
@@ -24,12 +24,10 @@ export const adaptWithStaleCloudReferencesReplaced = async <TAdapted>({
       const staleReference = references.find(
         (reference) => reference.cloudAssetId === missingCloudAssetId
       );
-      const canReplaceStaleReference =
-        !!staleReference &&
-        !replacedLocalAssetIds.has(staleReference.localAssetId);
-      if (!canReplaceStaleReference) throw error;
-      replacedLocalAssetIds.add(staleReference.localAssetId);
-      await markReferenceStale(staleReference.localAssetId);
+      const localAssetId = staleReference?.localAssetId;
+      if (!localAssetId || replacedLocalAssetIds.has(localAssetId)) throw error;
+      replacedLocalAssetIds.add(localAssetId);
+      await markReferenceStale(localAssetId);
     }
   }
 };

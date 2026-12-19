@@ -1,0 +1,399 @@
+{
+  "plan": {
+    "arc": {
+      "hook": "0-2s",
+      "inciting_incident": "2-3s",
+      "rising_action": "3-10s",
+      "climax": "10-12s"
+    },
+    "beats": ["Wait", "Warn"],
+    "title": "The signal",
+    "logline": "A warning.",
+    "previously": "",
+    "environments": [
+      {
+        "name": "Pier",
+        "description": "Cold\n wood"
+      }
+    ],
+    "characters": [
+      {
+        "name": "Ann",
+        "description": "Sailor"
+      },
+      {
+        "name": "Annie",
+        "description": "Child"
+      }
+    ],
+    "assets": [
+      {
+        "name": "Bell",
+        "description": "Brass"
+      }
+    ],
+    "crowds": [
+      {
+        "name": "Crew",
+        "description": "Sailors",
+        "density": "group",
+        "size_estimate": 4
+      }
+    ],
+    "style": "Ink",
+    "voices": [
+      {
+        "name": "Ann",
+        "voice": "Quiet (low)."
+      }
+    ],
+    "scenes": [
+      {
+        "environment": "Pier",
+        "int_ext": "EXT",
+        "time_of_day": "night",
+        "type": "action",
+        "length_s": 19,
+        "turn": {
+          "kind": "climax",
+          "what_changes": "A warning"
+        },
+        "story": "Ring the bell",
+        "line_ids": [1],
+        "start_state": "Dark",
+        "camera_side": "sea",
+        "end_state": "Noise"
+      }
+    ],
+    "target_duration_s": 12,
+    "user_set_length": true
+  },
+  "scene": {
+    "paragraph": "Action scene. @Crew run.",
+    "shots": [
+      {
+        "size": "MS",
+        "action": "@Ann faces frame-right",
+        "camera": "camera by the mast",
+        "move": "pan",
+        "composition": "together",
+        "frame_left": "Ann",
+        "frame_right": "Annie",
+        "length_s": 2,
+        "angle": "eye level"
+      },
+      {
+        "size": "MCU",
+        "action": "@Ann shouts",
+        "camera": "camera by the mast",
+        "move": "pan",
+        "composition": "single",
+        "frame_left": "",
+        "frame_right": "",
+        "length_s": 2,
+        "angle": "eye level",
+        "dialogue": {
+          "speaker": "Ann",
+          "line": "Look out!",
+          "line_id": 1
+        }
+      },
+      {
+        "size": "CU",
+        "action": "@Bell rings",
+        "camera": "camera by the mast",
+        "move": "pan",
+        "composition": "single",
+        "frame_left": "",
+        "frame_right": "",
+        "length_s": 2,
+        "angle": "eye level"
+      },
+      {
+        "size": "FS",
+        "action": "@Annie ducks",
+        "camera": "camera by the mast",
+        "move": "pan",
+        "composition": "single",
+        "frame_left": "",
+        "frame_right": "",
+        "length_s": 2,
+        "angle": "eye level"
+      },
+      {
+        "size": "CU",
+        "action": "@Ann stops",
+        "camera": "camera by the mast",
+        "move": "pan",
+        "composition": "single",
+        "frame_left": "",
+        "frame_right": "",
+        "length_s": 2,
+        "angle": "eye level"
+      }
+    ]
+  },
+  "script": "The signal\n\nSpecs: 12 s, 5 shots\n\nLogline: A warning.\n\nPreviously: \n\nEnvironments:\n- Pier: Cold wood\n\nCharacters:\n- Ann: Sailor\n- Annie: Child\n\nCrowds:\n- Crew: Sailors\n\nAssets:\n- Bell: Brass\n\nStyle:\nInk\n\nEXT. Pier — NIGHT\n\nAction scene. @Crew run.\n\n[Shot 1] (0-2,5s) Medium shot, camera by the mast, eye level. Depth shot, one in the foreground, one behind. @Ann frame-left, @Annie frame-right. @Ann faces frame-right. Pan.\n[Shot 2] (2,5-4,5s) Close-up, camera by the mast, eye level. @Ann shouts. Static.\nANN (quiet (low)): \"Look out!\"\n[Shot 3] (4,5-7s) Medium shot, camera by the mast, eye level. @Bell rings. Static.\n[Shot 4] (7-9,5s) Full shot, camera by the mast, eye level. @Annie ducks. Static.\n[Shot 5] (9,5-12s) Close-up, camera by the mast, eye level. @Ann stops. Static.\n",
+  "planText": "PLAN\nTitle: The signal\nLogline: A warning.\nPreviously: \n\nEnvironments:\n- Pier: Cold\n wood\n\nCharacters:\n- Ann: Sailor\n- Annie: Child\n\nCrowds:\n- Crew: Sailors\n\nAssets:\n- Bell: Brass\n\nVoices:\n- Ann: Quiet (low).\n\nScenes:\nScene 1 (action, 13 s) at Pier: climax: A warning Ring the bell",
+  "casting": {
+    "title": "The signal",
+    "segmentation_source": "regex",
+    "shot_limit": null,
+    "sequences": [
+      {
+        "id": 1,
+        "heading": "EXT. Pier — NIGHT",
+        "int_ext": "EXT",
+        "time_of_day": "NIGHT",
+        "characters": ["annie", "ann"],
+        "environments": ["pier"],
+        "props": ["bell"],
+        "crowds": ["crew"],
+        "video_prompt": "",
+        "needs_previous_frame": false,
+        "camera": null,
+        "dialogue": [],
+        "stated_duration_s": 12.0
+      }
+    ],
+    "characters": [
+      {
+        "name": "Ann",
+        "alt": "default",
+        "description": "Sailor",
+        "t2i_prompt": "Sailor",
+        "sequence_ids": [1],
+        "token_name": "ann"
+      },
+      {
+        "name": "Annie",
+        "alt": "default",
+        "description": "Child",
+        "t2i_prompt": "Child",
+        "sequence_ids": [1],
+        "token_name": "annie"
+      }
+    ],
+    "environments": [
+      {
+        "name": "Pier",
+        "alt": "default",
+        "description": "Cold wood",
+        "t2i_prompt": "Cold wood",
+        "sequence_ids": [1],
+        "token_name": "pier",
+        "int_ext": "EXT"
+      }
+    ],
+    "props": [
+      {
+        "name": "Bell",
+        "alt": "default",
+        "description": "Brass",
+        "t2i_prompt": "Brass",
+        "sequence_ids": [1],
+        "token_name": "bell"
+      }
+    ],
+    "crowds": [
+      {
+        "name": "Crew",
+        "alt": "default",
+        "description": "Sailors",
+        "t2i_prompt": "Sailors",
+        "sequence_ids": [1],
+        "token_name": "crew",
+        "size_estimate": 4,
+        "density": "group"
+      }
+    ],
+    "shots": [
+      {
+        "id": "1.1",
+        "sequence_id": 1,
+        "n": 1,
+        "action": "camera by the mast, eye level. Depth shot, one in the foreground, one behind. Ann frame-left, Annie frame-right. Ann faces frame-right. Pan.",
+        "video_prompt": "Depth shot, one in the foreground, one behind. Ann frame-left, Annie frame-right. Ann faces frame-right.",
+        "characters": ["annie", "ann"],
+        "environments": ["pier"],
+        "props": [],
+        "crowds": [],
+        "needs_previous_frame": false,
+        "beat_type": "continuous_multi_beat",
+        "duration_short_s": 2.5,
+        "duration_long_s": 2.5,
+        "camera": {
+          "framing": "medium",
+          "movement": "pan",
+          "lens": "35mm prime lens, shallow depth of field",
+          "from_script": true,
+          "framing_from_script": true,
+          "screen_order": ["ann", "annie"],
+          "looking": "screen-right",
+          "moving": "none",
+          "seen_from": "front",
+          "vertical_crop": true
+        },
+        "dialogue": [],
+        "speech_s": 0.0
+      },
+      {
+        "id": "1.2",
+        "sequence_id": 1,
+        "n": 2,
+        "action": "camera by the mast, eye level. Ann shouts. Static.",
+        "video_prompt": "Ann shouts.",
+        "characters": ["ann"],
+        "environments": ["pier"],
+        "props": [],
+        "crowds": [],
+        "needs_previous_frame": false,
+        "beat_type": "contained_reaction",
+        "duration_short_s": 2.0,
+        "duration_long_s": 2.0,
+        "camera": {
+          "framing": "close-up",
+          "movement": "",
+          "lens": "50mm prime lens, shallow depth of field",
+          "from_script": false,
+          "framing_from_script": true,
+          "screen_order": [],
+          "looking": "none",
+          "moving": "none",
+          "seen_from": "front",
+          "vertical_crop": true
+        },
+        "dialogue": [
+          {
+            "speaker": "ANN",
+            "line": "Look out!",
+            "language": "English"
+          }
+        ],
+        "speech_s": 1.6
+      },
+      {
+        "id": "1.3",
+        "sequence_id": 1,
+        "n": 3,
+        "action": "camera by the mast, eye level. Bell rings. Static.",
+        "video_prompt": "Bell rings.",
+        "characters": [],
+        "environments": ["pier"],
+        "props": ["bell"],
+        "crowds": [],
+        "needs_previous_frame": false,
+        "beat_type": "physical_beat",
+        "duration_short_s": 2.5,
+        "duration_long_s": 2.5,
+        "camera": {
+          "framing": "medium",
+          "movement": "",
+          "lens": "35mm prime lens, shallow depth of field",
+          "from_script": false,
+          "framing_from_script": true,
+          "screen_order": [],
+          "looking": "none",
+          "moving": "none",
+          "seen_from": "front",
+          "vertical_crop": true
+        },
+        "dialogue": [],
+        "speech_s": 0.0
+      },
+      {
+        "id": "1.4",
+        "sequence_id": 1,
+        "n": 4,
+        "action": "camera by the mast, eye level. Annie ducks. Static.",
+        "video_prompt": "Annie ducks.",
+        "characters": ["annie"],
+        "environments": ["pier"],
+        "props": [],
+        "crowds": [],
+        "needs_previous_frame": false,
+        "beat_type": "physical_beat",
+        "duration_short_s": 2.5,
+        "duration_long_s": 2.5,
+        "camera": {
+          "framing": "full",
+          "movement": "",
+          "lens": "35mm prime lens",
+          "from_script": false,
+          "framing_from_script": true,
+          "screen_order": [],
+          "looking": "none",
+          "moving": "none",
+          "seen_from": "front",
+          "vertical_crop": true
+        },
+        "dialogue": [],
+        "speech_s": 0.0
+      },
+      {
+        "id": "1.5",
+        "sequence_id": 1,
+        "n": 5,
+        "action": "camera by the mast, eye level. Ann stops. Static.",
+        "video_prompt": "Ann stops.",
+        "characters": ["ann"],
+        "environments": ["pier"],
+        "props": [],
+        "crowds": [],
+        "needs_previous_frame": false,
+        "beat_type": "contained_reaction",
+        "duration_short_s": 2.5,
+        "duration_long_s": 2.5,
+        "camera": {
+          "framing": "close-up",
+          "movement": "",
+          "lens": "50mm prime lens, shallow depth of field",
+          "from_script": false,
+          "framing_from_script": true,
+          "screen_order": [],
+          "looking": "none",
+          "moving": "none",
+          "seen_from": "front",
+          "vertical_crop": true
+        },
+        "dialogue": [],
+        "speech_s": 0.0
+      }
+    ],
+    "generation_mode": "lean_from_script",
+    "visual_style": "Ink"
+  },
+  "checks": [
+    {
+      "script": "The signal\n\nSpecs: 12 s, 5 shots\n\nLogline: A warning.\n\nPreviously: \n\nEnvironments:\n- Pier: Cold wood\n\nCharacters:\n- Ann: Sailor\n- Annie: Child\n\nCrowds:\n- Crew: Sailors\n\nAssets:\n- Bell: Brass\n\nStyle:\nInk\n\nEXT. Pier — NIGHT\n\nAction scene. @Crew run.\n\n[Shot 1] (0-2,5s) Medium shot, camera by the mast, eye level. Depth shot, one in the foreground, one behind. @Ann frame-left, @Annie frame-right. @Ann faces frame-right. Pan.\n[Shot 2] (2,5-4,5s) Close-up, camera by the mast, eye level. @Ann shouts. Static.\nANN (quiet (low)): \"Look out!\"\n[Shot 3] (4,5-7s) Medium shot, camera by the mast, eye level. @Bell rings. Static.\n[Shot 4] (7-9,5s) Full shot, camera by the mast, eye level. @Annie ducks. Static.\n[Shot 5] (9,5-12s) Close-up, camera by the mast, eye level. @Ann stops. Static.\n",
+      "errors": []
+    },
+    {
+      "script": "The signal\n\nSpecs: 12 s, 5 shots\n\nLogline: A warning.\n\nPreviously: \n\nEnvironments:\n- Pier: Cold wood\n\nCharacters:\n- Ann: Sailor\n- Annie: Child\n\nCrowds:\n- Crew: Sailors\n\nAssets:\n- Bell: Brass\n\nStyle:\nInk\n\nEXT. Pier — NIGHT\n\nAction scene. @Crew run.\n\n[Shot 1] (1-2,5s) Medium shot, camera nearby, eye level. Depth shot, one in the foreground, one behind. @Ann frame-left, @Annie frame-right. @Ann faces frame-right. Pan.\n[Shot 2] (2,5-4,5s) Wide shot, camera nearby, eye level. @Ann shouts. Static.\nANN (quiet (low)): \"Look out!\"\n[Shot 3] (4,5-7s) Medium shot, camera nearby, eye level. @Bell rings. Static.\n[Shot 4] (7-9,5s) Full shot, camera nearby, eye level. @Annie ducks. Static.\n[Shot 5] (9,5-12s) Wide shot, camera nearby, eye level. @Ann stops. Static.\n",
+      "errors": [
+        "Scene 1, Shot 1 starts at 1s but the previous shot ends at 0s; timecodes must be contiguous from 0.",
+        "Scene 1, Shot 2 is a WS; wide and extreme wide shots do not survive the vertical crop, use a full shot or closer.",
+        "Scene 1, Shot 5 is a WS; wide and extreme wide shots do not survive the vertical crop, use a full shot or closer.",
+        "Scene 1, Shot 5 is WS right after FS; consecutive shots must be at least 2 sizes apart.",
+        "Scene 1, Shot 1 does not say where the camera is and which way it faces (\"camera by the rail facing the doorway\").",
+        "Scene 1, Shot 2 does not say where the camera is and which way it faces (\"camera by the rail facing the doorway\").",
+        "Scene 1, Shot 3 does not say where the camera is and which way it faces (\"camera by the rail facing the doorway\").",
+        "Scene 1, Shot 4 does not say where the camera is and which way it faces (\"camera by the rail facing the doorway\").",
+        "Scene 1, Shot 5 does not say where the camera is and which way it faces (\"camera by the rail facing the doorway\").",
+        "The last shot is a WS; the video ends on its climax, so the last shot is a close shot (ECU, CU or MCU) of the peak moment, with nothing after it."
+      ]
+    },
+    {
+      "script": "No slugline",
+      "errors": [
+        "No scene headings found; every scene must start with an INT./EXT. slugline such as \"INT. KITCHEN — NIGHT\"."
+      ]
+    }
+  ],
+  "native": [
+    "[Shot 1] (0-3s) Medium, ann on the left, annie on the right, both close together in the middle of the frame, looking screen-right. Camera by the mast, eye level. Depth shot, one in the foreground, one behind. Ann frame-left, Annie frame-right. Ann faces frame-right. Pan. The camera move: pan.\n[Shot 2] (3-5s) Close-up, in the centre of frame, looking screen-right. Camera by the mast, eye level. Ann shouts. Static. ANN: {{line:1}}\n[Shot 3] (5-8s) Medium, none of the characters in frame. Camera by the mast, eye level. Bell rings. Static.\n[Shot 4] (8-11s) Full, in the centre of frame. Camera by the mast, eye level. Annie ducks. Static.\n[Shot 5] (11-13s) Close-up, in the centre of frame. Camera by the mast, eye level. Ann stops. Static."
+  ],
+  "cropped": [
+    "[Shot 1] (0-3s) Medium, ann on the left, annie on the right, both close together in the middle third of the frame, looking screen-right. Camera by the mast, eye level. Depth shot, one in the foreground, one behind. Ann frame-left, Annie frame-right. Ann faces frame-right. Pan. The camera move: pan.\n[Shot 2] (3-5s) Close-up, in the centre of frame, looking screen-right. Camera by the mast, eye level. Ann shouts. Static. ANN: {{line:1}}\n[Shot 3] (5-8s) Medium, none of the characters in frame. Camera by the mast, eye level. Bell rings. Static.\n[Shot 4] (8-11s) Full, in the centre of frame. Camera by the mast, eye level. Annie ducks. Static.\n[Shot 5] (11-13s) Close-up, in the centre of frame. Camera by the mast, eye level. Ann stops. Static."
+  ]
+}

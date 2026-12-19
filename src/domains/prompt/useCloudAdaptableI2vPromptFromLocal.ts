@@ -7,19 +7,32 @@ import { usePostAdaptI2vPrompt } from "./data/usePostAdaptI2vPrompt";
 import { useResolveMirroredSourceVideoContext } from "./data/useResolveMirroredSourceVideoContext";
 import { useUndoablePromptRewrite } from "./useUndoablePromptRewrite";
 import { adaptWithStaleCloudReferencesReplaced } from "./utils/adaptWithStaleCloudReferencesReplaced";
+import { formatAdaptedPrompt } from "./utils/formatAdaptedPrompt";
 
 export const useCloudAdaptableI2vPromptFromLocal = ({
   value,
+  cloudAudioAssetIds,
   onChange,
   sourceVideoTrackId,
+  cloudProjectId,
+  cloudSourceVideoAssetId,
   referenceImageAssetIds,
+  durationSeconds,
+  aspect,
+  shouldStripReferenceTags,
   cloudEngine
 }: {
   value: string | undefined;
+  cloudAudioAssetIds?: string[];
   onChange: (value: string | undefined) => void;
   sourceVideoTrackId: string | undefined;
+  cloudProjectId?: string;
+  cloudSourceVideoAssetId?: string;
   referenceImageAssetIds: string[];
   cloudEngine: VideoEngine;
+  durationSeconds?: number;
+  aspect?: string;
+  shouldStripReferenceTags?: boolean;
 }) => {
   const {
     mutateAsync: mirrorReferencesToCloud,
@@ -30,7 +43,7 @@ export const useCloudAdaptableI2vPromptFromLocal = ({
     isPending: isResolvingSourceVideoContext
   } = useResolveMirroredSourceVideoContext();
   const { mutateAsync: adaptI2vPrompt, isPending: isAdaptingOnCloud } =
-    usePostAdaptI2vPrompt();
+    usePostAdaptI2vPrompt("cloud", cloudAudioAssetIds);
   const { onProgress: onCloudSyncProgress, dismiss: dismissCloudSyncToast } =
     useCloudSyncProgressToast();
 
@@ -56,18 +69,23 @@ export const useCloudAdaptableI2vPromptFromLocal = ({
               onProgress: reportCloudSyncProgress
             })
           : undefined;
-        return await adaptWithStaleCloudReferencesReplaced({
+        const adaptedPrompt = await adaptWithStaleCloudReferencesReplaced({
           mirrorReferences: () =>
             mirrorReferencesToCloud({
               sourceVideoContext,
+              cloudProjectId,
               referenceImageAssetIds,
               onProgress: reportCloudSyncProgress
             }),
           adapt: (cloudAssetIds) =>
             adaptI2vPrompt({
               prompt,
-              reference_asset_ids: cloudAssetIds,
-              engine: cloudEngine
+              reference_asset_ids: cloudSourceVideoAssetId
+                ? [cloudSourceVideoAssetId, ...cloudAssetIds]
+                : cloudAssetIds,
+              engine: cloudEngine,
+              duration_s: durationSeconds,
+              aspect
             }),
           markReferenceStale: async (localAssetId) => {
             const isStaleSourceVideo =
@@ -85,6 +103,11 @@ export const useCloudAdaptableI2vPromptFromLocal = ({
               });
           }
         });
+        return formatAdaptedPrompt(
+          cloudEngine,
+          adaptedPrompt,
+          shouldStripReferenceTags
+        );
       } finally {
         dismissCloudSyncToast();
       }

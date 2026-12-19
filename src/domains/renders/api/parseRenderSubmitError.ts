@@ -9,6 +9,7 @@ export enum RenderSubmitErrorKind {
   SubscriptionNotActive = "subscription_not_active",
   ModeNotAvailable = "mode_not_available",
   ModelNotAvailable = "model_not_available",
+  ImageModelUnavailable = "image_model_unavailable",
   MaxRenderCount = "max_render_count",
   MaxFrameRange = "max_frame_range",
   DailyLimit = "daily_limit",
@@ -25,6 +26,7 @@ export interface RenderSubmitError {
 const HTTP_BAD_REQUEST = 400;
 const HTTP_FORBIDDEN = 403;
 const HTTP_TOO_MANY_REQUESTS = 429;
+const HTTP_SERVICE_UNAVAILABLE = 503;
 
 export function parseRenderSubmitError(error: unknown): RenderSubmitError {
   if (!axios.isAxiosError(error))
@@ -40,6 +42,11 @@ export function parseRenderSubmitError(error: unknown): RenderSubmitError {
       message: INSUFFICIENT_BALANCE_RENDER_MESSAGE
     };
   }
+  if (
+    status === HTTP_SERVICE_UNAVAILABLE &&
+    /^render model '.+' is not available$/.test(lower)
+  )
+    return { kind: RenderSubmitErrorKind.ImageModelUnavailable, message };
 
   if (status === HTTP_TOO_MANY_REQUESTS) {
     if (lower.includes("weekly"))
@@ -49,7 +56,10 @@ export function parseRenderSubmitError(error: unknown): RenderSubmitError {
     return { kind: RenderSubmitErrorKind.Unknown, message };
   }
 
-  if (status === HTTP_FORBIDDEN) {
+  if (
+    status === HTTP_FORBIDDEN &&
+    lower === "unlimited mode not available on this plan"
+  ) {
     return { kind: RenderSubmitErrorKind.ModeNotAvailable, message };
   }
 

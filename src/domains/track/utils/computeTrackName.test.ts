@@ -124,6 +124,17 @@ describe("computeTrackName", () => {
         })
       ).toBe("Clip A_Upscale (1)");
     });
+
+    it("names a Topaz Upscaler track with the same Upscale suffix and numbering", () => {
+      expect(
+        computeTrackName({
+          sourceTrackName: "Clip A",
+          modelEngine: VideoEngine.topaz_precision,
+          existingTrackNames: ["Clip A", "Clip A_Upscale (1)"],
+          defaultName: DEFAULT_NAME
+        })
+      ).toBe("Clip A_Upscale (2)");
+    });
   });
 
   describe("creative upscale engine", () => {

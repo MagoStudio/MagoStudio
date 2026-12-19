@@ -9,6 +9,7 @@ describe("resolveSheetImageFrameAspectClassName", () => {
       isPinned: false,
       isProjectOutputLandscape: true,
       doesSheetGroupFollowProjectFormat: true,
+      isWideEnvironmentVersion: false,
       expected: "aspect-video"
     },
     {
@@ -16,6 +17,7 @@ describe("resolveSheetImageFrameAspectClassName", () => {
       isPinned: true,
       isProjectOutputLandscape: true,
       doesSheetGroupFollowProjectFormat: true,
+      isWideEnvironmentVersion: false,
       expected: "aspect-video"
     },
     {
@@ -23,6 +25,7 @@ describe("resolveSheetImageFrameAspectClassName", () => {
       isPinned: false,
       isProjectOutputLandscape: true,
       doesSheetGroupFollowProjectFormat: false,
+      isWideEnvironmentVersion: false,
       expected: "aspect-[4/3]"
     },
     {
@@ -30,6 +33,7 @@ describe("resolveSheetImageFrameAspectClassName", () => {
       isPinned: true,
       isProjectOutputLandscape: true,
       doesSheetGroupFollowProjectFormat: false,
+      isWideEnvironmentVersion: false,
       expected: "aspect-[4/3]"
     },
     {
@@ -37,6 +41,7 @@ describe("resolveSheetImageFrameAspectClassName", () => {
       isPinned: false,
       isProjectOutputLandscape: false,
       doesSheetGroupFollowProjectFormat: true,
+      isWideEnvironmentVersion: false,
       expected: "aspect-[5/8]"
     },
     {
@@ -44,6 +49,7 @@ describe("resolveSheetImageFrameAspectClassName", () => {
       isPinned: false,
       isProjectOutputLandscape: false,
       doesSheetGroupFollowProjectFormat: false,
+      isWideEnvironmentVersion: false,
       expected: "aspect-[3/4]"
     },
     {
@@ -51,7 +57,16 @@ describe("resolveSheetImageFrameAspectClassName", () => {
       isPinned: true,
       isProjectOutputLandscape: false,
       doesSheetGroupFollowProjectFormat: true,
+      isWideEnvironmentVersion: false,
       expected: "aspect-square"
+    },
+    {
+      case: "wide environment version is a 5:2 strip whatever the project format",
+      isPinned: true,
+      isProjectOutputLandscape: false,
+      doesSheetGroupFollowProjectFormat: true,
+      isWideEnvironmentVersion: true,
+      expected: "aspect-[5/2]"
     }
   ])("$case", ({ expected, ...frame }) => {
     expect(resolveSheetImageFrameAspectClassName(frame)).toBe(expected);

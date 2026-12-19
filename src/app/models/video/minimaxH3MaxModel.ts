@@ -9,14 +9,16 @@ import { VideoEngine, VideoModelDefinition } from "./types";
 export function estimateMinimaxH3MaxCredits(
   resolution: string,
   frames: number,
-  referenceImageSizes: ([number, number] | null)[] = []
+  referenceImageSizes: ([number, number] | null)[] = [],
+  referenceAudioSeconds = 0
 ) {
   const edge = parseInt(resolution, 10);
   return estimateShotRenderCredits({
     shotEngine: VideoEngine.minimax_h3_max,
     outputSize: [edge, edge],
     shotFrames: frames,
-    referenceImageSizes
+    referenceImageSizes,
+    referenceAudioSeconds
   });
 }
 
@@ -57,7 +59,7 @@ export const minimaxH3MaxModel: VideoModelDefinition = {
       ]
     }
   ],
-  capabilities: {},
+  capabilities: { supportsReferenceAudioSources: true },
   renderDurationLimits: {
     defaultFrameRange: { defaultRenderSeconds: 5, testRenderSeconds: 5 },
     modelLimits: { minSeconds: 5, maxSeconds: 15 }
@@ -72,10 +74,9 @@ export const minimaxH3MaxModel: VideoModelDefinition = {
   }),
   formatValuesForBackend: (settings) => ({
     mago_engine: VideoEngine.minimax_h3_max,
-    prompt: (typeof settings.prompt === "string"
-      ? settings.prompt
-      : ""
-    ).replace(/@image(\d+)\b/gi, "Image $1"),
+    prompt: (typeof settings.prompt === "string" ? settings.prompt : "")
+      .replace(/@image(\d+)\b/gi, "Image $1")
+      .replace(/@audio(\d+)\b/gi, "Audio $1"),
     resolution: (typeof settings.resolution === "string"
       ? settings.resolution
       : "768P"

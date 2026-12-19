@@ -9,10 +9,10 @@ import { buildComfyModelStatusSettings } from "../utils/buildComfyModelStatusSet
 const MODEL_STATUS_REFRESH_INTERVAL_MS = 5000;
 
 export const useSelectedComfyModelWarning = (): string | null => {
-  const { renderSettingsValuesAtom, selectedModelAtom, sourcesAtom } =
+  const { renderSettingsValuesAtom, selectedModelAtom, sourceImagesAtom } =
     useRenderSettingsAtoms();
   const values = useAtomValue(renderSettingsValuesAtom);
-  const sources = useAtomValue(sourcesAtom);
+  const sources = useAtomValue(sourceImagesAtom);
   const selectedModel = useAtomValue(selectedModelAtom);
   const selectedModelName = selectedModel.name;
 

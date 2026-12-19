@@ -8,9 +8,11 @@ import { ShotFolderOrShot } from "@domains/project/shotFolders/interface";
 import { useProjectShotFolders } from "@domains/project/shotFolders/useProjectShotFolders";
 import { useDeleteShotItem } from "@domains/project/useDeleteShotItem";
 import { useRenameShotItem } from "@domains/project/useRenameShotItem";
+import { TEXT_TO_VIDEO_PROJECT_TYPE } from "@domains/scriptProject/constants";
 import { DraggableContainer } from "@home/components/dashboard/shared/DraggableContainer";
 import { DroppableContainer } from "@home/components/dashboard/shared/DroppableContainer";
 import { isDropAllowed } from "@home/components/dashboard/shared/isDropAllowed";
+import { buildGenerateVideoProjectHref } from "@home/generate-video/utils/buildGenerateVideoProjectHref";
 import { TOOL_URL_PARAM } from "@hooks/tool/useTool";
 import { useMountEffect } from "@hooks/useMountEffect";
 import { useToast } from "@store/useToast";
@@ -74,6 +76,8 @@ export const ShotTreeItem: React.FC<Props> = ({
   const { isSelected, toggle, clear, selectedIds } = useShotsSelection();
   const { data: shotFoldersData } = useProjectShotFolders(projectId);
   const navigateAfterShotDeletion = useNavigateAfterShotDeletion(projectId);
+  const isShotOfTextToVideoProject =
+    shotFoldersData?.project?.type === TEXT_TO_VIDEO_PROJECT_TYPE;
 
   const [isEditing, setIsEditing] = useState(false);
   const selected = isSelected(shot.id);
@@ -111,7 +115,13 @@ export const ShotTreeItem: React.FC<Props> = ({
       clear();
       onClose?.();
       router.push(
-        buildShotSwitchUrl(projectId, shot.id, searchParams.get(TOOL_URL_PARAM))
+        isShotOfTextToVideoProject && projectId
+          ? buildGenerateVideoProjectHref({ projectId, shotId: shot.id })
+          : buildShotSwitchUrl(
+              projectId,
+              shot.id,
+              searchParams.get(TOOL_URL_PARAM)
+            )
       );
     }, DOUBLE_CLICK_THRESHOLD_MS);
   };

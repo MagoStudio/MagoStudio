@@ -29,7 +29,6 @@ export const useDrawnMaskPreview = (currentFrame: number): string | null => {
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- async canvas composite into state
   useEffect(() => {
     if (!isOnMaskedFrame || !maskedFrameSrc || !maskLayerDataUrl) {
-      setPreviewSrc(null);
       return;
     }
     let cancelled = false;
@@ -50,5 +49,5 @@ export const useDrawnMaskPreview = (currentFrame: number): string | null => {
   }, [isOnMaskedFrame, maskedFrameSrc, maskLayerDataUrl]);
   /* eslint-enable react-you-might-not-need-an-effect/no-adjust-state-on-prop-change */
 
-  return previewSrc;
+  return isOnMaskedFrame ? previewSrc : null;
 };

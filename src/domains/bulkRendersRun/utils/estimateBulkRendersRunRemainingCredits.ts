@@ -70,6 +70,7 @@ const IMAGE_CREDITS_PER_SHOT_RESOLVER_BY_RENDER_MODEL: Record<
   string,
   (imageSettings: BulkRendersRunSettings) => number | undefined
 > = {
+  gpt_image_2_5_azure: () => 0,
   gpt_image_2_6: () => GPT_IMAGE_2_6_CREDITS_PER_IMAGE,
   nanobanana_2: (imageSettings) => {
     const resolution = imageSettings.resolution;

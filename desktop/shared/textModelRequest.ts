@@ -2,6 +2,7 @@ export type TextModelOperation =
   | "casting"
   | "video-prompt"
   | "chat"
+  | "story"
   | "describe-sheet-image";
 
 export interface TextModelRequest {

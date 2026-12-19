@@ -53,7 +53,9 @@ export function DebugInfoOverridesSection() {
     setForceOnboardingCompleteOverride,
     forceOnboardingEnabledOverride,
     setForceOnboardingEnabledOverride,
-    setOnboardingResetBaseline
+    setOnboardingResetBaseline,
+    mockZeroCreditsOverride,
+    setMockZeroCreditsOverride
   } = useSubscriptionOverride();
 
   const resetOnboarding = () => {
@@ -72,7 +74,8 @@ export function DebugInfoOverridesSection() {
     forceNonTeamMemberOverride ||
     mockOnboardingIncompleteOverride ||
     forceOnboardingCompleteOverride ||
-    forceOnboardingEnabledOverride;
+    forceOnboardingEnabledOverride ||
+    mockZeroCreditsOverride;
 
   const copyText = buildOverridesSectionCopyText(t, {
     subscriptionOverride,
@@ -81,7 +84,8 @@ export function DebugInfoOverridesSection() {
     forceNonTeamMemberOverride,
     mockOnboardingIncompleteOverride,
     forceOnboardingCompleteOverride,
-    forceOnboardingEnabledOverride
+    forceOnboardingEnabledOverride,
+    mockZeroCreditsOverride
   });
 
   const inputClassName =
@@ -97,6 +101,7 @@ export function DebugInfoOverridesSection() {
     setMockOnboardingIncompleteOverride(false);
     setForceOnboardingCompleteOverride(false);
     setForceOnboardingEnabledOverride(false);
+    setMockZeroCreditsOverride(false);
     setOnboardingResetBaseline([]);
   };
 
@@ -140,6 +145,11 @@ export function DebugInfoOverridesSection() {
           {forceOnboardingEnabledOverride && (
             <Text variant="xs" className="text-red-500">
               {t("titles.force_onboarding_enabled_override.label")}: true
+            </Text>
+          )}
+          {mockZeroCreditsOverride && (
+            <Text variant="xs" className="text-red-500">
+              {t("titles.mock_zero_credits_override.label")}: true
             </Text>
           )}
         </div>
@@ -244,6 +254,16 @@ export function DebugInfoOverridesSection() {
             onChange={(e) =>
               setForceOnboardingEnabledOverride(e.target.checked)
             }
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <Text variant="xs" color="glyph-tertiary">
+            {t("titles.mock_zero_credits_override.label")}
+          </Text>
+          <Checkbox
+            isChecked={mockZeroCreditsOverride}
+            onChange={(e) => setMockZeroCreditsOverride(e.target.checked)}
           />
         </div>
 

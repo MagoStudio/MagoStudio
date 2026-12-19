@@ -57,9 +57,10 @@ export function BulkRenderingRunImageShotCard({
   const tileFailureStatusLabelKey =
     TILE_STATUS_LABEL_KEY_BY_FAILURE_PRESENTATION[tilePresentation];
 
-  const modelLabel = model
-    ? (ModelSchemaMap[model as keyof typeof ModelSchemaMap]?.label ?? model)
+  const modelDescriptor = model
+    ? ModelSchemaMap[model as keyof typeof ModelSchemaMap]
     : undefined;
+  const modelLabel = modelDescriptor ? t(modelDescriptor.labelKey) : model;
 
   return (
     <div

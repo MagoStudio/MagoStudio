@@ -71,7 +71,8 @@ const waitForCloudReply = async (
 export const runCloudScriptChat = async (
   localProjectId: string,
   body: CloudScriptChatBody,
-  signal: AbortSignal
+  signal: AbortSignal,
+  mode: "script" | "story" = "script"
 ): Promise<{ content: string }> => {
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message) throw new Error("Chat message is empty");
@@ -88,7 +89,9 @@ export const runCloudScriptChat = async (
         {
           project_id: cloudProjectId,
           message,
-          history_messages: CLOUD_HISTORY_MESSAGES_BACKEND_CEILING,
+          // Story requests carry the current outline and edit context in full.
+          history_messages:
+            mode === "story" ? 1 : CLOUD_HISTORY_MESSAGES_BACKEND_CEILING,
           ...(typeof body.system_prompt === "string" && body.system_prompt
             ? { system_prompt: body.system_prompt }
             : {}),
@@ -115,5 +118,10 @@ export const runCloudScriptChat = async (
     throw new Error("Mago Cloud did not accept the chat message");
 
   const reply = await waitForCloudReply(cloudProjectId, messageId, signal);
+  if (mode === "story") {
+    if (typeof reply.content !== "string" || !reply.content.trim())
+      throw new Error("Mago Cloud returned an empty Story response");
+    return { content: reply.content };
+  }
   return { content: toLocalScriptChatAnswer(reply) };
 };

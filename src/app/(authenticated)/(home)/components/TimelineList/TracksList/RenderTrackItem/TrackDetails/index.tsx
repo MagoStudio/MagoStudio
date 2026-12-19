@@ -6,8 +6,10 @@ import { useIsSelectedProjectATextToVideoProject } from "@domains/project/useIsS
 import { useProject } from "@domains/project/useProject";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useResolvedQueueStatus } from "@domains/queue/useResolvedQueueStatus";
+import { getTrackAsset } from "@domains/track/utils/getTrackAsset";
 import { getTrackAssetData } from "@domains/track/utils/getTrackAssetData";
 import { isRenderOutputTrack } from "@domains/track/utils/isRenderOutputTrack";
+import { FinalizeDraftButton } from "@home/generate-video/components/FinalizeDraftButton";
 import { useDownloadSbsVideo } from "@hooks/files/useDownloadSbsVideo";
 import {
   areFramesDownloadable,
@@ -86,6 +88,10 @@ export const TrackDetails: React.FC<TrackDetailsProps> = ({
     isRenderOutputTrack(track) &&
     isFinished;
 
+  const isTrackAFinalizableDraft =
+    isSelectedProjectATextToVideoProject &&
+    getTrackAsset(track)?.can_finalize_draft === true;
+
   const sbsDownloadTooltipKey = isSbsBlockedByCrop
     ? "buttonTooltips.download_sbs_video_button_cropped.label"
     : canDownloadSbsVideo
@@ -104,6 +110,12 @@ export const TrackDetails: React.FC<TrackDetailsProps> = ({
             >
               {t("inpainting.use_this_mask.label")}
             </GhostButton>
+          </div>
+        )}
+
+        {isTrackAFinalizableDraft && (
+          <div className="pointer-events-auto">
+            <FinalizeDraftButton draftTrack={track} />
           </div>
         )}
 

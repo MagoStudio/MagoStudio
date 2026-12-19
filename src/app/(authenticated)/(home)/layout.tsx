@@ -14,7 +14,6 @@ import { ShotsPanel } from "@home/components/dashboard/ShotsPanel/ShotsPanel";
 import { DebugInfoHotkey } from "@home/components/DebugInfoModal/DebugInfoHotkey";
 import { DebugInfoModal } from "@home/components/DebugInfoModal/DebugInfoModal";
 import { VideoUploadModalHost } from "@home/components/fileUpload/VideoUploadModalHost";
-import { MobileNotSupportedModal } from "@home/components/MobileNotSupportedModal";
 import { NewUsersPaywallHost } from "@home/components/NewUsersPaywall/NewUsersPaywallHost";
 import { OnboardingNavbar } from "@home/components/onboarding/OnboardingNavbar";
 import { OnboardingRedirectGuard } from "@home/components/onboarding/OnboardingRedirectGuard";
@@ -29,19 +28,21 @@ import { BulkRenderingShotSelectionModalHost } from "@home/components/SettingsEd
 import { VideoPlayerTimeManager } from "@home/components/VideoPlayerTimeManager";
 import { PaymentPastDueModal } from "@home/payment/components/PaymentPastDueModal";
 import { useAppSidebarCollapse } from "@hooks/userLocalStorage/useAppSidebarCollapse";
-import { useMobileWarning } from "@hooks/userLocalStorage/useMobileWarning";
 import { isShotsPanelOpenAtom, PreviewMode, viewModeAtom } from "@store/atoms";
-import { cn, isMobileDevice } from "@utils";
+import { cn } from "@utils";
 import { hasAccountCookie } from "@utils/hasAccountCookie";
 import { useAtomValue, useSetAtom } from "jotai";
 import { redirect, usePathname } from "next/navigation";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect } from "react";
 
 import { isCloudAccountActive } from "@/platform/cloudAccount";
 import { useUser } from "@/platform/identity";
 import { isLocalApp } from "@/platform/localDesktop";
 import { isCloudRenderAvailable } from "@/platform/renderTarget";
 import { ProductFruitsProvider } from "@/providers/ProductFruitsProvider";
+
+import { McpConnectModal } from "./components/McpConnectModal/McpConnectModal";
+import { FreePreviewPaywallHost } from "./components/NewUsersPaywall/FreePreviewPaywallHost";
 
 interface MainContentWrapperProps {
   children: ReactNode;
@@ -95,18 +96,8 @@ export default function HomeLayout({
   const isOnboardingActive = useIsOnboardingActive();
   const isCloudMode = isCloudRenderAvailable();
   const hasCloudAccount = isCloudAccountActive();
-  const { mobileWarningDismissed, setMobileWarningDismissed } =
-    useMobileWarning();
   const { isAppSidebarCollapsed } = useAppSidebarCollapse();
 
-  const [showMobileModal, setShowMobileModal] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return isMobileDevice() && !mobileWarningDismissed;
-  });
-  const handleCloseMobileModal = () => {
-    setShowMobileModal(false);
-    setMobileWarningDismissed(true);
-  };
   if (!isLoaded && !isLocalApp) {
     return null;
   }
@@ -136,8 +127,11 @@ export default function HomeLayout({
       )}
       style={appSidebarCurrentWidthStyle}
     >
-      {showMobileModal && (
-        <MobileNotSupportedModal onClose={handleCloseMobileModal} />
+      {hasCloudAccount && (
+        <>
+          <McpConnectModal />
+          <FreePreviewPaywallHost />
+        </>
       )}
       {!isLocalApp && (
         <>

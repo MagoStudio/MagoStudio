@@ -1,8 +1,9 @@
 import { VideoEngine } from "@models/video/types";
 import { SheetGroup, ShotState } from "@schemas/scriptProject";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  HAPPY_WAN_SHOT_RENDER_ENGINE,
   MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
   RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
@@ -47,7 +48,8 @@ describe("estimateStaleShotsCredits", () => {
         outputSize: [1280, 720],
         projectShotFrames: PROJECT_SHOT_FRAMES,
         attemptsPerShot: 4,
-        sheetGroups: []
+        sheetGroups: [],
+        isHappyWanPrimeSelected: false
       })
     ).toBe(5 * 566);
   });
@@ -74,9 +76,41 @@ describe("estimateStaleShotsCredits", () => {
         outputSize: [1280, 720],
         projectShotFrames: PROJECT_SHOT_FRAMES,
         attemptsPerShot: 4,
-        sheetGroups: []
+        sheetGroups: [],
+        isHappyWanPrimeSelected: false
       })
     ).toBe(singleAttemptPrice);
+  });
+
+  describe("after the HappyWan discount ends", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.UTC(2026, 11, 20));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      { isHappyWanPrimeSelected: false, expectedCredits: 600 },
+      { isHappyWanPrimeSelected: true, expectedCredits: 840 }
+    ])(
+      "quotes one 5 s 720p HappyWan attempt, Prime $isHappyWanPrimeSelected, at $expectedCredits",
+      ({ isHappyWanPrimeSelected, expectedCredits }) => {
+        expect(
+          estimateStaleShotsCredits({
+            staleShots: [shot(5)],
+            shotEngine: HAPPY_WAN_SHOT_RENDER_ENGINE,
+            outputSize: [1280, 720],
+            projectShotFrames: PROJECT_SHOT_FRAMES,
+            attemptsPerShot: 4,
+            sheetGroups: [],
+            isHappyWanPrimeSelected
+          })
+        ).toBe(expectedCredits);
+      }
+    );
   });
 
   it("costs nothing when no shot would render", () => {
@@ -87,7 +121,8 @@ describe("estimateStaleShotsCredits", () => {
         outputSize: OUTPUT_SIZE,
         projectShotFrames: PROJECT_SHOT_FRAMES,
         attemptsPerShot: 1,
-        sheetGroups: []
+        sheetGroups: [],
+        isHappyWanPrimeSelected: false
       })
     ).toBe(0);
   });
@@ -99,7 +134,8 @@ describe("estimateStaleShotsCredits", () => {
       outputSize: OUTPUT_SIZE,
       projectShotFrames: PROJECT_SHOT_FRAMES,
       attemptsPerShot: 1,
-      sheetGroups: []
+      sheetGroups: [],
+      isHappyWanPrimeSelected: false
     });
 
     expect(total).toBe(priceOf(5) + priceOf(10));
@@ -113,7 +149,8 @@ describe("estimateStaleShotsCredits", () => {
       outputSize: OUTPUT_SIZE,
       projectShotFrames: PROJECT_SHOT_FRAMES,
       attemptsPerShot: 1,
-      sheetGroups: []
+      sheetGroups: [],
+      isHappyWanPrimeSelected: false
     });
 
     expect(total).toBe(priceOf(null));
@@ -126,7 +163,8 @@ describe("estimateStaleShotsCredits", () => {
       outputSize: OUTPUT_SIZE,
       projectShotFrames: PROJECT_SHOT_FRAMES,
       attemptsPerShot: 1,
-      sheetGroups: []
+      sheetGroups: [],
+      isHappyWanPrimeSelected: false
     });
     const threeAttempts = estimateStaleShotsCredits({
       staleShots: [shot(8)],
@@ -134,7 +172,8 @@ describe("estimateStaleShotsCredits", () => {
       outputSize: OUTPUT_SIZE,
       projectShotFrames: PROJECT_SHOT_FRAMES,
       attemptsPerShot: 3,
-      sheetGroups: []
+      sheetGroups: [],
+      isHappyWanPrimeSelected: false
     });
 
     expect(oneAttempt).toBe(604);
@@ -148,7 +187,8 @@ describe("estimateStaleShotsCredits", () => {
       outputSize: OUTPUT_SIZE,
       projectShotFrames: PROJECT_SHOT_FRAMES,
       attemptsPerShot: 1,
-      sheetGroups: []
+      sheetGroups: [],
+      isHappyWanPrimeSelected: false
     });
     const fastTotal = estimateStaleShotsCredits({
       staleShots: [shot(5)],
@@ -156,7 +196,8 @@ describe("estimateStaleShotsCredits", () => {
       outputSize: OUTPUT_SIZE,
       projectShotFrames: PROJECT_SHOT_FRAMES,
       attemptsPerShot: 1,
-      sheetGroups: []
+      sheetGroups: [],
+      isHappyWanPrimeSelected: false
     });
 
     expect(slowTotal).toBe(405);
@@ -185,7 +226,8 @@ describe("estimateStaleShotsCredits", () => {
       outputSize: OUTPUT_SIZE,
       projectShotFrames: PROJECT_SHOT_FRAMES,
       attemptsPerShot: 1,
-      sheetGroups: []
+      sheetGroups: [],
+      isHappyWanPrimeSelected: false
     });
 
     expect(withReferences).toBe(858);
@@ -228,7 +270,8 @@ describe("estimateStaleShotsCredits", () => {
         outputSize: OUTPUT_SIZE,
         projectShotFrames: PROJECT_SHOT_FRAMES,
         attemptsPerShot: 1,
-        sheetGroups
+        sheetGroups,
+        isHappyWanPrimeSelected: false
       });
 
     expect(priceH3Max(speakingShot)).toBe(priceH3Max(sixWideReferenceShot));

@@ -10,6 +10,10 @@ export const ensureCloudMirrorOfLocalProject = async (
   if (!localProject) throw new Error("Local project not found");
   return ensureCloudProject(api, {
     localProjectId,
-    name: localProject.name
+    name: localProject.name,
+    ...((localProject.settings as Record<string, unknown> | undefined)?.type ===
+    "text_to_video"
+      ? { projectType: "text_to_video" as const }
+      : {})
   });
 };

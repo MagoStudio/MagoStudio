@@ -1,4 +1,5 @@
 import { klingO1Model } from "@models/video/klingO1Model";
+import { topazPrecisionUpscalerRenderModel } from "@models/video/topazPrecisionUpscalerRenderModel";
 import { ComputedRenderLimits, VideoSettings } from "@models/video/types";
 import { sourceRolesFillingPrimarySlot } from "@models/video/utils/sourceRolesFillingPrimarySlot";
 import { enrichVideoSettingsFromSources } from "@store/utils/enrichVideoSettingsFromSources";
@@ -6,7 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   getRenderValidationErrorKeys,
-  RenderValidationInputs
+  RenderValidationInputs,
+  TOPAZ_UPSCALER_OUTPUT_PAST_4K_ERROR_KEY
 } from "./getRenderValidationErrorKeys";
 
 const baseValues = {
@@ -109,5 +111,40 @@ describe("getRenderValidationErrorKeys — Kling O1 derives image/element presen
     });
 
     expect(errors).toEqual([]);
+  });
+});
+
+describe("getRenderValidationErrorKeys — Topaz Upscaler 4K limit", () => {
+  const renderTopazUpscale = (upscaleFactor: string) =>
+    getRenderValidationErrorKeys({
+      ...baseInputs,
+      model: topazPrecisionUpscalerRenderModel,
+      renderSettingsValues: {
+        mago_engine: topazPrecisionUpscalerRenderModel.name,
+        upscale_factor: upscaleFactor
+      },
+      sources: []
+    });
+
+  it("blocks x4 of a 1280x720 source, whose output is past 4K", () => {
+    expect(renderTopazUpscale("4")).toContain(
+      TOPAZ_UPSCALER_OUTPUT_PAST_4K_ERROR_KEY
+    );
+  });
+
+  it("allows x2 of a 1280x720 source", () => {
+    expect(renderTopazUpscale("2")).not.toContain(
+      TOPAZ_UPSCALER_OUTPUT_PAST_4K_ERROR_KEY
+    );
+  });
+
+  it("does not apply the Topaz limit to another model with the same setting value", () => {
+    expect(
+      getRenderValidationErrorKeys({
+        ...baseInputs,
+        renderSettingsValues: { ...baseValues, upscale_factor: "4" },
+        sources: []
+      })
+    ).not.toContain(TOPAZ_UPSCALER_OUTPUT_PAST_4K_ERROR_KEY);
   });
 });

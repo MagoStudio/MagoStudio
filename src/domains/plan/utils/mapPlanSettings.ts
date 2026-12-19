@@ -4,6 +4,7 @@ import { doesModelDisableFacemeshBlending } from "@domains/renders/utils/doesMod
 import { resolveLegacyImageModel } from "@domains/renders/utils/resolveLegacyImageModel";
 import { getAdapter } from "@home/components/Navbar/Img2ImgModalV2/adapters";
 import {
+  DEFAULT_IMAGE_EDIT_MODEL,
   Img2ImgSchema,
   Img2ImgType
 } from "@home/components/Navbar/Img2ImgModalV2/schemas";
@@ -19,8 +20,6 @@ import {
   SequentialShotsSettings,
   VideoSettings as PlanVideoSettings
 } from "@schemas/plan";
-
-const PLAN_IMG2IMG_FALLBACK_MODEL = "nanobanana_pro";
 
 export function mapImg2ImgSettingsToFormValues(
   settings: Img2ImgSettings
@@ -38,7 +37,7 @@ export function mapImg2ImgSettingsToFormValues(
   }
   const withFallback = Img2ImgSchema.safeParse({
     ...baseFields,
-    model: PLAN_IMG2IMG_FALLBACK_MODEL
+    model: DEFAULT_IMAGE_EDIT_MODEL
   });
   return withFallback.success
     ? { values: withFallback.data, usedFallbackModel: true }

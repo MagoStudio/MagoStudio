@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, readFile, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -22,6 +22,24 @@ import { storedObject } from "../storage/storedJson";
 
 import { DatabaseManager } from "./databaseManager";
 import { projects, scriptProjectMedia, scriptProjectSnapshots } from "./schema";
+
+// A restored take can reproduce a previous export still open in the player.
+// Windows refuses to replace that file. Check it in chunks, so reusing a
+// large export doesn't require another full copy in memory.
+async function matchesGeneratedMedia(
+  file: string,
+  bytes: Buffer
+): Promise<boolean> {
+  const existing = await stat(file).catch(() => null);
+  if (!existing?.isFile() || existing.size !== bytes.length) return false;
+  let offset = 0;
+  for await (const chunk of createReadStream(file)) {
+    if (!bytes.subarray(offset, offset + chunk.length).equals(chunk))
+      return false;
+    offset += chunk.length;
+  }
+  return offset === bytes.length;
+}
 
 const MEDIA_URL_KEYS = new Set(["url", "thumbnail_url", "poster_url"]);
 const PROJECT_DIRECTORY_HASH_LENGTH = 32;
@@ -136,6 +154,43 @@ export class ScriptProjectSnapshotRepository {
       allowedHosts: resolveCloudConfig().cloudStorageHosts
     }
   ) {}
+
+  // Advance the inbox and persist the edited cut together. Restarting between
+  // a Scene insertion and its acknowledgement must never insert it twice.
+  async commitStoryEdit(
+    projectId: string,
+    state: Record<string, unknown>,
+    cut: Record<string, unknown>,
+    story: object,
+    style?: string
+  ) {
+    await this.manager.transaction(async (db) => {
+      const updatedAt = new Date();
+      const saved = await db
+        .update(scriptProjectSnapshots)
+        .set({
+          stateJson: JSON.stringify(state),
+          cutJson: JSON.stringify(cut),
+          updatedAt
+        })
+        .where(eq(scriptProjectSnapshots.projectId, projectId))
+        .returning({ id: scriptProjectSnapshots.projectId });
+      if (!saved.length) throw Error("Story snapshot is unavailable");
+      const settings = sql`json_set(${projects.settingsJson}, '$.local_story', json(${JSON.stringify(story)}))`;
+      const updated = await db
+        .update(projects)
+        .set({
+          settingsJson:
+            style === undefined
+              ? settings
+              : sql`json_set(${settings}, '$.visual_style', ${style})`,
+          updatedAt
+        })
+        .where(and(eq(projects.id, projectId), eq(projects.active, true)))
+        .returning({ id: projects.id });
+      if (!updated.length) throw Error("Story project is unavailable");
+    });
+  }
 
   async put(input: LocalScriptProjectSnapshotInput): Promise<void> {
     const projectRowAcceptsSnapshot = await this.ensureProject(
@@ -394,7 +449,8 @@ export class ScriptProjectSnapshotRepository {
     const libraryRoot = await this.getLibraryRoot();
     const absolutePath = path.join(libraryRoot, relativePath);
     await mkdir(path.dirname(absolutePath), { recursive: true });
-    await atomicWriteFile(absolutePath, bytes);
+    if (!(await matchesGeneratedMedia(absolutePath, bytes)))
+      await atomicWriteFile(absolutePath, bytes);
     const now = new Date();
     await this.manager
       .get()

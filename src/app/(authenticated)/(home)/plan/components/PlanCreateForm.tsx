@@ -5,10 +5,7 @@ import { Input } from "@components/Input";
 import { Text } from "@components/Text";
 import { useCreatePlan } from "@domains/plan/useCreatePlan";
 import { usePlanShotImageAssignments } from "@domains/plan/usePlanShotImageAssignments";
-import {
-  getImg2ImgCost,
-  PLAN_IMG2IMG_NANOBANANA_PRO_COST
-} from "@domains/plan/utils/getImg2ImgCost";
+import { getImg2ImgCost } from "@domains/plan/utils/getImg2ImgCost";
 import { getSelectedShotImageAssignments } from "@domains/plan/utils/getSelectedShotImageAssignments";
 import { getShotDimensions } from "@domains/plan/utils/getShotDimensions";
 import { getShotFrameCount } from "@domains/plan/utils/getShotFrameCount";
@@ -119,9 +116,7 @@ export const PlanCreateForm: React.FC<PlanCreateFormProps> = ({
       ? (initialFrameRange?.[1] ?? DEFAULT_FRAME_RANGE_END)
       : DEFAULT_FRAME_RANGE_END
   );
-  const [img2imgCost, setImg2imgCost] = useState(
-    PLAN_IMG2IMG_NANOBANANA_PRO_COST
-  );
+  const [img2imgCost, setImg2imgCost] = useState(0);
   const [videoEstimate, setVideoEstimate] = useState<{
     values: VideoSettings;
     model: VideoModelDefinition;

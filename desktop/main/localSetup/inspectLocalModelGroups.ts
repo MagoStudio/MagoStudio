@@ -14,6 +14,7 @@ import {
   listModelGroupItems,
   type ModelGroupItem
 } from "./listModelGroupItems";
+import { matchInstalledModelFile } from "./matchInstalledModelFile";
 import { readRunningComfyAvailability } from "./readRunningComfyAvailability";
 import { resolveModelGroupInstallState } from "./resolveModelGroupInstallState";
 import { resolveStarterEnginePaths } from "./resolveStarterEnginePaths";
@@ -23,15 +24,27 @@ export type InspectedModelGroup = {
   state: LocalModelGroupInstallState;
   items: ModelGroupItem[];
   missingItems: ModelGroupItem[];
+  usesRunningComfy: boolean;
 };
 
-export const isModelGroupItemOnDisk = async (
+const findModelGroupItemOnDisk = async (
   item: ModelGroupItem,
   directoryListings = new Map<string, Promise<string[]>>()
-): Promise<boolean> => {
+) => {
   const info = await stat(item.absolutePath).catch(() => null);
-  if (item.kind === "node-pack") return info?.isDirectory() ?? false;
-  if (info?.isFile() && info.size === item.bytes) return true;
+  if (item.kind === "node-pack")
+    return info?.isDirectory()
+      ? { path: item.absolutePath, size: info.size }
+      : null;
+  const matchesSize = (size: number) =>
+    size === item.bytes || size === item.alternateVersion?.bytes;
+  if (info?.isFile() && matchesSize(info.size))
+    return {
+      path: item.absolutePath,
+      size: info.size,
+      mtimeMs: info.mtimeMs,
+      ctimeMs: info.ctimeMs
+    };
   const directory = path.dirname(item.absolutePath);
   let listing = directoryListings.get(directory);
   if (!listing) {
@@ -41,10 +54,41 @@ export const isModelGroupItemOnDisk = async (
   for (const entry of await listing) {
     if (modelBasename(entry).toLowerCase() !== item.name.toLowerCase())
       continue;
-    const nested = await stat(path.join(directory, entry)).catch(() => null);
-    if (nested?.isFile() && nested.size === item.bytes) return true;
+    const nestedPath = path.join(directory, entry);
+    const nested = await stat(nestedPath).catch(() => null);
+    if (nested?.isFile() && matchesSize(nested.size))
+      return {
+        path: nestedPath,
+        size: nested.size,
+        mtimeMs: nested.mtimeMs,
+        ctimeMs: nested.ctimeMs
+      };
   }
-  return false;
+  return null;
+};
+
+export const installedModelGroupHashes = async (
+  group: InspectedModelGroup,
+  knownHashes: readonly string[],
+  signal?: AbortSignal
+) => {
+  const hashes = await Promise.all(
+    group.items.map(async (item) => {
+      const file = await findModelGroupItemOnDisk(item);
+      if (item.kind === "node-pack" || !item.alternateVersion)
+        return file ? item.sha256 : null;
+      const matched =
+        file &&
+        (await matchInstalledModelFile(item, file, signal, knownHashes));
+      if (matched) return matched.sha256;
+      if (group.usesRunningComfy && !group.missingItems.includes(item))
+        return null;
+      throw new Error(
+        `SHA-256 verification failed for ${item.name}. Retry to repair.`
+      );
+    })
+  );
+  return hashes.filter((hash): hash is string => hash !== null);
 };
 
 export const inspectLocalModelGroups = async (
@@ -84,19 +128,33 @@ export const inspectLocalModelGroups = async (
         localModelsRoot: localModelsRoot ?? ""
       });
       const presentItems = new Set<ModelGroupItem>();
+      const verifiedHashes = new Map<ModelGroupItem, string | null>();
+      const recordedItemSha256s = runningAvailability
+        ? undefined
+        : installedModelGroups[groupId];
       if (runningAvailability)
         for (const item of items) {
           if (runningAvailability(item, groupId)) presentItems.add(item);
         }
       else if (isGetStartedInstall)
-        for (const item of items)
-          if (await isModelGroupItemOnDisk(item, directoryListings))
-            presentItems.add(item);
+        for (const item of items) {
+          const file = await findModelGroupItemOnDisk(item, directoryListings);
+          if (!file) continue;
+          presentItems.add(item);
+          if (item.kind === "model-file" && item.alternateVersion) {
+            const matched = await matchInstalledModelFile(
+              item,
+              file,
+              undefined,
+              recordedItemSha256s
+            );
+            verifiedHashes.set(item, matched?.sha256 ?? null);
+          }
+        }
       const resolved = resolveModelGroupInstallState({
         items,
-        recordedItemSha256s: runningAvailability
-          ? undefined
-          : installedModelGroups[groupId],
+        recordedItemSha256s,
+        verifiedHashes,
         presentItems
       });
       const isInspectingSavedModelGroupVariants =
@@ -108,12 +166,13 @@ export const inspectLocalModelGroups = async (
       )
         await settings.recordInstalledModelGroup(
           groupId,
-          items.map((item) => item.sha256)
+          items.map((item) => verifiedHashes.get(item) ?? item.sha256)
         );
       return {
         groupId,
         state: resolved.state,
         items,
+        usesRunningComfy: !!runningAvailability,
         missingItems: resolved.missingItems
       };
     })

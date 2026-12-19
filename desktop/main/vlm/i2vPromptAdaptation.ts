@@ -1,6 +1,18 @@
-import { stripQwenReasoning } from "../scriptProjects/stripQwenReasoning";
-
-import { ADAPT_PROMPT_I2V_INSTRUCTION } from "./prompts/adaptPromptI2vMinimaxH3";
+import {
+  ADAPT_ENGINES,
+  ADAPT_PROMPT_I2V_INSTRUCTION,
+  NO_TEXT_OVERLAYS,
+  SEEDANCE_CLOSINGS,
+  FRAME_IMAGE_LIMIT,
+  SEEDANCE_INSTRUCTION,
+  HAPPY_WAN_INSTRUCTION
+} from "./prompts/textContracts.generated";
+import {
+  parseAdaptationOutput,
+  requestPromptText,
+  TextGenerationError
+} from "./structuredText";
+export { parseAdaptationOutput } from "./structuredText";
 
 /**
  * The local port of the backend — the reference
@@ -32,16 +44,32 @@ export const UNKNOWN_REFERENCE: Record<ReferenceKind, string> = {
 /** The engine whose renderer resolves the canonical `<Picture n>` form. */
 export const CANONICAL_REFERENCE_TAG_ENGINE = "v9.1.0";
 
-const REFERENCE_TAG_FORMATS: Record<
-  string,
-  Partial<Record<ReferenceKind, string>>
-> = {
-  "v9.1.0": {
-    image: "<Picture {n}>",
-    video: "<Video {n}>",
-    audio: "<Audio {n}>"
-  },
-  minimax_h3_max: { image: "Image {n}", video: "Video {n}" }
+type Engine = keyof typeof ADAPT_ENGINES;
+
+export const resolveAdaptEngine = (value?: string): Engine => {
+  const engine =
+    !value || value === "minimax_h3_local"
+      ? CANONICAL_REFERENCE_TAG_ENGINE
+      : value;
+  if (!Object.hasOwn(ADAPT_ENGINES, engine))
+    throw new Error(`${engine} takes a plain prompt and needs no adaptation`);
+  return engine as Engine;
+};
+
+export const validateFrameReferences = (
+  engine: Engine,
+  images: number,
+  otherMedia: boolean
+) => {
+  if (!ADAPT_ENGINES[engine].frames) return;
+  if (otherMedia)
+    throw new Error(
+      `${engine} takes images only: a first frame and an optional last frame`
+    );
+  if (images > FRAME_IMAGE_LIMIT)
+    throw new Error(
+      `${engine} takes at most ${FRAME_IMAGE_LIMIT} images (a first and a last frame); got ${images}`
+    );
 };
 
 const CANONICAL_TAG_WORD: Record<ReferenceKind, string> = {
@@ -64,6 +92,56 @@ export const H3_SECTIONS = [
   "overall_soundscape",
   "non_diegetic_music"
 ] as const;
+
+const sectionHeader = new RegExp(
+  `(?:^|\\r?\\n)\\s*(?:#+\\s*)?\\**\\s*(${H3_SECTIONS.join("|").replaceAll("_", "[ _]")})\\s*\\**\\s*:`,
+  "gi"
+);
+
+// The model may return a previously adapted prompt. Upgrade its closing in
+// place so a named-character rule still permits the rest of a crowd.
+export const withClosingConstraints = (
+  prompt: string,
+  engine: Engine
+): string => {
+  const { family, timestamps } = ADAPT_ENGINES[engine];
+  if (family === "seedance") {
+    const rules = SEEDANCE_CLOSINGS;
+    const closing = timestamps ? rules.timestamps : rules.classic;
+    const crowd = timestamps ? rules.timestampCrowds : rules.classicCrowds;
+    for (const old of [rules.timestamps, rules.classic, ...rules.legacy])
+      if (prompt.includes(old)) return prompt.replace(old, closing);
+    for (const old of [
+      rules.timestampCrowds,
+      rules.classicCrowds,
+      ...rules.legacyCrowds
+    ])
+      if (prompt.includes(old)) return prompt.replace(old, crowd);
+    if (
+      prompt.includes(NO_TEXT_OVERLAYS) ||
+      prompt.includes(rules.classicOverlay)
+    ) {
+      const prefix = timestamps ? NO_TEXT_OVERLAYS : rules.classicOverlay + ",";
+      const rest = closing.slice(prefix.length).trimStart();
+      return `${prompt}\n\n${rest.charAt(0).toUpperCase()}${rest.slice(1)}`;
+    }
+    return `${prompt}\n\n${closing}`;
+  }
+  if (prompt.includes(NO_TEXT_OVERLAYS)) return prompt;
+  if (family === "happy_wan") return `${prompt}\n\n${NO_TEXT_OVERLAYS}`;
+
+  // MiniMax treats text below the description as sound or music instructions.
+  const headers = [...prompt.matchAll(sectionHeader)];
+  const description = headers.findIndex(
+    (match) =>
+      match[1]?.toLowerCase().replaceAll(" ", "_") === "detailed_description"
+  );
+  const end =
+    description < 0
+      ? prompt.length
+      : (headers[description + 1]?.index ?? prompt.length);
+  return `${prompt.slice(0, end).trimEnd()} ${NO_TEXT_OVERLAYS}${prompt.slice(end)}`;
+};
 
 type H3Section = (typeof H3_SECTIONS)[number];
 
@@ -144,17 +222,6 @@ export const buildRepairPrompt = (
     `REJECTED_JSON: ${JSON.stringify(rejected)}`
   ].join("\n\n");
 
-export const parseAdaptationOutput = (answer: string): JsonRecord | null => {
-  try {
-    const parsed = JSON.parse(stripQwenReasoning(answer)) as unknown;
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as JsonRecord)
-      : null;
-  } catch {
-    return null;
-  }
-};
-
 /** The six sections as non-empty strings, or null when any is missing. */
 const toDocument = (value: JsonRecord): AdaptationDocument | null => {
   const document = {} as AdaptationDocument;
@@ -225,9 +292,28 @@ export const renderEngineSlotLabels = (
   text: string,
   engine: string
 ): { text: string; warnings: string[] } => {
-  const formats = REFERENCE_TAG_FORMATS[engine];
-  if (engine === CANONICAL_REFERENCE_TAG_ENGINE || !formats)
+  if (
+    engine === CANONICAL_REFERENCE_TAG_ENGINE ||
+    !Object.hasOwn(ADAPT_ENGINES, engine)
+  )
     return { text, warnings: [] };
+  const contract = ADAPT_ENGINES[engine as Engine];
+  if (contract.frames) {
+    const labels = citedNumbers(text, "Picture");
+    return {
+      text: text.replace(/<Picture (\d+)>/g, (_, n: string) =>
+        Number(n) === 1
+          ? "the first frame"
+          : Number(n) === 2
+            ? "the last frame"
+            : `reference image ${n}`
+      ),
+      warnings: labels.length
+        ? [`rendered ${labels.length} <Picture n> tag(s) as ${engine}'s frames`]
+        : []
+    };
+  }
+  const formats: Partial<Record<ReferenceKind, string>> = contract.tags;
   const warnings: string[] = [];
   let rendered = text;
   for (const kind of Object.keys(CANONICAL_TAG_WORD) as ReferenceKind[]) {
@@ -367,32 +453,89 @@ export interface I2vAdaptationResult {
  * call at most: a truncation retry when the answer isn't JSON, or a repair
  * when it fails validation.
  *
- * A model answer that cannot be used falls back to the raw prompt with
+ * A model answer that cannot be used falls back to the original with closing rules and
  * `adapted: false`, as the backend does. A failure to reach the model at all
  * (ComfyUI down, weights missing) throws instead: there is no answer to fall
  * back from, and the user needs to see why.
  */
-export const adaptI2vPrompt = async (input: {
+type AdaptationInput = {
   userPrompt: string;
   described: DescribedReferences;
   engine?: string;
   durationSeconds?: number;
   aspect?: string;
   run: RunTextPrompt;
-}): Promise<I2vAdaptationResult> => {
-  const engine = input.engine || CANONICAL_REFERENCE_TAG_ENGINE;
+};
+
+export const adaptI2vPrompt = async (
+  input: AdaptationInput
+): Promise<I2vAdaptationResult> => {
+  const engine = resolveAdaptEngine(input.engine);
+  const { image, video, audio } = input.described;
+  validateFrameReferences(
+    engine,
+    image.length,
+    Boolean(video.length || audio.length)
+  );
   const inventory = buildReferenceInventory(
     input.described,
     input.userPrompt,
     input.durationSeconds,
     input.aspect
   );
-  const prompt = buildAdaptationPrompt(inventory);
-  const unadapted: I2vAdaptationResult = {
-    adapted_prompt: input.userPrompt,
+  try {
+    const result = await rewriteVideoPrompt(input, engine, inventory);
+    if (result) return result;
+  } catch (error) {
+    if (
+      !(error instanceof TextGenerationError) &&
+      !(error instanceof Error && error.name === "TimeoutError")
+    )
+      throw error;
+  }
+  return {
+    adapted_prompt: withClosingConstraints(input.userPrompt, engine),
     adapted: false
   };
+};
 
+async function rewriteVideoPrompt(
+  input: AdaptationInput,
+  engine: Engine,
+  inventory: string
+): Promise<I2vAdaptationResult | null> {
+  const contract = ADAPT_ENGINES[engine];
+  const { image, video, audio } = input.described;
+  if (contract.family !== "minimax") {
+    const instruction =
+      contract.family === "happy_wan"
+        ? HAPPY_WAN_INSTRUCTION
+        : SEEDANCE_INSTRUCTION;
+    const suffix =
+      image.length || audio.length || video.length
+        ? contract.suffix
+        : contract.noReferences;
+    const answer = await requestPromptText(
+      input.run,
+      `${instruction}\n\n${inventory}${suffix}`,
+      "adapted_prompt"
+    );
+    if (!answer) return null;
+    const repaired = repairSlotLabels(answer);
+    const rendered = renderEngineSlotLabels(repaired.text, engine);
+    return {
+      adapted_prompt: withClosingConstraints(rendered.text, engine),
+      adapted: true,
+      engine,
+      reference_inventory: inventory,
+      label_warnings: [
+        ...repaired.warnings,
+        ...findLabelsPastEnd(repaired.text, input.described),
+        ...rendered.warnings
+      ]
+    };
+  }
+  const prompt = buildAdaptationPrompt(inventory);
   const attempt = (answer: string) => {
     const parsed = parseAdaptationOutput(answer);
     if (!parsed) return null;
@@ -422,12 +565,12 @@ export const adaptI2vPrompt = async (input: {
   }
 
   const document = result ? toDocument(result.value) : null;
-  if (!result || !document) return unadapted;
+  if (!result || !document) return null;
 
   const assembled = assembleAdaptationDocument(document);
   const rendered = renderEngineSlotLabels(assembled, engine);
   return {
-    adapted_prompt: rendered.text,
+    adapted_prompt: withClosingConstraints(rendered.text, engine),
     adapted: true,
     engine,
     label_warnings: [
@@ -440,4 +583,4 @@ export const adaptI2vPrompt = async (input: {
     ],
     reference_inventory: inventory
   };
-};
+}

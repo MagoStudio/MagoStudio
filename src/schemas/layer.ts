@@ -23,6 +23,9 @@ export const LayerSchema = z.object({
   rating: z.number(),
   created_at: z.coerce.date(),
   data: z.looseObject({
+    finalizeDraftAssetId: z.string().optional(),
+    draftReferenceImageIds: z.array(z.string()).optional(),
+    draftReferenceAudioAssetIds: z.array(z.string()).optional(),
     duration: z.number().optional(),
     renderEngine: z.string().optional(),
     controlNetOverride: z

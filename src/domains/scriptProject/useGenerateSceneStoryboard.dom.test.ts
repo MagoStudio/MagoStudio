@@ -56,6 +56,7 @@ const renderStoryboardHook = (sheetGroups: SheetGroup[] = []) => {
   const { result } = renderHook(() =>
     useGenerateSceneStoryboard({
       projectId: "project",
+      renderModel: "gpt_image_2_5_azure_t2i",
       sheetsTimelineId: "sheets-timeline",
       projectOutputSize: [1920, 1080],
       sheetGroups,

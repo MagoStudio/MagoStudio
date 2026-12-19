@@ -10,7 +10,11 @@ import { useMediaQuery } from "usehooks-ts";
 import { GenerateButton } from "../Navbar/Img2ImgModalV2/GenerateButton";
 import { useImg2ImgRender } from "../Navbar/Img2ImgModalV2/hooks/useImg2ImgRender";
 import { Img2ImgRenders } from "../Navbar/Img2ImgModalV2/Img2ImgRenders";
-import { Img2ImgSchema, Img2ImgType } from "../Navbar/Img2ImgModalV2/schemas";
+import {
+  DEFAULT_IMAGE_EDIT_MODEL,
+  Img2ImgSchema,
+  Img2ImgType
+} from "../Navbar/Img2ImgModalV2/schemas";
 
 import { OnboardingFramePreview } from "./OnboardingFramePreview";
 import { OnboardingPromptField } from "./OnboardingPromptField";
@@ -43,7 +47,7 @@ export const OnboardingStylizeFrame: React.FC = () => {
   };
 
   const defaultValues = {
-    ...Img2ImgSchema.parse({ model: "gpt_image_2_6" }),
+    ...Img2ImgSchema.parse({ model: DEFAULT_IMAGE_EDIT_MODEL }),
     prompt: t("titles.onboarding_image_step.default_prompt")
   } as Img2ImgType;
 

@@ -129,10 +129,9 @@ export function BulkRenderingDraftModal({
     defaultRunName || t("bulk_rendering.draft_untitled_run.label");
 
   const isTeamMember = useIsTeamMember();
-  const imageModelItems = Object.values(ModelSchemaMap).map((model) => ({
-    key: model.value,
-    label: model.label
-  }));
+  const imageModelItems = Object.values(ModelSchemaMap)
+
+    .map((model) => ({ key: model.value, label: t(model.labelKey) }));
   const videoModelItems = RENDER_MODELS.filter((model) =>
     isBulkRenderingAvailableForModel(model, { isTeamMember })
   ).map((model) => ({ key: model.name, label: model.displayName }));
@@ -413,7 +412,9 @@ export function BulkRenderingDraftModal({
             draftShotVideoSettings={draftShotVideoSettings}
             draftValidationErrorsByShotId={draftValidationErrorsByShotId}
             isTeamMember={isTeamMember}
-            estimatedCredits={estimatedRunCredits}
+            estimatedCredits={
+              isVideoCostPerShotResolved ? estimatedRunCredits : undefined
+            }
             isGenerateDisabled={isGenerateDisabled}
             isGenerating={isLaunching}
             isUnlimitedModeActive={isUnlimitedModeActive}

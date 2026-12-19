@@ -5,7 +5,9 @@ import { useTranslation } from "react-i18next";
 
 /** No quality control: the backend pins quality and reasoning to high for this model. No mask
  * upload either: fal applies a mask on this endpoint destructively (the kept area renders black). */
-export const GptImage26Form: React.FC = () => {
+export const GptImage26Form: React.FC<{
+  model: "gpt_image_2_6" | "gpt_image_2_5_azure";
+}> = ({ model }) => {
   const { t } = useTranslation();
 
   return (
@@ -13,7 +15,7 @@ export const GptImage26Form: React.FC = () => {
       <FieldPromptWithEnhance
         name="prompt"
         label={t("img2imgForms.common.prompt.label")}
-        tooltip={t("img2imgForms.gpt_image_2_6.prompt.tooltip")}
+        tooltip={t(`img2imgForms.${model}.prompt.tooltip`)}
       />
       <FieldFileDropZone
         name="referenceImages"

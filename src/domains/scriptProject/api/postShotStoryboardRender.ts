@@ -4,13 +4,13 @@ import { backendApiClient } from "@/lib/backend-api-client";
 
 import {
   DEFAULT_SHEET_IMAGE_FILE_TYPE,
+  SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL,
+  SheetRenderModel,
   STORYBOARD_IMAGE_SIZE,
   STORYBOARD_SHEET_NAME
 } from "../constants";
 import { buildStoryboardSheetToken } from "../utils/buildStoryboardSheetToken";
 
-const STORYBOARD_RENDER_MODEL_WITH_INPUT_IMAGES = "gpt_image_2_6";
-const STORYBOARD_RENDER_MODEL_FROM_TEXT_ONLY = "gpt_image_2_6_t2i";
 const FROZEN_SPEC_WITHOUT_PROJECT_VISUAL_STYLE = {};
 
 export type RenderShotStoryboardRequest = {
@@ -19,12 +19,14 @@ export type RenderShotStoryboardRequest = {
   shotTimelineId: string;
   prompt: string;
   inputImageAssetIds: string[];
+  renderModel: SheetRenderModel;
 };
 
 export const postShotStoryboardRender = async ({
   sheetsTimelineId,
   shotTimelineId,
   prompt,
+  renderModel,
   inputImageAssetIds
 }: RenderShotStoryboardRequest): Promise<void> => {
   const storyboardSheetToken = buildStoryboardSheetToken(shotTimelineId);
@@ -36,8 +38,8 @@ export const postShotStoryboardRender = async ({
     sheet_name: STORYBOARD_SHEET_NAME,
     img_file_type: DEFAULT_SHEET_IMAGE_FILE_TYPE,
     render_model: inputImageAssetId
-      ? STORYBOARD_RENDER_MODEL_WITH_INPUT_IMAGES
-      : STORYBOARD_RENDER_MODEL_FROM_TEXT_ONLY,
+      ? SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL[renderModel]
+      : renderModel,
     render_mode: RenderMode.CREDITS,
     spec: FROZEN_SPEC_WITHOUT_PROJECT_VISUAL_STYLE,
     ...(inputImageAssetId ? { source_asset: inputImageAssetId, frame: 0 } : {}),

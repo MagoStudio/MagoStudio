@@ -7,10 +7,13 @@ export const useCutShotVersionRenderSettingsLabel = (
   version: Pick<CutShotVersion, "render_spec">
 ): string | undefined => {
   const { t } = useTranslation();
-  const { engineLabelKey, qualityLabel } =
+  const { engineLabelKey, qualityLabel, isScenePreview } =
     describeCutShotVersionRenderSettings(version);
+  const renderedWithLabelKey = isScenePreview
+    ? "script_project.version_preview.label"
+    : engineLabelKey;
   const renderSettingsParts = [
-    engineLabelKey ? t(engineLabelKey) : undefined,
+    renderedWithLabelKey ? t(renderedWithLabelKey) : undefined,
     qualityLabel
   ].filter((part) => part !== undefined);
   return renderSettingsParts.length

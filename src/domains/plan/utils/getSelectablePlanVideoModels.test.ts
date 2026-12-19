@@ -1,11 +1,19 @@
 import { UPSCALE_MODELS } from "@models/video/constants";
-import { ModelCategory, VideoModelDefinition } from "@models/video/types";
+import {
+  ModelCategory,
+  VideoEngine,
+  VideoModelDefinition
+} from "@models/video/types";
 import { describe, expect, it } from "vitest";
 
 import {
   getSelectablePlanVideoModels,
   groupPlanVideoModelsByCategory
 } from "./getSelectablePlanVideoModels";
+
+const PLAN_SELECTABLE_UPSCALE_MODELS = UPSCALE_MODELS.filter(
+  (upscaleEngine) => upscaleEngine !== VideoEngine.topaz_precision
+);
 
 describe("getSelectablePlanVideoModels", () => {
   it("never returns hidden or deprecated models", () => {
@@ -20,9 +28,16 @@ describe("getSelectablePlanVideoModels", () => {
     const modelNames = getSelectablePlanVideoModels(true).map(
       (model) => model.name
     );
-    for (const upscaleEngine of UPSCALE_MODELS) {
+    for (const upscaleEngine of PLAN_SELECTABLE_UPSCALE_MODELS) {
       expect(modelNames).toContain(upscaleEngine);
     }
+  });
+
+  it("never offers the Topaz Upscaler, which cannot be priced or size-checked per Shot in a Plan", () => {
+    const modelNames = getSelectablePlanVideoModels(true).map(
+      (model) => model.name
+    );
+    expect(modelNames).not.toContain(VideoEngine.topaz_precision);
   });
 
   it("groups upscale models under the UPSCALE category so they render in the dropdown", () => {
@@ -34,7 +49,7 @@ describe("getSelectablePlanVideoModels", () => {
     );
     expect(upscaleGroup).toBeDefined();
     const groupedNames = upscaleGroup?.models.map((model) => model.name) ?? [];
-    for (const upscaleEngine of UPSCALE_MODELS) {
+    for (const upscaleEngine of PLAN_SELECTABLE_UPSCALE_MODELS) {
       expect(groupedNames).toContain(upscaleEngine);
     }
   });

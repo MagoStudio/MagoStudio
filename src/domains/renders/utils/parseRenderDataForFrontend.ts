@@ -1,4 +1,4 @@
-import { SourceImage } from "@domains/renders/types";
+import { RenderSource, SourceAudio, SourceImage } from "@domains/renders/types";
 import {
   NormalizedCropRect,
   toNormalizedCropRectFromWireFields
@@ -12,10 +12,16 @@ interface BackendImage {
   category?: unknown;
 }
 
+interface BackendAudio {
+  asset_id?: unknown;
+  type?: unknown;
+}
+
 interface BackendSources {
   video?: string;
   input_mask?: string;
   images?: BackendImage[];
+  audios?: BackendAudio[];
   ipadapter_image_source?: string;
 }
 
@@ -32,7 +38,9 @@ const SOURCE_IMAGE_TYPES = new Set<SourceImage["type"]>([
   "element_reference",
   "element_frontal",
   "motion_reference",
-  "style_reference"
+  "style_reference",
+  "first_frame",
+  "last_frame"
 ]);
 
 const INDEXED_ROLES = new Set<SourceImage["type"]>([
@@ -147,7 +155,7 @@ const legacyImagesFromSettings = (
   return result;
 };
 
-export const parseSourcesForFrontend = (
+const parseSourceImagesForFrontend = (
   data: BackendRenderData
 ): SourceImage[] => {
   const images = data.sources?.images;
@@ -203,9 +211,33 @@ export const parseSourcesForFrontend = (
   return [];
 };
 
+const isValidAudio = (
+  audio: BackendAudio
+): audio is { asset_id: string; type: "reference_audio" } =>
+  typeof audio.asset_id === "string" &&
+  audio.asset_id.length > 0 &&
+  audio.type === "reference_audio";
+
+const parseSourceAudiosForFrontend = (
+  data: BackendRenderData
+): SourceAudio[] => {
+  const audios = data.sources?.audios;
+  if (!Array.isArray(audios)) return [];
+  return audios
+    .filter(isValidAudio)
+    .map((audio) => ({ asset_id: audio.asset_id, type: audio.type }));
+};
+
+export const parseSourcesForFrontend = (
+  data: BackendRenderData
+): RenderSource[] => [
+  ...parseSourceImagesForFrontend(data),
+  ...parseSourceAudiosForFrontend(data)
+];
+
 export interface ParsedRenderData {
   renderSettings: VideoSettings;
-  sources: SourceImage[];
+  sources: RenderSource[];
   crop: NormalizedCropRect | undefined;
 }
 

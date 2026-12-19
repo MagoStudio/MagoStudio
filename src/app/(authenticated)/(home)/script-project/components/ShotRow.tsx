@@ -7,6 +7,7 @@ import { Switch } from "@components/Switch";
 import { Text } from "@components/Text";
 import {
   getShotDurationBounds,
+  SCENE_PREVIEW_SHOT_RENDER_ENGINE,
   SHOT_HEADING_MAX_LENGTH
 } from "@domains/scriptProject/constants";
 import { useCutShotVersionsInDisplayOrder } from "@domains/scriptProject/useCutShotVersionsInDisplayOrder";
@@ -15,6 +16,7 @@ import { useShotRenderEngine } from "@domains/scriptProject/useShotRenderEngine"
 import { SheetImageUrls } from "@domains/scriptProject/utils/buildSheetImageUrlIndex";
 import { buildShotReferenceChips } from "@domains/scriptProject/utils/buildShotReferenceChips";
 import { buildStoryboardBeatsFromSceneShots } from "@domains/scriptProject/utils/buildStoryboardBeatsFromSceneShots";
+import { PausedShotRun } from "@domains/scriptProject/utils/collectPausedShotRuns";
 import {
   collapseReferenceChanges,
   describeChangedFields
@@ -65,6 +67,7 @@ import { SceneShotTable } from "./SceneShotTable";
 import { SceneStoryboardVersionsDialog } from "./SceneStoryboardVersionsDialog";
 import { ShotAddReferenceControl } from "./ShotAddReferenceControl";
 import { ShotLockButton } from "./ShotLockButton";
+import { ShotPausedRenderOverlay } from "./ShotPausedRenderOverlay";
 import { ShotReferenceList } from "./ShotReferenceList";
 import { ShotStoryboardReferenceTile } from "./ShotStoryboardReferenceTile";
 import { ShotStoryboardVersionCard } from "./ShotStoryboardVersionCard";
@@ -76,6 +79,19 @@ import { ScenesView } from "./utils/scenesView";
 
 const VISIBLE_LANDSCAPE_VERSION_COUNT = 4;
 const VISIBLE_PORTRAIT_VERSION_COUNT = 3;
+
+export type ScenePreviewObstacles = {
+  isOnlyRegeneratingVoices: boolean;
+  isSceneLengthOutsidePreviewRange: boolean;
+};
+
+export type SceneRenderDraft = {
+  videoPrompt: string;
+  hasUnsavedPrompt: boolean;
+  dialogue: ShotDialogueTurn[];
+  hasUnsavedDialogue: boolean;
+  durationSeconds?: number;
+};
 
 type Props = {
   projectId: string;
@@ -89,26 +105,33 @@ type Props = {
   cutShot: CutShot | undefined;
   imageUrlsByAssetId: Map<string, SheetImageUrls>;
   isRendering: boolean;
+  isSubmittingSceneRender?: boolean;
   hasFailedPlanStep: boolean;
+  pausedShotRun?: PausedShotRun;
+  estimatedCreditsToFinishByPausedRunId?: ReadonlyMap<
+    string,
+    number | undefined
+  >;
   shotFrames: number;
   outputSize: ProjectOutputSize;
   estimateRerenderCost: (
     sceneDurationSeconds: number | null | undefined
   ) => ScriptProjectRenderCost;
   hasShotChangedSinceRender: boolean;
+  isStoryboardBeingReadForScene: boolean;
+  isScenePreviewUpToDate: boolean;
+  isScenePreviewDryRunAwaitingFirstAnswer: boolean;
   changedPaths: string[] | undefined;
   onSaveSceneShots: (sceneShotEdits: SceneShotDraftEdits) => void;
   onSaveTags: (tags: ShotTags) => void;
   voicedCharacterTokens: ReadonlySet<string>;
   characterNamesWithoutVoice: string[];
   untaggedSpeakers: UntaggedSpeaker[];
-  onRetryRender: (draft: {
-    videoPrompt: string;
-    hasUnsavedPrompt: boolean;
-    dialogue: ShotDialogueTurn[];
-    hasUnsavedDialogue: boolean;
-    durationSeconds?: number;
-  }) => void;
+  onPressPreviewScene?: (
+    draft: SceneRenderDraft,
+    scenePreviewObstacles: ScenePreviewObstacles
+  ) => void;
+  onRetryRender: (draft: SceneRenderDraft) => void;
   onPinVersion: (assetId: string | null) => void;
   storyboard: SceneStoryboardView;
   scenesView: ScenesView;
@@ -144,17 +167,24 @@ export const ShotRow: React.FC<Props> = ({
   cutShot,
   imageUrlsByAssetId,
   isRendering,
+  isSubmittingSceneRender = false,
   hasFailedPlanStep,
+  pausedShotRun,
+  estimatedCreditsToFinishByPausedRunId,
   shotFrames,
   outputSize,
   estimateRerenderCost,
   hasShotChangedSinceRender,
+  isStoryboardBeingReadForScene,
+  isScenePreviewUpToDate,
+  isScenePreviewDryRunAwaitingFirstAnswer,
   changedPaths,
   onSaveSceneShots,
   onSaveTags,
   voicedCharacterTokens,
   characterNamesWithoutVoice,
   untaggedSpeakers,
+  onPressPreviewScene,
   onRetryRender,
   onPinVersion,
   storyboard,
@@ -219,23 +249,56 @@ export const ShotRow: React.FC<Props> = ({
   const { shownVersion, versionsNewestFirst } = versionsInDisplayOrder;
   const isShotLocked = shot.locked === true;
   const isSceneEditingDisabled = isBusy || isShotLocked;
+  const isShotOwnedByUnfinishedRun = isRendering || !!pausedShotRun;
+  const isLockingBlockedByUnfinishedRun =
+    isShotOwnedByUnfinishedRun && !isShotLocked;
+  const isGenerateWaitingForStoryboardReading =
+    isStoryboardBeingReadForScene &&
+    !isShotLocked &&
+    !isShotOwnedByUnfinishedRun;
   const isOnlyRegeneratingVoices =
     !canShotGenerateNewVersion && doesShotNeedVoices;
   const isGenerateNewVersionDisabled =
     isRenderDisabled ||
-    isSceneEditingDisabled ||
-    isRendering ||
-    (!isOnlyRegeneratingVoices &&
-      (isDurationOutOfBounds ||
+    (isOnlyRegeneratingVoices
+      ? isSceneEditingDisabled ||
+        isShotOwnedByUnfinishedRun ||
+        isSubmittingSceneRender
+      : isSceneEditingDisabled ||
+        isShotOwnedByUnfinishedRun ||
+        isSubmittingSceneRender ||
+        isDurationOutOfBounds ||
         isShotBlockedForNoReferenceImage ||
-        !canShotGenerateNewVersion));
+        !canShotGenerateNewVersion);
+  const isSavedScenePreviewUpToDateOrUnknown =
+    isScenePreviewUpToDate || isScenePreviewDryRunAwaitingFirstAnswer;
+  const isPreviewSceneButtonDisabled =
+    isGenerateNewVersionDisabled ||
+    isGenerateWaitingForStoryboardReading ||
+    (isSavedScenePreviewUpToDateOrUnknown && !hasUnsavedSceneShotEdits);
+  const scenePreviewObstacles: ScenePreviewObstacles = {
+    isOnlyRegeneratingVoices,
+    isSceneLengthOutsidePreviewRange: isShotDurationOutOfBounds(
+      { ...shot, duration_s: sceneDurationSeconds },
+      shotFrames,
+      SCENE_PREVIEW_SHOT_RENDER_ENGINE
+    )
+  };
+  const sceneRenderDraft: SceneRenderDraft = {
+    videoPrompt: unsavedSceneShotEdits.videoPrompt ?? shot.video_prompt ?? "",
+    hasUnsavedPrompt: unsavedSceneShotEdits.videoPrompt !== undefined,
+    dialogue: unsavedSceneShotEdits.dialogue ?? shot.dialogue ?? [],
+    hasUnsavedDialogue: unsavedSceneShotEdits.dialogue !== undefined,
+    durationSeconds: unsavedSceneShotEdits.durationSeconds
+  };
   const hasShotBeenRendered = !!cutShot && cutShot.versions.length > 0;
   const isGenerateDisabledForNoChangesSinceLastVersion =
     hasShotBeenRendered &&
     !canShotGenerateNewVersion &&
     !doesShotNeedVoices &&
-    !isRendering &&
-    !isShotLocked;
+    !isShotOwnedByUnfinishedRun &&
+    !isShotLocked &&
+    !isGenerateWaitingForStoryboardReading;
   const isHeadingReadOnly = isSceneEditingDisabled && !isEditingHeading;
   const effectiveShotDurationSeconds =
     typeof sceneDurationSeconds === "number" && sceneDurationSeconds > 0
@@ -273,17 +336,29 @@ export const ShotRow: React.FC<Props> = ({
       isSceneRendering: isRendering,
       cutShot
     });
+  const isPausedVersionShownInVersions = !!pausedShotRun && hasShotBeenRendered;
+  const isPendingVersionTileShown =
+    isRenderingVersionMissingFromVersions || isPausedVersionShownInVersions;
   const visibleVersionCount =
     (isLandscapeOutput
       ? VISIBLE_LANDSCAPE_VERSION_COUNT
-      : VISIBLE_PORTRAIT_VERSION_COUNT) -
-    (isRenderingVersionMissingFromVersions ? 1 : 0);
+      : VISIBLE_PORTRAIT_VERSION_COUNT) - (isPendingVersionTileShown ? 1 : 0);
   const isVersionColumnShown =
     hasShotBeenRendered &&
     !isShotLocked &&
     (versionsNewestFirst.length > 1 ||
       !!cutShot?.pinned_asset_id ||
-      isRenderingVersionMissingFromVersions);
+      isPendingVersionTileShown);
+  const pausedRenderOverlay = pausedShotRun && (
+    <ShotPausedRenderOverlay
+      projectId={projectId}
+      pausedShotRun={pausedShotRun}
+      estimatedCreditsToFinishPausedRun={estimatedCreditsToFinishByPausedRunId?.get(
+        pausedShotRun.pausedRun.id
+      )}
+      testIdSuffix={shotTestIdSuffix}
+    />
+  );
   const hasChangedFieldsToReport =
     describeChangedFields(collapseReferenceChanges(changedPaths)).length > 0;
 
@@ -335,6 +410,7 @@ export const ShotRow: React.FC<Props> = ({
               <ShotLockButton
                 isShotLocked={isShotLocked}
                 isLockPending={isLockPending}
+                isDisabled={isLockingBlockedByUnfinishedRun}
                 onToggleLocked={onToggleLocked}
                 testId={`shot-lock-${shotTestIdSuffix}`}
               />
@@ -350,7 +426,9 @@ export const ShotRow: React.FC<Props> = ({
                     : "script_project.hide_shot_button.ariaLabel"
                 )}
                 aria-pressed={shot.hidden}
-                isDisabled={isSceneEditingDisabled || isRendering}
+                isDisabled={
+                  isSceneEditingDisabled || isShotOwnedByUnfinishedRun
+                }
                 onPress={onToggleHidden}
                 data-testid={`shot-hide-${shotTestIdSuffix}`}
               />
@@ -437,9 +515,10 @@ export const ShotRow: React.FC<Props> = ({
                     <ShotVideoPreview
                       videoUrl={null}
                       hasRender={false}
-                      isRendering={isRendering}
+                      isRendering={isRendering || !!pausedShotRun}
                       outputSize={outputSize}
                       testId={`shot-video-${shotTestIdSuffix}`}
+                      overlay={pausedRenderOverlay}
                     />
                   )}
                 </div>
@@ -454,10 +533,12 @@ export const ShotRow: React.FC<Props> = ({
                         isLandscapeOutput ? "grid-cols-2" : "grid-cols-3"
                       )}
                     >
-                      {isRenderingVersionMissingFromVersions && (
+                      {isPendingVersionTileShown && (
                         <div className="flex w-full min-w-0 shrink-0 flex-col gap-1">
                           <Text variant="2xs" color="glyph-tertiary">
-                            {t("script_project.version_not_ready.label")}
+                            {isPausedVersionShownInVersions
+                              ? t("script_project.version_paused.label")
+                              : t("script_project.version_not_ready.label")}
                           </Text>
                           <ShotVideoPreview
                             videoUrl={null}
@@ -465,6 +546,7 @@ export const ShotRow: React.FC<Props> = ({
                             isRendering
                             outputSize={outputSize}
                             testId={`shot-rendering-version-${shotTestIdSuffix}`}
+                            overlay={pausedRenderOverlay}
                           />
                         </div>
                       )}
@@ -605,47 +687,59 @@ export const ShotRow: React.FC<Props> = ({
 
               {isVideoViewSelected && (
                 <>
-                  <MainButton
-                    size="md"
-                    colorScheme="primary"
-                    fullWidth
-                    isDisabled={isGenerateNewVersionDisabled}
-                    onPress={() =>
-                      onRetryRender({
-                        videoPrompt:
-                          unsavedSceneShotEdits.videoPrompt ??
-                          shot.video_prompt ??
-                          "",
-                        hasUnsavedPrompt:
-                          unsavedSceneShotEdits.videoPrompt !== undefined,
-                        dialogue:
-                          unsavedSceneShotEdits.dialogue ?? shot.dialogue ?? [],
-                        hasUnsavedDialogue:
-                          unsavedSceneShotEdits.dialogue !== undefined,
-                        durationSeconds: unsavedSceneShotEdits.durationSeconds
-                      })
-                    }
-                    {...{ [DRAFT_SAVING_ACTION_ATTRIBUTE]: "true" }}
-                    data-testid={`shot-rerender-${shotTestIdSuffix}`}
-                  >
-                    <span className="flex items-center gap-1.5">
-                      {isOnlyRegeneratingVoices ? (
-                        t("script_project.regenerate_scene_voices_button.label")
-                      ) : (
-                        <>
-                          {t("script_project.generate_scene_button.label", {
-                            seconds: formatSceneShotSeconds(
-                              effectiveShotDurationSeconds
-                            )
-                          })}
-                          <RenderCostLabel
-                            cost={rerenderCost}
-                            isDisabled={isGenerateNewVersionDisabled}
-                          />
-                        </>
-                      )}
-                    </span>
-                  </MainButton>
+                  <div className="flex gap-1.5">
+                    <MainButton
+                      size="md"
+                      colorScheme="primary"
+                      className="min-w-0 flex-1"
+                      loading={isGenerateWaitingForStoryboardReading}
+                      isDisabled={
+                        isGenerateNewVersionDisabled &&
+                        !isGenerateWaitingForStoryboardReading
+                      }
+                      onPress={() => onRetryRender(sceneRenderDraft)}
+                      {...{ [DRAFT_SAVING_ACTION_ATTRIBUTE]: "true" }}
+                      data-testid={`shot-rerender-${shotTestIdSuffix}`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        {isOnlyRegeneratingVoices ? (
+                          t(
+                            "script_project.regenerate_scene_voices_button.label"
+                          )
+                        ) : (
+                          <>
+                            {t("script_project.generate_scene_button.label", {
+                              seconds: formatSceneShotSeconds(
+                                effectiveShotDurationSeconds
+                              )
+                            })}
+                            <RenderCostLabel
+                              cost={rerenderCost}
+                              isDisabled={isGenerateNewVersionDisabled}
+                            />
+                          </>
+                        )}
+                      </span>
+                    </MainButton>
+                    {onPressPreviewScene && (
+                      <MainButton
+                        size="md"
+                        colorScheme="secondary"
+                        className="shrink-0"
+                        isDisabled={isPreviewSceneButtonDisabled}
+                        onPress={() =>
+                          onPressPreviewScene?.(
+                            sceneRenderDraft,
+                            scenePreviewObstacles
+                          )
+                        }
+                        {...{ [DRAFT_SAVING_ACTION_ATTRIBUTE]: "true" }}
+                        data-testid={`shot-preview-${shotTestIdSuffix}`}
+                      >
+                        {t("script_project.preview_shots_button.label")}
+                      </MainButton>
+                    )}
+                  </div>
                   {isGenerateDisabledForNoChangesSinceLastVersion && (
                     <Text
                       variant="xs"

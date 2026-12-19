@@ -56,6 +56,32 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("desktop cloud text routing", () => {
+  it("uses the same text setting and sign-in state for Story requests", async () => {
+    const body = { message: "outline" };
+    const story = {
+      ...request,
+      body,
+      localProjectId: "local",
+      operation: "story" as const
+    };
+    mocks.settings.mockResolvedValue({ textModelProvider: "local" });
+    expect(await run(story)).toBeNull();
+    mocks.settings.mockResolvedValue({ textModelProvider: "cloud" });
+    mocks.active.mockReturnValue(false);
+    expect(await run(story)).toBeNull();
+    expect(mocks.runChat).not.toHaveBeenCalled();
+    mocks.active.mockReturnValue(true);
+    mocks.runChat.mockResolvedValue({ content: "structured reply" });
+    expect(await run(story)).toEqual({ content: "structured reply" });
+    expect(mocks.runChat).toHaveBeenCalledWith(
+      "local",
+      body,
+      expect.any(AbortSignal),
+      "story"
+    );
+    mocks.runChat.mockRejectedValue(new Error("cloud failed"));
+    await expect(run(story)).rejects.toThrow("cloud failed");
+  });
   it.each(["signed-out", "local-setting"])(
     "uses local without any network for %s",
     async (reason) => {

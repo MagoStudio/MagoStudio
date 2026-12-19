@@ -5,6 +5,7 @@ import path from "node:path";
 import type { BrowserWindow } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LOCAL_MODEL_BUNDLES } from "../../shared/localModelManifest";
 import {
   MINIMAX_H3_SPEEDUPS,
   MINIMAX_H3_SPEEDUP_IDS
@@ -47,6 +48,49 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 describe("requirement downloads", () => {
+  it.each([
+    {
+      variant: "qwen38-27b-q3",
+      bundleId: "local-llm-q3",
+      name: LOCAL_SCRIPT_MODEL_FILES.llmQ3,
+      bytes: 13146393504,
+      sha256: "7b20f0679da6f5c6ec7971e241630f44fe1e123e5c99bfea90c433268b355723"
+    },
+    {
+      variant: "qwen38-27b-q5",
+      bundleId: "local-llm-q5",
+      name: LOCAL_SCRIPT_MODEL_FILES.llmQ5,
+      bytes: 20976962464,
+      sha256: "a9c4a1d9f7298dfb00c95dd83241530bc07b141ee01ec6962cd31b39d746837c"
+    }
+  ] as const)(
+    "pins managed and manual $variant downloads to the same file",
+    async ({ variant, bundleId, name, bytes, sha256 }) => {
+      const url = `https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/${name}`;
+      const bundle = LOCAL_MODEL_BUNDLES.find((entry) => entry.id === bundleId);
+      expect(bundle?.files).toMatchObject([
+        {
+          targetPath: `models/text_encoders/${name}`,
+          url,
+          bytes,
+          sha256
+        }
+      ]);
+      const selected = { ...settings, scriptTextModel: variant };
+      const [download] = await resolveSetupRequirements(selected, [name]);
+      expect(download).toMatchObject({
+        name,
+        url,
+        downloadUrl: url,
+        downloadSha256: sha256
+      });
+      await expect(
+        downloadSetupRequirement(window, selected, name)
+      ).rejects.toThrow("SHA-256");
+      expect(fetchMock).toHaveBeenCalledWith(url, expect.anything());
+      expect(await readdir(directory)).toEqual([]);
+    }
+  );
   it("resolves the optional PDD loader to its pinned node archive", async () => {
     const [node] = await resolveSetupRequirements(settings, [
       "MiniMaxH3PDDAccApply"

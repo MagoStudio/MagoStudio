@@ -18,12 +18,13 @@ export const projectState = {
   shotsDryRun: (
     projectId: string | null | undefined,
     outputSize?: [number, number],
-    videoSettings?: Record<string, unknown>
+    videoSettings?: Record<string, unknown>,
+    isScenePreview = false
   ) =>
     [
       ...projectState.byProjectId(projectId),
       "shotsDryRun",
-      { outputSize, videoSettings }
+      { outputSize, videoSettings, isScenePreview }
     ] as const,
   upscaleDryRun: (projectId: string | null | undefined) =>
     [...projectState.byProjectId(projectId), "upscaleDryRun"] as const,

@@ -3,12 +3,15 @@ import { VideoEngine } from "@models/video/types";
 import { calcMagoNativeRenderCredits } from "@utils/calcMagoNativeRenderCredits";
 
 import {
+  HAPPY_WAN_SHOT_RENDER_ENGINE,
   MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
   ShotRenderEngine
 } from "../constants";
 
 import { countMinimaxH3MaxSourceVideoTokens } from "./countMinimaxH3MaxSourceVideoTokens";
+import { estimateHappyWanRenderCredits } from "./estimateHappyWanRenderCredits";
 import { estimateRunmuxSeedance2_5ShotRenderCredits } from "./estimateRunmuxSeedance2_5ShotRenderCredits";
+import { FAL_CREDITS_PER_USD } from "./falCreditsPerUsd";
 import {
   MinimaxResolutionTier,
   findNearestMinimaxResolutionTier
@@ -54,10 +57,6 @@ const MINIMAX_H3_MAX_FAL_FREE_REFERENCE_TOKENS = 4096;
 const MINIMAX_H3_MAX_FAL_USD_PER_THOUSAND_REFERENCE_TOKENS = 0.02;
 const MINIMAX_H3_MAX_FAL_TOKENS_PER_SQUARE_IMAGE = 1024;
 const MINIMAX_H3_MAX_FAL_IMAGE_TOKEN_STEP = 32;
-const SEEDANCE_2_CREDITS_PER_SECOND = 370;
-const SEEDANCE_2_FAL_USD_PER_SECOND = 0.18144;
-const FAL_CREDITS_PER_USD =
-  SEEDANCE_2_CREDITS_PER_SECOND / SEEDANCE_2_FAL_USD_PER_SECOND;
 const IMAGE_TOKEN_ROUNDING_TOLERANCE = 1e-9;
 
 const countMinimaxH3MaxReferenceImageTokens = (
@@ -74,16 +73,20 @@ const countMinimaxH3MaxReferenceImageTokens = (
   );
 };
 
+const MINIMAX_H3_MAX_FAL_TOKENS_PER_REFERENCE_AUDIO_SECOND = 80;
+
 const estimateMinimaxShotRenderCredits = ({
   outputSize,
   shotFrames,
   referenceImageSizes,
-  sourceVideoFrames
+  sourceVideoFrames,
+  referenceAudioSeconds
 }: {
   outputSize: [number, number];
   shotFrames: number;
   referenceImageSizes: ([number, number] | null)[];
   sourceVideoFrames: number;
+  referenceAudioSeconds: number;
 }): number => {
   const shortEdgePx = Math.min(outputSize[0], outputSize[1]);
 
@@ -100,9 +103,15 @@ const estimateMinimaxShotRenderCredits = ({
     sourceVideoFrames,
     resolutionTier: tier
   });
+  const referenceAudioTokens =
+    MINIMAX_H3_MAX_FAL_TOKENS_PER_REFERENCE_AUDIO_SECOND *
+    referenceAudioSeconds;
   const billedReferenceTokens = Math.max(
     0,
-    imageTokens + sourceVideoTokens - MINIMAX_H3_MAX_FAL_FREE_REFERENCE_TOKENS
+    imageTokens +
+      sourceVideoTokens +
+      referenceAudioTokens -
+      MINIMAX_H3_MAX_FAL_FREE_REFERENCE_TOKENS
   );
   const falUsd =
     billedSeconds * MINIMAX_H3_MAX_FAL_USD_PER_OUTPUT_SECOND_BY_TIER[tier] +
@@ -147,26 +156,57 @@ const estimateSeedanceShotRenderCredits = ({
   );
 };
 
+const estimateHappyWanShotRenderCredits = ({
+  outputSize,
+  shotFrames,
+  isHappyWanPrimeSelected
+}: {
+  outputSize: [number, number];
+  shotFrames: number;
+  isHappyWanPrimeSelected: boolean;
+}): number =>
+  estimateHappyWanRenderCredits({
+    isPrime: isHappyWanPrimeSelected,
+    shortEdgePx: Math.min(...outputSize),
+    billedSeconds: roundHalfToEven(shotFrames / SHOT_FPS),
+    referenceVideoSeconds: 0
+  });
+
 export const estimateShotRenderCredits = ({
   shotEngine,
   outputSize,
   shotFrames,
   referenceImageSizes,
-  sourceVideoFrames = 0
+  sourceVideoFrames = 0,
+  referenceAudioSeconds = 0,
+  isHappyWanPrimeSelected = false
 }: {
   shotEngine: ShotRenderEngine;
   outputSize: [number, number];
   shotFrames: number;
   referenceImageSizes: ([number, number] | null)[];
   sourceVideoFrames?: number;
+  referenceAudioSeconds?: number;
+  isHappyWanPrimeSelected?: boolean;
 }): number =>
-  isSeedance2_5ShotRenderEngine(shotEngine)
-    ? estimateSeedanceShotRenderCredits({ shotEngine, outputSize, shotFrames })
-    : shotEngine === MINIMAX_H3_MAX_SHOT_RENDER_ENGINE
-      ? estimateMinimaxShotRenderCredits({
+  shotEngine === HAPPY_WAN_SHOT_RENDER_ENGINE
+    ? estimateHappyWanShotRenderCredits({
+        outputSize,
+        shotFrames,
+        isHappyWanPrimeSelected
+      })
+    : isSeedance2_5ShotRenderEngine(shotEngine)
+      ? estimateSeedanceShotRenderCredits({
+          shotEngine,
           outputSize,
-          shotFrames,
-          referenceImageSizes,
-          sourceVideoFrames
+          shotFrames
         })
-      : estimateV9ShotRenderCredits({ outputSize, shotFrames });
+      : shotEngine === MINIMAX_H3_MAX_SHOT_RENDER_ENGINE
+        ? estimateMinimaxShotRenderCredits({
+            outputSize,
+            shotFrames,
+            referenceImageSizes,
+            sourceVideoFrames,
+            referenceAudioSeconds
+          })
+        : estimateV9ShotRenderCredits({ outputSize, shotFrames });

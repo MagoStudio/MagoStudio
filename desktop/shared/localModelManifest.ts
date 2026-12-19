@@ -1,4 +1,5 @@
 /* oxlint-disable eslint/no-magic-numbers -- pinned release sizes in bytes */
+import type { LocalScriptTextModel } from "./contracts";
 import {
   MINIMAX_H3_DRAFT_STEPS,
   MINIMAX_H3_HD_STEPS,
@@ -6,11 +7,18 @@ import {
   MINIMAX_H3_TURBO_STEPS
 } from "./minimaxH3StepLoras";
 
+export interface ModelFileRevision {
+  url: string;
+  bytes: number;
+  sha256: string;
+}
+
 export interface LocalModelFile {
   targetPath: string;
   url: string;
   bytes: number;
   sha256?: string;
+  previousVersion?: ModelFileRevision;
 }
 
 export const MINIMAX_H3_VFX_LORA_BUNDLE_ID = "minimax-h3-vfx-loras";
@@ -28,6 +36,36 @@ export interface LocalModelBundle {
 // to the revision matching the trusted SHA-256 and byte count below.
 export const QWEN_IMAGE_2512_UNET_URL =
   "https://huggingface.co/unsloth/Qwen-Image-2512-GGUF/resolve/1626d7531f84b4d2ea1cd6d2e69f41ec027dd354/qwen-image-2512-Q5_K_M.gguf";
+
+const QWEN38_GGUF_SOURCE =
+  "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9";
+const PREVIOUS_QWEN38_GGUF_SOURCE =
+  "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502";
+
+export const QWEN38_GGUF_FILES = {
+  "qwen38-27b-q5": {
+    targetPath: "models/text_encoders/Qwen3.8-27B-UD-Q5_K_XL.gguf",
+    url: `${QWEN38_GGUF_SOURCE}/Qwen3.8-27B-UD-Q5_K_XL.gguf`,
+    bytes: 20976962464,
+    sha256: "a9c4a1d9f7298dfb00c95dd83241530bc07b141ee01ec6962cd31b39d746837c",
+    previousVersion: {
+      url: `${PREVIOUS_QWEN38_GGUF_SOURCE}/Qwen3.8-27B-UD-Q5_K_XL.gguf`,
+      bytes: 20876938144,
+      sha256: "8601193d3d5760c37fb8ce1b43afebc69df5fb24e1fbc5a547c32e2200305276"
+    }
+  },
+  "qwen38-27b-q3": {
+    targetPath: "models/text_encoders/Qwen3.8-27B-UD-Q3_K_XL.gguf",
+    url: `${QWEN38_GGUF_SOURCE}/Qwen3.8-27B-UD-Q3_K_XL.gguf`,
+    bytes: 13146393504,
+    sha256: "7b20f0679da6f5c6ec7971e241630f44fe1e123e5c99bfea90c433268b355723",
+    previousVersion: {
+      url: `${PREVIOUS_QWEN38_GGUF_SOURCE}/Qwen3.8-27B-UD-Q3_K_XL.gguf`,
+      bytes: 13146393504,
+      sha256: "8c2a45ff85e7674ca185ec8eb6cdeab0e617ed9d8018caed0b64380eb2a67a5e"
+    }
+  }
+} satisfies Record<LocalScriptTextModel, LocalModelFile>;
 
 export const PIKA_H3_FLEX_TURBO_LORA_PINNED_REVISION =
   "dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60";
@@ -199,29 +237,13 @@ export const LOCAL_MODEL_BUNDLES: LocalModelBundle[] = [
     id: "local-llm-q5",
     name: "Qwen3.8 27B Q5 — text generation",
     isOptional: true,
-    files: [
-      {
-        targetPath: "models/text_encoders/Qwen3.8-27B-UD-Q5_K_XL.gguf",
-        url: "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-Q5_K_XL.gguf",
-        bytes: 20876938144,
-        sha256:
-          "8601193d3d5760c37fb8ce1b43afebc69df5fb24e1fbc5a547c32e2200305276"
-      }
-    ]
+    files: [QWEN38_GGUF_FILES["qwen38-27b-q5"]]
   },
   {
     id: "local-llm-q3",
     name: "Qwen3.8 27B Q3 — text generation",
     isOptional: true,
-    files: [
-      {
-        targetPath: "models/text_encoders/Qwen3.8-27B-UD-Q3_K_XL.gguf",
-        url: "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-Q3_K_XL.gguf",
-        bytes: 13146393504,
-        sha256:
-          "8c2a45ff85e7674ca185ec8eb6cdeab0e617ed9d8018caed0b64380eb2a67a5e"
-      }
-    ]
+    files: [QWEN38_GGUF_FILES["qwen38-27b-q3"]]
   },
   {
     id: "qwen-image",

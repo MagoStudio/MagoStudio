@@ -29,6 +29,7 @@ export enum VideoEngine {
   V4_1_0 = "v4.1.0",
   v1_0_0_upscaler = "v1.0_upscaler",
   v2_0_0_esrgan_upscaler = "v2.0.0_esrgan_upscaler",
+  topaz_precision = "topaz_precision",
   kling_o1 = "kling_o1",
   kling_2_6_motion_control = "kling_2_6_motion_control",
   kling_3_motion_control = "kling_3_motion_control",
@@ -41,7 +42,10 @@ export enum VideoEngine {
   seedance_2_i2v_fast = "seedance_2_i2v_fast",
   runmux_seedance_2_5 = "runmux_seedance_2_5",
   runmux_seedance_2_5_flash = "runmux_seedance_2_5_flash",
+  runmux_seedance_2_5_fl2v = "runmux_seedance_2_5_fl2v",
+  runmux_seedance_2_5_flash_fl2v = "runmux_seedance_2_5_flash_fl2v",
   happy_horse_1 = "happy_horse_1",
+  happy_wan = "happy_wan",
   V7_0_0 = "v7.0.0",
   V8_0_0 = "v8.0.0",
   minimax_h3_max = "minimax_h3_max",
@@ -52,13 +56,15 @@ export const VIDEO_ONLY_ENGINES = new Set<VideoEngine>([
   VideoEngine.V7_0_0,
   VideoEngine.V8_0_0,
   VideoEngine.v1_0_0_upscaler,
-  VideoEngine.v2_0_0_esrgan_upscaler
+  VideoEngine.v2_0_0_esrgan_upscaler,
+  VideoEngine.topaz_precision
 ]);
 
 export const QUALITY_RETRY_UNSUPPORTED_ENGINES = new Set<VideoEngine>([
   VideoEngine.V7_0_0,
   VideoEngine.v1_0_0_upscaler,
-  VideoEngine.v2_0_0_esrgan_upscaler
+  VideoEngine.v2_0_0_esrgan_upscaler,
+  VideoEngine.topaz_precision
 ]);
 
 export const IMAGE_SEQUENCE_EXPORT = {
@@ -221,6 +227,7 @@ interface ModeAvailability {
 
 interface VideoModelCapabilities {
   wireSourceRoles?: SourceImageType[];
+  supportsReferenceAudioSources?: boolean;
   supportsFacemeshBlending?: boolean;
   supportsBulkRendering?: boolean;
   overwritesPromptOnSelect?: boolean;

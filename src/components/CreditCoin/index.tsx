@@ -1,6 +1,7 @@
 import { GlyphPalette } from "@styles/types";
 import { cn } from "@utils";
 import { formatCreditCount } from "@utils/formatCreditCount";
+import { useTranslation } from "react-i18next";
 
 import { Icon } from "../Icon";
 import { colorClasses, Text } from "../Text";
@@ -10,6 +11,7 @@ type Props = {
   color?: GlyphPalette | "inherit";
   count?: number | string;
   disabled?: boolean;
+  isFree?: boolean;
   marginLeft?: boolean;
   monochrome?: boolean;
   variant?: "sm" | "md";
@@ -22,12 +24,14 @@ export const CreditCoin: React.FC<Props> = ({
   color = "inherit",
   count,
   disabled,
+  isFree = false,
   marginLeft,
   monochrome,
   variant = "sm",
   weight = "normal",
   icon = "default"
 }) => {
+  const { t } = useTranslation();
   const getIconName = () => {
     if (monochrome) return "credits-mono";
     if (icon === "out") return "out-of-credits";
@@ -45,11 +49,13 @@ export const CreditCoin: React.FC<Props> = ({
         className
       )}
     >
-      <Icon
-        iconSet="pixels"
-        iconName={getIconName()}
-        className="h-4 w-4 mr-1"
-      />
+      {!isFree && (
+        <Icon
+          iconSet="pixels"
+          iconName={getIconName()}
+          className="h-4 w-4 mr-1"
+        />
+      )}
       {count !== undefined && (
         <Text
           color={color}
@@ -58,7 +64,7 @@ export const CreditCoin: React.FC<Props> = ({
           variant={variant}
           weight={weight}
         >
-          {formatCreditCount(count ?? 0)}
+          {isFree ? t("titles.free_price.label") : formatCreditCount(count)}
         </Text>
       )}
     </div>

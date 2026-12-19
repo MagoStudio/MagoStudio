@@ -1,5 +1,6 @@
 const BACKEND_OWNED_PROJECT_SETTINGS_KEYS = [
   "type",
+  "local_story",
   "script_flow",
   "pinnedTrackIds",
   "mirroredLocalProjectId",
@@ -7,6 +8,7 @@ const BACKEND_OWNED_PROJECT_SETTINGS_KEYS = [
 ] as const;
 
 const PROJECT_SETTINGS_KEYS_NEVER_TAKEN_FROM_CLIENT = new Set<string>([
+  "local_story",
   "script_flow"
 ]);
 

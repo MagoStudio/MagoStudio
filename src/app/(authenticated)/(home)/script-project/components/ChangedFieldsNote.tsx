@@ -16,9 +16,13 @@ export const ChangedFieldsNote: React.FC<Props> = ({
 }) => {
   const { t } = useTranslation();
 
-  const labels = describeChangedFields(
-    collapseReferenceChanges(changedPaths)
-  ).map(({ labelKey, rawPath }) => (labelKey ? t(labelKey) : rawPath));
+  const labels = [
+    ...new Set(
+      describeChangedFields(collapseReferenceChanges(changedPaths)).map(
+        ({ labelKey, rawPath }) => (labelKey ? t(labelKey) : rawPath)
+      )
+    )
+  ];
 
   if (labels.length === 0) return null;
 

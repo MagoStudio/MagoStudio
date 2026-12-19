@@ -6,6 +6,7 @@ interface OverridesSectionData {
   mockOnboardingIncompleteOverride: boolean;
   forceOnboardingCompleteOverride: boolean;
   forceOnboardingEnabledOverride: boolean;
+  mockZeroCreditsOverride: boolean;
 }
 
 export function buildOverridesSectionCopyText(
@@ -17,7 +18,8 @@ export function buildOverridesSectionCopyText(
     forceNonTeamMemberOverride,
     mockOnboardingIncompleteOverride,
     forceOnboardingCompleteOverride,
-    forceOnboardingEnabledOverride
+    forceOnboardingEnabledOverride,
+    mockZeroCreditsOverride
   }: OverridesSectionData
 ): string {
   return [
@@ -28,6 +30,7 @@ export function buildOverridesSectionCopyText(
     `${t("titles.force_non_team_member_override.label")}: ${forceNonTeamMemberOverride}`,
     `${t("titles.mock_onboarding_incomplete_override.label")}: ${mockOnboardingIncompleteOverride}`,
     `${t("titles.force_onboarding_complete_override.label")}: ${forceOnboardingCompleteOverride}`,
-    `${t("titles.force_onboarding_enabled_override.label")}: ${forceOnboardingEnabledOverride}`
+    `${t("titles.force_onboarding_enabled_override.label")}: ${forceOnboardingEnabledOverride}`,
+    `${t("titles.mock_zero_credits_override.label")}: ${mockZeroCreditsOverride}`
   ].join("\n");
 }

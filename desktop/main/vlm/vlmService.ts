@@ -8,8 +8,6 @@ import type {
   LocalAutoPromptInput,
   LocalAutoPromptResult,
   LocalAutoPromptSaveInput,
-  LocalEnhancePromptInput,
-  LocalEnhancePromptResult,
   VlmModelStatus
 } from "../../shared/contracts";
 import type { ProjectRepository } from "../database/projectRepository";
@@ -32,7 +30,6 @@ import { AUTO_PROMPT_IMG2IMG } from "./prompts/autoPromptImg2Img";
 import { AUTO_PROMPT_VIDEO2VIDEO } from "./prompts/autoPromptVideo2Video";
 import { entityDescriptionPrompt } from "./prompts/entityDescription";
 import { IMAGE_DESCRIPTION_PROMPT } from "./prompts/imageDescription";
-import { PROMPT_ENHANCER_KONTEXT } from "./prompts/promptEnhancerKontext";
 import { STYLE_REFERENCE_PROMPT } from "./prompts/styleReference";
 import { VIDEO_DESCRIPTION_PROMPT } from "./prompts/videoDescription";
 import { extractVideoCaptionFrames } from "./videoFrames";
@@ -55,7 +52,6 @@ import {
  *                                                   video: ingestion video.txt)
  *   POST /chat/auto-prompt     → autoPrompt
  *   POST /assets/<id>/auto_prompt → saveAutoPrompt
- *   POST /chat/enhance-prompt  → enhancePrompt
  *
  * Response shapes match the cloud ones exactly, so the renderer only needs a
  * `window.mago` branch in its api functions.
@@ -74,7 +70,6 @@ const CAPTION_MAX_TOKENS = 1400;
 /** Entity and plain-image descriptions are both two or three sentences. */
 const DESCRIPTION_MAX_TOKENS = 384;
 const AUTO_PROMPT_MAX_TOKENS = 512;
-const ENHANCE_MAX_TOKENS = 512;
 const METRICS_FRAMES_PER_GRID = 4;
 
 const storedDescription = (asset: LocalAsset): string | null =>
@@ -262,7 +257,7 @@ export class VlmService {
       // style reference "Image 2".
       return {
         positive_prompt: await this.generatePositive({
-          userPrompt: AUTO_PROMPT_IMG2IMG,
+          userPrompt: `Source video frame showing the original content (video frame):\nStyle reference image for the render (style reference):\n${AUTO_PROMPT_IMG2IMG}`,
           images: [source, style],
           maxTokens: AUTO_PROMPT_MAX_TOKENS
         })
@@ -274,7 +269,7 @@ export class VlmService {
       throw new Error("motionDescription is required for video2video_default");
     return {
       positive_prompt: await this.generatePositive({
-        userPrompt: `${AUTO_PROMPT_VIDEO2VIDEO}\n\nMotion description: ${motionDescription}`,
+        userPrompt: `Style reference image for the render (style reference):\nMotion description: ${motionDescription}\n${AUTO_PROMPT_VIDEO2VIDEO}`,
         images: [style],
         maxTokens: AUTO_PROMPT_MAX_TOKENS
       })
@@ -292,20 +287,6 @@ export class VlmService {
       version: input.version,
       positive_prompt: positivePrompt
     });
-  }
-
-  async enhancePrompt(
-    input: LocalEnhancePromptInput
-  ): Promise<LocalEnhancePromptResult> {
-    const query = input.query?.trim();
-    if (!query) throw new Error("Missing required 'query' field");
-    // Text only — the enhancer never had an image, and only the kontext version
-    // ever shipped.
-    const text = await this.generate({
-      userPrompt: `${PROMPT_ENHANCER_KONTEXT}\n\nUser prompt: ${query}`,
-      maxTokens: ENHANCE_MAX_TOKENS
-    });
-    return { enhanced_prompt: text };
   }
 
   private async generateImageDescription(
@@ -425,14 +406,6 @@ export class VlmService {
       temperature: 0
     });
     return { parsed: parse(retryText), text: retryText };
-  }
-
-  async estimateCrowdSize(prompt: string): Promise<string> {
-    return this.generate({
-      userPrompt: prompt,
-      maxTokens: 128,
-      temperature: 0
-    });
   }
 
   /** One VLM job in ComfyUI's queue at a time — see `queue`. */

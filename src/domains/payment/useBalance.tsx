@@ -11,7 +11,8 @@ import { BalanceWithComputedFields } from "./interface";
 export function useBalance<T = BalanceWithComputedFields>(
   customSelect?: (data: BalanceWithComputedFields) => T
 ) {
-  const { subscriptionOverride } = useSubscriptionOverride();
+  const { subscriptionOverride, mockZeroCreditsOverride } =
+    useSubscriptionOverride();
   const { data: pricesData } = usePrices({
     enabled: subscriptionOverride !== null
   });
@@ -31,13 +32,16 @@ export function useBalance<T = BalanceWithComputedFields>(
       currentPlanType
     };
 
-    const effectiveResult = subscriptionOverride
+    const resultWithSubscriptionOverride = subscriptionOverride
       ? overrideBalanceSubscription(
           baseResult,
           subscriptionOverride,
           pricesData?.subscription
         )
       : baseResult;
+    const effectiveResult = mockZeroCreditsOverride
+      ? { ...resultWithSubscriptionOverride, amount: 0 }
+      : resultWithSubscriptionOverride;
 
     return customSelect
       ? customSelect(effectiveResult)

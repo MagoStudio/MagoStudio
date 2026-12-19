@@ -51,7 +51,7 @@ export const PaymentFaq: React.FC = () => {
   const faqItems = getPaymentFaqData(t);
 
   return (
-    <section className="flex flex-col gap-5 p-8 w-full rounded-3xl bg-card-gradient shadow-payment-card backdrop-blur-md">
+    <section className="flex flex-col gap-5 p-4 md:p-8 w-full rounded-3xl bg-card-gradient shadow-payment-card backdrop-blur-md">
       <div>
         <Text component="h3" select="none" variant="xl" weight="bold">
           {t("payment.faq_title.title")}
@@ -60,7 +60,7 @@ export const PaymentFaq: React.FC = () => {
       {faqItems.map((item) => (
         <div
           key={item.id}
-          className="flex flex-col gap-3 p-8 rounded-2xl bg-element-on-image"
+          className="flex flex-col gap-3 p-4 md:p-8 rounded-2xl bg-element-on-image"
         >
           <Disclosure>
             {({ open }) => (

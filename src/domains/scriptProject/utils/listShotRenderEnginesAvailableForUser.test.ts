@@ -2,7 +2,10 @@ import { VideoEngine } from "@models/video/types";
 import { describe, expect, test } from "vitest";
 
 import {
+  HAPPY_WAN_SHOT_RENDER_ENGINE,
   MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FL2V_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FLASH_FL2V_SHOT_RENDER_ENGINE,
   RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
   RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
@@ -20,6 +23,18 @@ describe("listShotRenderEnginesAvailableForUser", () => {
         selectedShotEngine: MINIMAX_H3_MAX_SHOT_RENDER_ENGINE
       })
     ).toEqual([...SELECTABLE_SHOT_RENDER_ENGINES]);
+  });
+
+  test("never offers the Generate Video only first/last-frame engines, even to a team member", () => {
+    const offered = listShotRenderEnginesAvailableForUser({
+      isTeamMember: true,
+      selectedShotEngine: MINIMAX_H3_MAX_SHOT_RENDER_ENGINE
+    });
+
+    expect(offered).not.toContain(RUNMUX_SEEDANCE_2_5_FL2V_SHOT_RENDER_ENGINE);
+    expect(offered).not.toContain(
+      RUNMUX_SEEDANCE_2_5_FLASH_FL2V_SHOT_RENDER_ENGINE
+    );
   });
 
   test("never offers fal Seedance 2.5, even to a team member", () => {
@@ -40,7 +55,8 @@ describe("listShotRenderEnginesAvailableForUser", () => {
     ).toEqual([
       MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
       RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
-      RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
+      RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+      HAPPY_WAN_SHOT_RENDER_ENGINE
     ]);
   });
 

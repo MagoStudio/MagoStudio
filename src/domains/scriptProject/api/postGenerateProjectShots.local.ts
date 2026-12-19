@@ -25,6 +25,7 @@ import { isLocalScriptProject } from "../projectOrigin";
 export type GenerateProjectShotsRequest = {
   projectId: string;
   isDryRun: boolean;
+  isScenePreview?: boolean;
   outputSize?: [number, number];
   videoSettings?: Record<string, unknown>;
   sequenceIds?: number[];
@@ -39,6 +40,8 @@ export const postGenerateProjectShots = async (
   request: GenerateProjectShotsRequest
 ): Promise<ShotGenerateResult> => {
   if (await isLocalScriptProject(request.projectId)) {
+    if (request.isScenePreview)
+      throw new Error("Scene previews require a cloud project");
     const useLegacyH3Workflow =
       request.videoSettings?.local_h3_legacy_workflow === true;
     const speedup = savedSceneSpeedup(request.videoSettings);
@@ -84,6 +87,7 @@ export const postGenerateProjectShots = async (
       ...(request.sequenceIds ? { sequence_ids: request.sequenceIds } : {}),
       ...(request.timelineIds ? { timeline_ids: request.timelineIds } : {}),
       ...(request.sequential ? { sequential: request.sequential } : {}),
+      ...(request.isScenePreview ? { preview: true } : {}),
       dry_run: request.isDryRun
     }
   );

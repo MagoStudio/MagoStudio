@@ -19,9 +19,7 @@ export const CreateProjectDestinationDialogHost: React.FC = () => {
   const { t } = useTranslation();
   const router = useRouter();
   const { showErrorToast } = useToast();
-  const [requestedProjectType, setRequestedProjectType] = useAtom(
-    createProjectDestinationRequestAtom
-  );
+  const [request, setRequest] = useAtom(createProjectDestinationRequestAtom);
   const { isLocalProjectCreationReady, isCloudProjectCreationReady } =
     useProjectCreationReadiness();
   const { createNewProject } = useCreateNewProject();
@@ -32,23 +30,23 @@ export const CreateProjectDestinationDialogHost: React.FC = () => {
   const openLocalSetupWizard = useOpenLocalSetupWizard();
   const [isCreatingVideoProject, setIsCreatingVideoProject] = useState(false);
 
-  const closeDialog = () => setRequestedProjectType(null);
+  const closeDialog = () => setRequest(null);
 
   const createVideoProject = async (creationTarget: ProjectCreationTarget) => {
     setIsCreatingVideoProject(true);
     try {
-      if (!requestedProjectType) return;
+      if (typeof request !== "string") return;
       const newProject = await createNewProject({
         creationTarget,
-        projectType: requestedProjectType
+        projectType: request
       });
       closeDialog();
       if (!newProject) return;
-      if (requestedProjectType === "timeline") {
+      if (request === "timeline") {
         openNewVideoProjectModal(newProject);
         return;
       }
-      router.push(buildProjectHrefForType(newProject.id, requestedProjectType));
+      router.push(buildProjectHrefForType(newProject.id, request));
     } finally {
       setIsCreatingVideoProject(false);
     }
@@ -57,7 +55,12 @@ export const CreateProjectDestinationDialogHost: React.FC = () => {
   const createProjectOfRequestedType = (
     creationTarget: ProjectCreationTarget
   ) => {
-    if (requestedProjectType === "script_to_shots") {
+    if (request && typeof request !== "string") {
+      closeDialog();
+      request.onSelect(creationTarget);
+      return;
+    }
+    if (request === "script_to_shots") {
       void createScriptProject(creationTarget)
         .then(closeDialog)
         .catch(() => undefined);
@@ -68,9 +71,9 @@ export const CreateProjectDestinationDialogHost: React.FC = () => {
 
   return (
     <>
-      {requestedProjectType && (
+      {request && (
         <CreateProjectDestinationDialog
-          projectType={requestedProjectType}
+          projectType={typeof request === "string" ? request : request.type}
           isOpen
           onOpenChange={(isOpen) => {
             if (!isOpen) closeDialog();

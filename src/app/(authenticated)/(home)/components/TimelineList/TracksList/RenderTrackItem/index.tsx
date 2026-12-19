@@ -16,9 +16,9 @@ import { getTrackRenderSettings } from "@domains/track/utils/getTrackRenderSetti
 import { getTrackSources } from "@domains/track/utils/getTrackSources";
 import { isMaskTrack } from "@domains/track/utils/isMaskTrack";
 import { isTrackPinnable } from "@domains/track/utils/isTrackPinnable";
+import { useVideoModelsOfSelectedProjectType } from "@home/hooks/useVideoModelsOfSelectedProjectType";
 import { getToolForEngine } from "@hooks/tool/getToolForEngine";
 import { useTool } from "@hooks/tool/useTool";
-import { RENDER_MODELS } from "@models/video/constants";
 import { VideoEngine } from "@models/video/types";
 import { Layer } from "@schemas/layer";
 import {
@@ -100,10 +100,13 @@ export const RenderTrackItem: React.FC<TrackItemProps> = ({
     assetStatus: getTrackAssetData(track)?.queue_status
   });
   const canPin = isTrackPinnable(status);
-  const trackModel = RENDER_MODELS.find(
+  const videoModelsOfProjectType = useVideoModelsOfSelectedProjectType();
+  const trackModel = videoModelsOfProjectType.find(
     (m) => m.name === renderSettings?.mago_engine
   );
-  const isReuseDisabled = trackModel?.status === "deprecated";
+  const isTrackModelOutsideProjectType = trackModel === undefined;
+  const isReuseDisabled =
+    isTrackModelOutsideProjectType || trackModel.status === "deprecated";
   const canUseMaskAsInpaintingInput = isMaskTrack(track) && isFinished;
 
   const handleUseMaskAsInpaintingInput = () => {
@@ -151,7 +154,8 @@ export const RenderTrackItem: React.FC<TrackItemProps> = ({
     onLoadSettings({
       values: renderSettings,
       sources: trackSources,
-      targetTool
+      targetTool,
+      videoModelsOfProjectType
     });
     setIsSettingsEditorOpen(true);
     setIsSettingsPastedInfoBlockVisible(true);

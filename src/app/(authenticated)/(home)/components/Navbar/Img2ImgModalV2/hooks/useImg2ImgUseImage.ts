@@ -6,6 +6,7 @@ import { toNormalizedCropRectFromWireFields } from "@domains/renders/utils/cropR
 import { doesModelSupportTagsInPrompt } from "@domains/renders/utils/doesModelSupportTagsInPrompt";
 import { SourceImageCrop } from "@domains/renders/utils/getImg2ImgClipCrop";
 import { removeSourceEntriesForRoles } from "@domains/renders/utils/removeSourceEntriesForRoles";
+import { transformSourceImagesKeepingAudio } from "@domains/renders/utils/transformSourceImagesKeepingAudio";
 import { useTool } from "@hooks/tool/useTool";
 import { trackingWithProjectId } from "@hooks/tracking/trackingUtils";
 import { getPrimarySourceSlotRole } from "@models/video/utils/getPrimarySourceSlotRole";
@@ -87,7 +88,11 @@ export const useImg2ImgUseImage = ({
         clearCrop();
       }
       if (supportsTagsInPrompt) {
-        setSources(replaceFirstReferenceFrame(sources, assetId));
+        setSources(
+          transformSourceImagesKeepingAudio(sources, (sourceImages) =>
+            replaceFirstReferenceFrame(sourceImages, assetId)
+          )
+        );
 
         const currentPrompt = (renderSettingsValues.prompt as string) || "";
         const hasImage1Tag = currentPrompt.toLowerCase().includes("@image1");
@@ -140,9 +145,13 @@ export const useImg2ImgUseImage = ({
             (typeof renderSettingsValues.keyframe_index === "number"
               ? renderSettingsValues.keyframe_index
               : 0);
-          const withoutKeyFrameSlotRole = removeSourceEntriesForRoles(
+          const withoutKeyFrameSlotRole = transformSourceImagesKeepingAudio(
             sources,
-            sourceRolesFillingPrimarySlot(selectedModel)
+            (sourceImages) =>
+              removeSourceEntriesForRoles(
+                sourceImages,
+                sourceRolesFillingPrimarySlot(selectedModel)
+              )
           );
           const newKeyFrameSlotEntry =
             keyFrameSlotRole === "key_frame"

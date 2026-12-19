@@ -9,10 +9,15 @@ export interface ResumeBulkRendersRunInput {
   projectId: string | undefined;
 }
 
+export const RESUME_BULK_RENDERS_RUN_MUTATION_KEY = [
+  "resumeBulkRendersRun"
+] as const;
+
 export const useResumeBulkRendersRun = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: RESUME_BULK_RENDERS_RUN_MUTATION_KEY,
     mutationFn: ({ bulkRunId }: ResumeBulkRendersRunInput) =>
       postBulkRendersRunResume(bulkRunId),
     onSuccess: (_resumedRun, { bulkRunId, projectId }) => {

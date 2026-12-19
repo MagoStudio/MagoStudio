@@ -15,9 +15,9 @@ export const CropKeyFrameWarning: React.FC = () => {
   );
 
   const { crop } = useShotCrop();
-  const { selectedModelAtom, sourcesAtom } = useRenderSettingsAtoms();
+  const { selectedModelAtom, sourceImagesAtom } = useRenderSettingsAtoms();
   const selectedModel = useAtomValue(selectedModelAtom);
-  const sources = useAtomValue(sourcesAtom);
+  const sources = useAtomValue(sourceImagesAtom);
   const {
     data: { videoTrack, tracks }
   } = useFilteredAndSortedTracks();

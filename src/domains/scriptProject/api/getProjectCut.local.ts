@@ -14,6 +14,17 @@ export const getProjectCut = async (
   options: { preferCache?: boolean } = {}
 ): Promise<ProjectCut> => {
   const desktop = getLocalDesktopApi();
+  // A signed-in Story may have no desktop project mirror yet.
+  if (
+    desktop.account.mode === "cloud" &&
+    desktop.projects?.get &&
+    !(await desktop.projects.get(projectId))
+  ) {
+    const response = await backendApiClient.get(
+      "/projects/" + projectId + "/cut"
+    );
+    return ProjectCutSchema.parse(response.data);
+  }
   const isLocal = await isLocalScriptProject(projectId);
   const cached = (await readScriptProjectSnapshot(projectId))?.cut;
   // Local rendered videos live in this durable snapshot. A generic query

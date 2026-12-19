@@ -29,7 +29,9 @@ export const postDescribeSheetGroup = async (
     `/timelines/${request.timelineId}/sheets/${encodeURIComponent(request.token)}/describe`,
     {
       ...(request.assetId ? { asset_id: request.assetId } : {}),
-      ...(request.shouldOverwrite ? { overwrite: true } : {})
+      ...(request.shouldOverwrite !== undefined
+        ? { overwrite: request.shouldOverwrite }
+        : {})
     }
   );
 };

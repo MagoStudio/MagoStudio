@@ -17,8 +17,8 @@ export const PaymentInfoTitle: React.FC<Props> = ({
   return (
     <>
       <section className="relative m-auto w-full lg:max-w-[var(--breakpoint-xl)] lg:min-w-[64rem]">
-        <div className="relative flex justify-start gap-[4rem]">
-          <div className="absolute top-0 right-0">
+        <div className="relative flex flex-col gap-4 md:flex-row md:justify-start md:gap-[4rem]">
+          <div className="order-last md:order-none md:absolute md:top-0 md:right-0">
             <PaymentHint />
           </div>
           <Text

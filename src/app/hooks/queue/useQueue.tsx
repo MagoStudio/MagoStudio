@@ -51,14 +51,20 @@ const select = (data: QueueItem[]) => {
   }));
 };
 
-export function useQueue(props?: { enabled?: boolean }): UseQueueResult {
+export function useQueue(props?: {
+  enabled?: boolean;
+  areRendersExpectedToAppear?: boolean;
+}): UseQueueResult {
   const enabled = props?.enabled ?? true;
+  const areRendersExpectedToAppear = props?.areRendersExpectedToAppear ?? false;
 
   const query = useQuery({
     queryKey: queryKeys.queue.all,
     queryFn: fetchFilteredQueue,
     refetchInterval: (queryState: Query<QueueItem[], Error>) =>
-      queueRefetchInterval(queryState),
+      areRendersExpectedToAppear
+        ? POLL_INTERVAL
+        : queueRefetchInterval(queryState),
     refetchIntervalInBackground: true,
     enabled: enabled,
     select

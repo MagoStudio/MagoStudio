@@ -168,7 +168,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           readOnly={readOnly}
           className={cn(
             numberAppearanceClassName,
-            "relative flex items-center pl-2 py-1 h-8 min-w-0 w-full rounded border border-element-primary bg-element-primary font-normal text-glyph-secondary text-md",
+            "relative flex items-center pl-2 py-1 h-8 min-w-0 w-full rounded border border-element-primary bg-element-primary font-normal text-glyph-secondary text-sm",
             endButton ? "pr-10" : endIcon ? "pr-8" : "pr-2.5",
             "focus-visible:outline-hidden focus-visible:border-glyph-stroke-2 focus-visible:text-glyph-primary",
             "hover:border-glyph-stroke-2 hover:text-glyph-primary",

@@ -8,6 +8,7 @@ import {
 export type CutShotVersionRenderSettingsDescription = {
   engineLabelKey: string | undefined;
   qualityLabel: string | undefined;
+  isScenePreview: boolean;
 };
 
 const isShotRenderEngine = (engine: unknown): engine is ShotRenderEngine =>
@@ -37,6 +38,7 @@ export const describeCutShotVersionRenderSettings = (
       : undefined,
     qualityLabel: isOutputSize(outputSize)
       ? `${Math.min(...outputSize)}p`
-      : undefined
+      : undefined,
+    isScenePreview: version.render_spec?.preview === true
   };
 };

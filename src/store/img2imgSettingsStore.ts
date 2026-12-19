@@ -3,6 +3,7 @@ import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { withLegacyImageModelResolved } from "@domains/renders/utils/resolveLegacyImageModel";
 import { useSelectedShotId } from "@domains/shot/useSelectedShotId";
 import {
+  DEFAULT_IMAGE_EDIT_MODEL,
   Img2ImgSchema,
   Img2ImgType
 } from "@home/components/Navbar/Img2ImgModalV2/schemas";
@@ -15,7 +16,7 @@ import { UNRESOLVED_SCOPE_KEY_PREFIX } from "./utils/storageScope";
 const IMG2IMG_SETTINGS_KEY_PREFIX = "img2img-settings";
 
 const createDefaultImg2ImgValues = (): Img2ImgType =>
-  Img2ImgSchema.parse({ model: "gpt_image_2_6" });
+  Img2ImgSchema.parse({ model: DEFAULT_IMAGE_EDIT_MODEL });
 
 const jsonStorage = createJSONStorage<Img2ImgType>(() => localStorage);
 const validatingStorage: typeof jsonStorage = {

@@ -1,4 +1,4 @@
-import { activeHotkeyAtom, isPlayingAtom } from "@store/atoms";
+import { activeHotkeyAtom } from "@store/atoms";
 import { useAtomValue } from "jotai";
 import { useHotkeys } from "react-hotkeys-hook";
 
@@ -6,11 +6,11 @@ import { useHandleFrameNavigation } from "./useHandleFrameNavigation";
 
 export const useFrameKeyboardNavigation = () => {
   const handleFrameNavigation = useHandleFrameNavigation();
-  const isPlaying = useAtomValue(isPlayingAtom);
   const activeScope = useAtomValue(activeHotkeyAtom);
 
-  const areHotkeysEnabled =
-    !isPlaying && ["projectView", "Img2ImgView"].includes(activeScope);
+  const areHotkeysEnabled = ["projectView", "Img2ImgView"].includes(
+    activeScope
+  );
 
   useHotkeys(
     "left",
@@ -20,7 +20,7 @@ export const useFrameKeyboardNavigation = () => {
       enableOnFormTags: false,
       enabled: areHotkeysEnabled
     },
-    [handleFrameNavigation, isPlaying, activeScope]
+    [handleFrameNavigation, activeScope]
   );
 
   useHotkeys(
@@ -31,7 +31,7 @@ export const useFrameKeyboardNavigation = () => {
       enableOnFormTags: false,
       enabled: areHotkeysEnabled
     },
-    [handleFrameNavigation, isPlaying, activeScope]
+    [handleFrameNavigation, activeScope]
   );
 
   return handleFrameNavigation;

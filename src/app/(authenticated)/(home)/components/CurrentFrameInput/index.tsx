@@ -2,8 +2,6 @@ import { Input, type InputProps } from "@components/Input";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useShotMaxFrames } from "@domains/shot/useShotMaxFrames";
 import { trackingWithProjectId } from "@hooks/tracking/trackingUtils";
-import { isPlayingAtom } from "@store/atoms";
-import { useAtomValue } from "jotai";
 
 interface Props extends InputProps {
   disabled?: boolean;
@@ -16,10 +14,10 @@ export const CurrentFrameInput: React.FC<Props> = ({
   disabled,
   currentFrame,
   setCurrentFrame,
+  onFocus,
   ...rest
 }) => {
   const selectedProjectId = useSelectedProjectId();
-  const isPlaying = useAtomValue(isPlayingAtom);
   const shotMaxFrames = useShotMaxFrames();
 
   const handleInputChange = (value: number) => {
@@ -27,9 +25,6 @@ export const CurrentFrameInput: React.FC<Props> = ({
       return;
     }
     if (value > shotMaxFrames) {
-      return;
-    }
-    if (isPlaying) {
       return;
     }
     setCurrentFrame(value);
@@ -54,14 +49,15 @@ export const CurrentFrameInput: React.FC<Props> = ({
 
   return (
     <Input
-      disabled={isPlaying || disabled}
+      disabled={disabled}
       max={shotMaxFrames}
       min={0}
-      onFocus={() => {
+      onFocus={(event) => {
         trackingWithProjectId.timelineActions.currentFrame(
           selectedProjectId,
           currentFrame
         );
+        onFocus?.(event);
       }}
       onChange={(e) => {
         if (e.target.value.trim() === "") {

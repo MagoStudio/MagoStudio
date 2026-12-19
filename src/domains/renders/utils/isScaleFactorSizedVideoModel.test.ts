@@ -4,12 +4,13 @@ import { describe, expect, it } from "vitest";
 import { isScaleFactorSizedVideoModel } from "./isScaleFactorSizedVideoModel";
 
 describe("isScaleFactorSizedVideoModel", () => {
-  it.each([VideoEngine.v1_0_0_upscaler, VideoEngine.v2_0_0_esrgan_upscaler])(
-    "returns true for scale-factor upscaler engine %s",
-    (engine) => {
-      expect(isScaleFactorSizedVideoModel(engine)).toBe(true);
-    }
-  );
+  it.each([
+    VideoEngine.v1_0_0_upscaler,
+    VideoEngine.v2_0_0_esrgan_upscaler,
+    VideoEngine.topaz_precision
+  ])("returns true for scale-factor upscaler engine %s", (engine) => {
+    expect(isScaleFactorSizedVideoModel(engine)).toBe(true);
+  });
 
   it.each([
     VideoEngine.V7_0_0,

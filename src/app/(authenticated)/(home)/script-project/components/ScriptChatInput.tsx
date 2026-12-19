@@ -28,7 +28,7 @@ export const ScriptChatInput: React.FC<Props> = ({
         data-testid="script-chat-input"
         autoResize
         rows={1}
-        className="max-h-64 rounded-xl border-glyph-stroke py-3 pr-11 pl-3 text-glyph-primary"
+        className="max-h-64 rounded-xl border-glyph-stroke py-3 pr-11 pl-3 text-md text-glyph-primary"
         placeholder={t("script_project.chat.input_placeholder.label")}
         value={value}
         disabled={isSending || isScriptLockedAfterSending}

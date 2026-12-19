@@ -2,6 +2,8 @@ import { createContext, useContext, ReactNode, useState } from "react";
 
 interface IsReferenceImageUploadingContextType {
   isReferenceImageUploading: boolean;
+  beginReferenceImageUpload: () => void;
+  endReferenceImageUpload: () => void;
   setIsReferenceImageUploading: (isReferenceImageUploading: boolean) => void;
 }
 
@@ -17,8 +19,11 @@ export function IsReferenceImageUploadingProvider({
   const [isReferenceImageUploading, setIsReferenceImageUploading] =
     useState(false);
 
+  const [batches, setBatches] = useState(0);
   const value = {
-    isReferenceImageUploading,
+    beginReferenceImageUpload: () => setBatches((n) => n + 1),
+    endReferenceImageUpload: () => setBatches((n) => Math.max(0, n - 1)),
+    isReferenceImageUploading: isReferenceImageUploading || batches > 0,
     setIsReferenceImageUploading
   };
 

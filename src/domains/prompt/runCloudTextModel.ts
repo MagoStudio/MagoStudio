@@ -44,6 +44,14 @@ export const runCloudTextModel = async (
   signal.throwIfAborted();
   if (route === "local") return null;
 
+  if (request.operation === "story")
+    return runCloudScriptChat(
+      requireLocalProjectId(request),
+      request.body,
+      signal,
+      "story"
+    );
+
   if (request.operation === "chat")
     return runCloudScriptChat(
       requireLocalProjectId(request),

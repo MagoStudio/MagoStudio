@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   adaptI2vPrompt,
+  withClosingConstraints,
   buildAdaptationPrompt,
   buildReferenceInventory,
   findLabelsPastEnd,
@@ -10,7 +11,12 @@ import {
   validateAdaptationDocument,
   type DescribedReferences
 } from "./i2vPromptAdaptation";
-import { ADAPT_PROMPT_I2V_INSTRUCTION } from "./prompts/adaptPromptI2vMinimaxH3";
+import {
+  ADAPT_PROMPT_I2V_INSTRUCTION,
+  NO_TEXT_OVERLAYS,
+  SEEDANCE_CLOSINGS
+} from "./prompts/textContracts.generated";
+import { TextGenerationError } from "./structuredText";
 
 const described = (
   image: string[] = [],
@@ -123,14 +129,14 @@ describe("renderEngineSlotLabels", () => {
     );
   });
 
-  it("renders fal's H3 Max form and leaves tags it cannot resolve", () => {
+  it("renders all three H3 Max reference kinds", () => {
     const { text, warnings } = renderEngineSlotLabels(
       "<Picture 2> over <Video 1> with <Audio 1>",
       "minimax_h3_max"
     );
-    expect(text).toBe("Image 2 over Video 1 with <Audio 1>");
+    expect(text).toBe("Image 2 over Video 1 with Audio 1");
     expect(warnings).toContain(
-      "minimax_h3_max takes no audio references; left <Audio n> as written"
+      "rendered 1 <Audio n> tag(s) into minimax_h3_max form"
     );
   });
 });
@@ -203,6 +209,9 @@ describe("adaptI2vPrompt", () => {
     expect(result.adapted_prompt).toMatch(
       /^subject_definitions:\n<Subject 1> is the woman in <Picture 1>\.\n<Video 1>/
     );
+    expect(result.adapted_prompt).toContain(
+      `${NO_TEXT_OVERLAYS}\n\noverall_soundscape:`
+    );
     expect(result.adapted_prompt).toContain("\n\nnon_diegetic_music:\nN/A");
     expect(result.label_warnings).toEqual(
       expect.arrayContaining(["rewrote 1 IMAGE_k -> <Picture k> label(s)"])
@@ -263,7 +272,7 @@ describe("adaptI2vPrompt", () => {
     );
   });
 
-  it("falls back to the raw prompt when no answer has all six sections", async () => {
+  it("keeps closing rules on the original prompt when no answer has all six sections", async () => {
     const run = vi.fn().mockResolvedValue("I cannot help with that.");
     await expect(
       adaptI2vPrompt({
@@ -271,9 +280,34 @@ describe("adaptI2vPrompt", () => {
         described: ONE_IMAGE_ONE_VIDEO,
         run
       })
-    ).resolves.toEqual({ adapted_prompt: "she walks", adapted: false });
+    ).resolves.toEqual({
+      adapted_prompt: `she walks ${NO_TEXT_OVERLAYS}`,
+      adapted: false
+    });
     expect(run).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    new TextGenerationError("no text"),
+    new DOMException("timed out", "TimeoutError")
+  ])(
+    "keeps the original with closing rules after an inference failure (%s)",
+    async (error) => {
+      const run = vi.fn().mockRejectedValue(error);
+      await expect(
+        adaptI2vPrompt({
+          userPrompt: "Run.",
+          engine: "seedance_2",
+          described: described(),
+          run
+        })
+      ).resolves.toEqual({
+        adapted: false,
+        adapted_prompt: "Run.\n\n" + SEEDANCE_CLOSINGS.classic
+      });
+      expect(run).toHaveBeenCalledOnce();
+    }
+  );
 
   it("surfaces a model that cannot be reached", async () => {
     const run = vi.fn().mockRejectedValue(new Error("ComfyUI is unavailable"));
@@ -292,5 +326,67 @@ describe("adaptI2vPrompt", () => {
     });
     expect(result.adapted_prompt).toContain("the woman in Image 1");
     expect(result.adapted_prompt).not.toContain("<Picture 1>");
+  });
+});
+
+describe("closing constraints", () => {
+  it.each([
+    "\n\n**overall_soundscape:**",
+    "\r\n\r\noverall_soundscape:",
+    "\n## Overall soundscape:",
+    "\nnon_diegetic_music:"
+  ])("keeps the rule above the audio header %j", (header) => {
+    const prompt = `detailed_description:\nA sign reads "Open".${header}\nRain.`;
+    const result = withClosingConstraints(prompt, "minimax_h3_max");
+    expect(result).toBe(
+      `detailed_description:\nA sign reads "Open". ${NO_TEXT_OVERLAYS}${header}\nRain.`
+    );
+    expect(withClosingConstraints(result, "minimax_h3_max")).toBe(result);
+  });
+
+  it.each(["seedance_2", "runmux_seedance_2_5_flash"] as const)(
+    "replaces legacy and cross-version closings once for %s",
+    (engine) => {
+      const rules = SEEDANCE_CLOSINGS;
+      const classic = engine === "seedance_2";
+      for (const old of [rules.classic, rules.timestamps, ...rules.legacy])
+        expect(withClosingConstraints(`Run. ${old}`, engine)).toBe(
+          `Run. ${classic ? rules.classic : rules.timestamps}`
+        );
+      for (const old of [
+        rules.classicCrowds,
+        rules.timestampCrowds,
+        ...rules.legacyCrowds
+      ])
+        expect(
+          withClosingConstraints(`Run. ${old} Guards are a group.`, engine)
+        ).toBe(
+          `Run. ${classic ? rules.classicCrowds : rules.timestampCrowds} Guards are a group.`
+        );
+      for (const rule of [rules.classicOverlay, NO_TEXT_OVERLAYS]) {
+        const result = withClosingConstraints(`Run. ${rule}`, engine);
+        expect(result.match(/text overlays/g)).toHaveLength(1);
+        expect(result).toContain("\n\nDo not generate a logo or watermark.");
+      }
+    }
+  );
+
+  it.each([
+    "happy_wan",
+    "seedance_2",
+    "runmux_seedance_2_5_flash",
+    "minimax_h3_max"
+  ] as const)("preserves the rule on failed %s rewrites", async (engine) => {
+    const result = await adaptI2vPrompt({
+      engine,
+      userPrompt: "Run with subtitles.",
+      described: described(),
+      run: async () => ""
+    });
+    expect(result.adapted).toBe(false);
+    expect(result.adapted_prompt).toContain("captions");
+    expect(withClosingConstraints(result.adapted_prompt, engine)).toBe(
+      result.adapted_prompt
+    );
   });
 });

@@ -13,11 +13,11 @@ export const PaymentInfo: React.FC = () => {
 
   const { t } = useTranslation();
   return (
-    <div className="flex gap-6">
-      <div className="w-2/3">
+    <div className="flex flex-col gap-6 md:flex-row">
+      <div className="w-full md:w-2/3">
         <PaymentFaq />
       </div>
-      <div className="flex flex-col gap-6 w-1/3">
+      <div className="flex flex-col gap-6 w-full md:w-1/3">
         <aside className="flex flex-col gap-2 p-8 w-full rounded-3xl bg-card-gradient shadow-payment-card backdrop-blur-md">
           <Text
             align="center"

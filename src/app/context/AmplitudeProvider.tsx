@@ -1,6 +1,5 @@
 import * as amplitude from "@amplitude/analytics-browser";
 import { AmplitudeUserTracking } from "@config/AmplitudeUserTracking";
-import { isLongFormRunPath } from "@domains/longFormRun/utils/isLongFormRunPath";
 import { useMountEffect } from "@hooks/useMountEffect";
 import { useState } from "react";
 
@@ -34,21 +33,19 @@ export const AmplitudeProvider: React.FC<Props> = ({ children }) => {
         console.error("Amplitude initialization failed", error);
       });
 
-    if (!isLongFormRunPath(window.location.pathname)) {
-      import("@amplitude/plugin-session-replay-browser")
-        .then(({ sessionReplayPlugin }) => {
-          amplitude.add(
-            sessionReplayPlugin({
-              sampleRate: 0.5,
-              privacyConfig: { defaultMaskLevel: "conservative" },
-              useWebWorker: true
-            })
-          );
-        })
-        .catch((error) => {
-          console.error("Session replay plugin failed to load", error);
-        });
-    }
+    import("@amplitude/plugin-session-replay-browser")
+      .then(({ sessionReplayPlugin }) => {
+        amplitude.add(
+          sessionReplayPlugin({
+            sampleRate: 0.5,
+            privacyConfig: { defaultMaskLevel: "conservative" },
+            useWebWorker: true
+          })
+        );
+      })
+      .catch((error) => {
+        console.error("Session replay plugin failed to load", error);
+      });
   });
 
   return (

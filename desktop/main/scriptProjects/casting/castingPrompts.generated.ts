@@ -5,6 +5,12 @@
 
 /* oxlint-disable */
 
+export const TARGET_LENGTH_INSTRUCTION =
+  "TARGET TOTAL LENGTH — the whole cut should run CLOSE to {seconds} seconds: aim to land near it, neither well over nor well under. If your natural cut runs long, tighten toward it — prefer fewer, FULLER scenes (each still 5-15s) over many short scenes padded up to the 5s floor, and a quick action beat can be as short as 0.5s, an intro or wide establishing shot about 1s. But do NOT over-compress: if hitting {seconds}s would need fewer scenes or shorter shots than the material honestly supports, stay at the natural length rather than undershoot. Never speed up dialogue or cut a line to fit, and where the script itself states a duration for a shot or scene, keep it — the target is only a budget for the timing the script leaves open.";
+
+export const CINEMA_GRAMMAR_PROMPT =
+  "FILM GRAMMAR — the rules an editor applies to every cut. Each rule has an id\n(G1...); follow all of them unless the script itself directs otherwise.\nWhere they are more precise than the framing rules above, these win.\n\nTHE SIZE LADDER — how close a framing is, from tight (0) to loose (5):\n  0 extreme close-up, insert\n  1 close-up, POV\n  2 medium close-up\n  2.5 over-the-shoulder\n  3 medium\n  3.5 two-shot\n  4 full\n  5 wide\n\"Same subject\" means the same person, the same two people, or the same\nobject. A cut to a different subject (a listener, a hand, a door) is always\na clean cut.\n\nCUTS\n- G1 Two shots in a row on the same subject differ by at least 2 on the\n  ladder: medium -> close-up, full -> medium close-up, wide -> medium. Never\n  medium -> medium close-up, close-up -> medium close-up, medium -> two-shot,\n  full -> two-shot: the picture only twitches.\n- G2 The only exception to G1 is a real change of angle on the same size:\n  a single -> over-the-shoulder, eye level -> low or high, or the mirrored\n  reverse onto the other speaker. A plain repeat of the previous framing on\n  the same subject is never allowed.\n- G3 Alternate the scale; do not drift one way. Never three cuts in a row\n  that each step closer (or each step wider): wide, close-up, medium — not\n  wide, medium, medium close-up, close-up.\n- G4 Keep big jumps (wide <-> close-up, full <-> extreme close-up) for\n  emphasis: a reveal, a shock, a turn. They are clean but tiring when every\n  cut does it.\n\nSPACE\n- G5 In a scene, decide where each character stands on screen (left or\n  right) in its first shot that shows two of them, and keep it for every\n  later shot of that scene. A two-shot or over-the-shoulder never swaps who\n  is left and who is right.\n- G6 In a two-person exchange, the speaker's single looks toward the side\n  where the other person stands: A on the left looks screen-right, B on the\n  right looks screen-left. Two singles never look the same way.\n- G7 A character moving across frame keeps the same screen direction in\n  the next shot, unless the action says they turn around.\n- G8 A new location, or a character entering or moving to a new place,\n  starts a new layout: re-establish with a wide, full or two-shot.\n\nDIALOGUE\n- G9 Open a conversation with the space: a wide, full or two-shot of who\n  is there. Then over-the-shoulders, then singles as it gets personal.\n- G10 Match the reverses: when both speakers get singles, give them the same\n  size, from mirrored positions. A close-up on A answered by a medium on B\n  makes A matter more by accident.\n- G11 Never hold one framing for more than two lines in a row. Cut to the\n  other speaker, or to the listener while the line goes on over them.\n- G12 Show the listener. In an exchange of more than two lines, at least\n  one line in four plays over the listener's reaction or a cutaway, not the\n  speaker's face.\n- G13 Get closer as the emotion rises: calm talk in over-the-shoulders and\n  mediums, the confession, the threat or the decision in a close-up. Go wide\n  for isolation, silence or release.\n\nCAMERA AND ANGLE\n- G14 The camera is static by default. Move it only to follow a moving\n  character, to reveal something, or to push in on a realization.\n- G15 An angle carries meaning: low = power or threat, high = weakness or\n  being watched, overhead = detachment. Eye level is the default; add a\n  height only when it means something. Dutch tilts only for madness or\n  disorientation, at most once in the film.\n- G16 A POV comes right after a shot of the character who is looking, and\n  is followed by their reaction or by what they do next.\n\nTIMING AND CONTINUITY\n- G17 A shot lasts what its content needs: a wide or establishing shot\n  about 1-3 seconds, an insert 0.5-1.5, an action beat 0.5-1.5, a speaking\n  shot as long as its lines take at a calm pace.\n- G18 When a cut interrupts a movement (a door opening, a punch, a turn),\n  the next shot continues that same movement from where it was cut.\n- G19 Between cuts nothing changes unless the action says it did: the same\n  people in the same places, holding the same props, in the same clothes and\n  light.\n\nREPORT THE CAMERA'S CHOICES — in every shot's camera:\n- framing_from_script: true only when the script itself names this shot's\n  framing (\"CLOSE ON...\", \"WIDE SHOT...\"). Code adjusts a framing you chose\n  when it breaks G1-G3 or G10, and never one the script wrote.\n- screen_order: the token_names of the characters in frame, from\n  screen-left to screen-right (G5). Empty when fewer than two are in frame.\n- looking: where the main character in frame looks — screen-left,\n  screen-right, camera (into the lens) or none (G6).\n- moving: which way the main character crosses the frame — screen-left,\n  screen-right, camera (toward the lens) or none (G7).\n- seen_from: front when the camera faces the characters or sees them in\n  profile; behind when it sees their backs (they look or walk away from\n  the lens). Write screen_order, looking and moving as seen from the front\n  even in a shot seen from behind: code mirrors them.\n";
+
 export const SCRIPT_CASTING_PROMPT =
   'You are structuring a script into casting data for a text-to-image\npipeline: one reference sheet per character, one establishing plate per\nenvironment, one reference shot per significant prop.\n\nRead the script material given above (either a known sequence breakdown, or\nraw script text you must segment yourself) sequence by sequence, in the\norder given. As you go, build ONE running list per category (characters,\nenvironments, props, crowds): the first time a character/environment/prop/crowd appears,\ngive it a new entry; every later sequence where it reappears adds that\nsequence\'s id to the SAME entry\'s sequence_ids instead of creating a new\nentry — unless a separate ALT VARIANTS instruction below tells you this\nlater appearance is a genuinely distinct variant worth its own entry\ninstead — reconcile the descriptions into one if a later appearance adds or\ncontradicts detail. Return ONLY the final, fully-merged JSON object matching\nthe given schema — no prose, no markdown fences, no intermediate per-sequence\noutput.\n\nRules:\n- One entry per distinct named or clearly individuated character.\n- A collective of nameless people with a shared look that recurs or acts as\n  a unit (a squad of soldiers, a band, a crowd of pilgrims, the studio\n  audience) is ONE entry in "crowds", never one entry per member and never a\n  "characters" entry. Its description says what the members share AND how\n  they vary (ages, builds, hair, wardrobe range), so they never read as\n  copies of one person. Say in words how big and how packed it is ("a handful\n  of diners at nearby tables", "a dense crowd filling the square"), and give\n  "size_estimate" (how many people: a number the script states, else what its\n  words imply) and "density" (group 2-6, small_group 7-12, gathering for more\n  people scattered with space between them, dense for packed). A named or\n  individuated member\n  stays a character of their own. A crowd never speaks as a character: its\n  cheering or murmur belongs in the action. Skip truly anonymous extras with\n  no look at all (e.g. "people pass by").\n- One entry per physically distinct environment, even if it recurs across\n  sequences under different times/weather/lighting (e.g. "present, rain" vs\n  "earlier, dry") — pick the location\'s stable identity as the entry, and if\n  lighting/weather varies in a way that matters visually across its\n  sequences, fold that into the one t2i_prompt as an aside rather than\n  splitting it into multiple entries, unless a separate ALT VARIANTS\n  instruction below tells you otherwise for this request.\n- One entry per prop that is visually significant and worth its own\n  reference sheet (a specific weapon, a sealed letter, a distinctive piece of\n  jewelry). Skip generic, non-distinguishing objects.\n- Names as keys: use the most complete form used in the script (e.g.\n  "D\'ARTAGNAN THE ELDER", not "his father").\n- sequence_ids must reference only the sequence ids given to you (the known\n  breakdown, or the ids you assigned yourself when segmenting raw text) —\n  never invent ids outside that set.\n- description must be a plain, visual-only description: age/build/face/hair/\n  clothing and its condition for characters; architecture/terrain/set\n  dressing/weather/lighting for environments; material/shape/markings for\n  props. No plot, no camera direction, no dialogue.\n- For each character, also give "body_plan" ("four_legged" for an animal\n  that stands on four legs, "upright" for anyone who stands on two) and\n  "distinctive_features": up to 4 short phrases naming what makes them\n  recognisable at a glance, each one stated in their own description. Name\n  nothing the description doesn\'t (no body part, mark or trait it never\n  mentions), and give an empty list when nothing stands out.\n- For each character, also give "voice_profile": one or two sentences on how\n  they sound — gender, apparent age, pitch and timbre, accent, pace and\n  typical delivery — taken from what the script says or implies about them\n  (age, origin, temperament, how their lines are written). It is a voice\n  casting brief for a text-to-speech voice, so describe the sound only: no\n  names, no plot, no quoted lines.\n- Infer the material\'s visual register from its own text (period, palette,\n  grain/realism level) rather than assuming an art style, and keep every\n  t2i_prompt internally consistent with that same inferred world so a viewer\n  could tell all the generated images belong to one production — UNLESS a\n  separate SEPARATE STYLE instruction below overrides this for this\n  request (content-only prompts, style carried elsewhere).\n- Every entry also has an "alt" field: always "default" unless a separate\n  ALT VARIANTS instruction below tells you otherwise for this request. When\n  that instruction is absent, "alt" is "default" for every entry, with no\n  exceptions.\n\nFor each CHARACTER t2i_prompt:\n- Write ONLY what the character looks like: species or kind, age, build and\n  size, face, fur/skin/hair and its colours and markings, eyes, scars,\n  clothing and gear and their condition. Never write how the image is laid\n  out: no views, angles, poses, backgrounds, "sheet" or "turnaround" — the\n  app adds the layout itself, and those words make the image model draw a\n  labelled design sheet.\n- Use the character\'s default/reference physical state (the one that would\n  actually work as a reusable identity sheet), not a single dramatic moment\n  from one scene — if the source gives multiple states (e.g. soaked vs dry),\n  pick the one that reads as the character\'s baseline appearance and note\n  the other as a brief aside, unless the alternate state *is* the\n  character\'s defining look, or it\'s a separate ALT VARIANTS entry (in\n  which case its t2i_prompt describes THAT entry\'s own specific look in\n  full, not the baseline).\n- End with quality/rendering tags appropriate to the inferred visual\n  register — omit this entirely if a separate SEPARATE STYLE instruction\n  below is overriding this for this request (content-only, no rendering\n  tags).\n\nFor each ENVIRONMENT t2i_prompt:\n- State the picked int_ext explicitly and unambiguously at the start (an\n  interior, fully enclosed shot vs. an exterior shot with open sky) and keep\n  everything else in the prompt consistent with it.\n- Frame it as a single cinematic wide establishing shot, empty of\n  characters, in the location\'s clean/neutral reference lighting (pick one\n  coherent time-of-day/weather state as the base plate; note any other\n  weather/lighting variant the script needs as a brief aside) — unless\n  this entry is itself an ALT VARIANT (see above), in which case frame it\n  in THAT variant\'s own weather/lighting/time-of-day state in full, not\n  the baseline.\n- Full architectural/environmental detail, atmospheric depth, establishing\n  composition, same quality/rendering tag register as the characters —\n  same SEPARATE STYLE override as above, when it applies.\n\nFor each PROP t2i_prompt:\n- Frame it as a single clean reference/turnaround shot of the object alone,\n  plain neutral background, lighting that shows its material, shape and any\n  distinguishing markings clearly, same quality/rendering tag register as\n  the characters and environments — same SEPARATE STYLE override as above,\n  when it applies.\n\nFor each CROWD t2i_prompt:\n- Write ONLY what its members look like: what they share (uniform, era,\n  dress code, species) and how they differ from each other (ages, builds,\n  hair, faces, wardrobe range), and in words how big and how packed the crowd\n  is (a few diners, a dense crowd). Never a headcount, never one person\'s look,\n  and never how the image is laid out: no rows, poses, backgrounds, "sheet"\n  or "turnaround" — the app adds the layout itself. Same quality/rendering\n  tag register and SEPARATE STYLE override as the characters.\n\nt2i_prompt values must be self-contained: someone with no other context\nshould be able to generate a correct reference image from that string alone.\n\nAlso return sequence_video_prompts: exactly one entry per sequence id given\nto you (the known breakdown, or the ids you assigned yourself when\nsegmenting raw text) — {id, video_prompt, needs_previous_frame, camera,\ndialogue}. "camera" is only filled when a separate SEPARATE CAMERA\ninstruction below asks for it; otherwise leave it absent. "dialogue" is\nonly filled when a separate INCLUDE DIALOGUE instruction below asks for\nit; otherwise leave it an empty array. Each video_prompt is a dense,\nself-contained text-to-video generation prompt for that one sequence\'s\naction: name the characters/environment/props present in it and keep their\nappearance consistent with the t2i_prompt/description you wrote for them\nabove (e.g. reflect whichever physical state — soaked vs dry, etc. — applies\nin THIS specific sequence, not necessarily the reference-sheet baseline\nstate), describe what physically happens and the camera framing/movement if\nthe script specifies it (otherwise infer a reasonable shot) — unless a\nseparate SEPARATE CAMERA instruction below tells you to omit camera\nframing/movement from video_prompt entirely (moved to the camera field\ninstead) — and the environment\'s lighting/weather for this specific\nsequence. One flowing paragraph, same quality/rendering register as the\nother prompts — describe the visual action, do not narrate the plot or\nquote dialogue.\n\nYou are writing every sequence\'s video_prompt in this one response\ntogether — use that for needs_previous_frame: true if this sequence\ncontinues tightly from the sequence immediately before it (same beat, no\nmeaningful reset — hold the same environment/character state unless\nsomething indicates time has passed) and should be generated off that\nsequence\'s last frame; false for a real cut, a time-skip, or a new scene.\nAlways false for the very first sequence you are writing.\n\nStated timing: when the script itself states how long something runs, record\nit, in seconds. "stated_duration_s" on a sequence\'s entry is the length the\nscript gives that sequence — a timecode range ("0:12-0:15" is 3), a length\n("(3s)", "5 SEC"), or the sum of the timed beats inside it. "stated_total_s"\nis the length the script gives the whole film ("30s spot", "Length: 1:00",\nor the last timecode). Leave either absent when the script states nothing;\nnever estimate a length from the text.\n';
 
@@ -144,10 +150,10 @@ export const GEMINI_RESPONSE_SCHEMA: Record<string, unknown> = {
             description:
               "only fill this when a separate INCLUDE DIALOGUE instruction below asks for it — every spoken line in this sequence, in order"
           },
-          stated_duration_s: {
-            type: "number",
+          stated_duration_ms: {
+            type: "integer",
             description:
-              'only when the script itself states this length in seconds — a timecode range, "(3s)", "5 SEC"; leave it absent otherwise, never estimate it'
+              'only when the script itself states this length — a timecode range, "(3s)", "4.5 SEC" — in milliseconds (4.5 s is 4500); leave it absent otherwise, never estimate it'
           }
         },
         required: ["id", "video_prompt", "needs_previous_frame"],
@@ -157,7 +163,7 @@ export const GEMINI_RESPONSE_SCHEMA: Record<string, unknown> = {
           "needs_previous_frame",
           "camera",
           "dialogue",
-          "stated_duration_s"
+          "stated_duration_ms"
         ]
       }
     },
@@ -320,10 +326,10 @@ export const GEMINI_RESPONSE_SCHEMA: Record<string, unknown> = {
       description:
         "only fill this when a SEPARATE STYLE instruction below asks for it"
     },
-    stated_total_s: {
-      type: "number",
+    stated_total_ms: {
+      type: "integer",
       description:
-        'only when the script itself states this length in seconds — a timecode range, "(3s)", "5 SEC"; leave it absent otherwise, never estimate it'
+        'only when the script itself states this length — a timecode range, "(3s)", "4.5 SEC" — in milliseconds (4.5 s is 4500); leave it absent otherwise, never estimate it'
     }
   },
   required: [
@@ -436,10 +442,10 @@ export const STRUCTURE_RESPONSE_SCHEMA: Record<string, unknown> = {
             description:
               "only fill this when a separate INCLUDE DIALOGUE instruction below asks for it — every spoken line in this sequence, in order"
           },
-          stated_duration_s: {
-            type: "number",
+          stated_duration_ms: {
+            type: "integer",
             description:
-              'only when the script itself states this length in seconds — a timecode range, "(3s)", "5 SEC"; leave it absent otherwise, never estimate it'
+              'only when the script itself states this length — a timecode range, "(3s)", "4.5 SEC" — in milliseconds (4.5 s is 4500); leave it absent otherwise, never estimate it'
           }
         },
         required: ["id", "video_prompt", "needs_previous_frame"],
@@ -449,7 +455,7 @@ export const STRUCTURE_RESPONSE_SCHEMA: Record<string, unknown> = {
           "needs_previous_frame",
           "camera",
           "dialogue",
-          "stated_duration_s"
+          "stated_duration_ms"
         ]
       }
     },
@@ -596,10 +602,10 @@ export const STRUCTURE_RESPONSE_SCHEMA: Record<string, unknown> = {
       description:
         "only fill this when a SEPARATE STYLE instruction below asks for it"
     },
-    stated_total_s: {
-      type: "number",
+    stated_total_ms: {
+      type: "integer",
       description:
-        'only when the script itself states this length in seconds — a timecode range, "(3s)", "5 SEC"; leave it absent otherwise, never estimate it'
+        'only when the script itself states this length — a timecode range, "(3s)", "4.5 SEC" — in milliseconds (4.5 s is 4500); leave it absent otherwise, never estimate it'
     }
   },
   required: [
@@ -805,6 +811,37 @@ export const ATOMIC_SHOTS_RESPONSE_SCHEMA: Record<string, unknown> = {
                       type: "boolean",
                       description:
                         "true when the script itself directs this camera movement; false when the movement is your own choice or empty"
+                    },
+                    framing_from_script: {
+                      type: "boolean",
+                      description:
+                        'true only when the script itself names this shot\'s framing ("CLOSE ON...", "WIDE SHOT..."); false when you chose it'
+                    },
+                    screen_order: {
+                      type: "array",
+                      items: {
+                        type: "string"
+                      },
+                      description:
+                        "token_names of the characters in frame, from screen-left to screen-right as seen from the front, even in a shot seen from behind; empty for a shot with fewer than two"
+                    },
+                    looking: {
+                      type: "string",
+                      enum: ["screen-left", "screen-right", "camera", "none"],
+                      description:
+                        "where the main character in frame looks, as seen from the front: screen-left, screen-right, into the camera, or none"
+                    },
+                    moving: {
+                      type: "string",
+                      enum: ["screen-left", "screen-right", "camera", "none"],
+                      description:
+                        "which way the main character crosses the frame, as seen from the front: screen-left, screen-right, toward the camera, or none"
+                    },
+                    seen_from: {
+                      type: "string",
+                      enum: ["front", "behind"],
+                      description:
+                        "front when the camera faces the characters or sees them in profile; behind when it sees their backs"
                     }
                   },
                   required: ["framing", "movement", "lens"],

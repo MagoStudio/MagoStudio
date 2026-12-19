@@ -9,3 +9,7 @@ export const autoPrompt = {
     videoAssetId: string | undefined
   ) => ["autoPrompt", version, styleReferenceImageId, videoAssetId] as const
 };
+
+export const draftRenderOptions = {
+  all: ["draftRenderOptions"] as const
+};

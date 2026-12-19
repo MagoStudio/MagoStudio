@@ -38,7 +38,6 @@ import {
   DownloadSbsVideoActionProperties,
   DownloadInfoRichVideoActionProperties,
   DownloadTimelineClipsActionProperties,
-  DownloadLongFormEditVideoActionProperties,
   PresetActionProperties,
   SignUpActionProperties,
   NavbarActionProperties,
@@ -356,15 +355,6 @@ export const trackingUtils = {
           export_trigger: "global_timeline_toolbar",
           export_type: exportType,
           clip_count: clipCount
-        }
-      );
-    },
-    downloadLongFormEditVideo: ({ shotCount }: { shotCount: number }) => {
-      trackEvent<DownloadLongFormEditVideoActionProperties>(
-        "download_long_form_edit_video",
-        {
-          export_type: "long_form_joined_video",
-          shot_count: shotCount
         }
       );
     }

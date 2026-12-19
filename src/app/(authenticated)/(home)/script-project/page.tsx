@@ -9,6 +9,7 @@ import { SCRIPT_PROJECT_TAB_IDS } from "@domains/scriptProject/constants";
 import { useFailedShotTimelineIds } from "@domains/scriptProject/useFailedShotTimelineIds";
 import { useInProgressSheetTokens } from "@domains/scriptProject/useInProgressSheetTokens";
 import { useInProgressShotTimelineIds } from "@domains/scriptProject/useInProgressShotTimelineIds";
+import { usePausedShotRuns } from "@domains/scriptProject/usePausedShotRuns";
 import { useProjectScriptVersions } from "@domains/scriptProject/useProjectScriptVersions";
 import { useProjectState } from "@domains/scriptProject/useProjectState";
 import { useProjectTypeRedirect } from "@domains/scriptProject/useProjectTypeRedirect";
@@ -79,6 +80,7 @@ export default function ScriptProjectPage() {
    * plan is still working on, including after a reload. A shot counts as rendering if either
    * says so. */
   useRefreshScriptProjectRunOutputs(projectId);
+  const pausedShotRunsFromPlans = usePausedShotRuns(projectId);
   const shotPlans = useInProgressShotTimelineIds(projectId);
   const sheetPlans = useInProgressSheetTokens(projectId);
   const renderingAssetTokens = resolveRenderingSheetTokens({
@@ -86,11 +88,12 @@ export default function ScriptProjectPage() {
     inProgressSheetTokens: sheetPlans.inProgressSheetTokens,
     planIdsReportingSheetTokens: sheetPlans.planIdsReportingSheetTokens
   });
-  const { renderingShotTimelineIds, failedShotTimelineIds } =
+  const { renderingShotTimelineIds, failedShotTimelineIds, pausedShotRuns } =
     resolveShotRenderStates({
       activeRuns,
       planIdsTrackedByBackend: shotPlans.planIdsTrackedByBackend,
       inProgressShotTimelineIds: shotPlans.inProgressShotTimelineIds,
+      pausedShotRuns: pausedShotRunsFromPlans,
       failedShotTimelineIds: useFailedShotTimelineIds(projectId)
     });
   useRefreshCutWhileShotsRender(projectId, renderingShotTimelineIds);
@@ -253,6 +256,7 @@ export default function ScriptProjectPage() {
               renderingShotTimelineIds={renderingShotTimelineIds}
               failedShotTimelineIds={failedShotTimelineIds}
               canRender={canRender}
+              pausedShotRuns={pausedShotRuns}
               onRunStarted={startShotRunFromTab(SCRIPT_PROJECT_TAB_IDS.shots)}
             />
           )}
@@ -266,6 +270,7 @@ export default function ScriptProjectPage() {
               projectId={projectId}
               projectState={projectState}
               storyboardSheetGroups={storyboardSheetGroups}
+              pausedShotRuns={pausedShotRuns}
               scenesView="video"
               tabToolbarContainer={tabToolbarContainer}
               isRunActive={isRunActive}
