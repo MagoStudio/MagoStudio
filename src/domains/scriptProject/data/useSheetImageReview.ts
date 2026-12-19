@@ -1,4 +1,4 @@
-import { useUser } from "@clerk/react";
+import { useUser } from "@platform/identity";
 import { buildUserScopedStorageKey } from "@store/utils/buildUserScopedStorageKey";
 import { useSyncExternalStore } from "react";
 
