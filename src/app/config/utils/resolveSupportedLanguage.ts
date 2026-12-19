@@ -8,6 +8,7 @@ const supportedLanguageForSystemLanguage = (
 ): SupportedLanguage | null => {
   const primarySubtag = systemLanguage.toLowerCase().split(/[-_]/)[0];
   if (primarySubtag === "sv") return "sv";
+  if (primarySubtag === "ru") return "ru";
   if (primarySubtag === "en") return "en";
   return null;
 };
