@@ -11,6 +11,7 @@ import { SheetImageVersionSettingsList } from "./SheetImageVersionSettingsList";
 import { VersionSettingsHeader } from "./VersionSettingsHeader";
 
 type Props = {
+  projectId: string | undefined;
   image: SheetImage;
   seedDescription: string;
   versionName: string;
@@ -21,6 +22,7 @@ type Props = {
 };
 
 export const SheetImageInputsPanel: React.FC<Props> = ({
+  projectId,
   image,
   seedDescription,
   versionName,
@@ -56,6 +58,7 @@ export const SheetImageInputsPanel: React.FC<Props> = ({
       )}
       <SheetImageVersionSettingsList versionSettings={versionSettings} />
       <SheetImageDescription
+        projectId={projectId}
         assetId={image.asset_id}
         description={image.description}
         hasDescription={image.has_description}

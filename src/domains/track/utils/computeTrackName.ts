@@ -3,6 +3,7 @@ import { VideoEngine } from "@models/video/types";
 const ENGINE_SUFFIX_MAP: Partial<Record<VideoEngine, string>> = {
   [VideoEngine.v1_0_0_mask]: "Mask",
   [VideoEngine.v2_0_0_esrgan_upscaler]: "Upscale",
+  [VideoEngine.topaz_precision]: "Upscale",
   [VideoEngine.v1_0_0_upscaler]: "CreativeUpscale",
   [VideoEngine.ltx_2_3_spatial_upscaler]: "LTXUpscale"
 };

@@ -1,1 +1,4 @@
-export { useLocalImageModelAvailability } from "./data/useLocalImageModelAvailability";
+export {
+  useLocalImageModelAvailability,
+  useLocalImageSetup
+} from "./data/useLocalImageModelAvailability";

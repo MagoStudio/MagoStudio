@@ -12,10 +12,14 @@ import { useTranslation } from "react-i18next";
 
 import { UploadError } from "../fileUpload/UploadError";
 
-const SUPPORTED_MIME_TYPES = ["image/jpeg", "image/jpg", "image/png"];
+import {
+  isSupportedReferenceImageFile,
+  REFERENCE_IMAGE_ACCEPTED_FILE_TYPES
+} from "./utils/referenceUploadFileTypes";
 
 export interface ImageUploadSlotProps {
   assetId?: string;
+  ariaLabel?: string;
   onUpload: (e: ChangeEvent<HTMLInputElement>) => Promise<void>;
   onDelete: () => void;
   isDisabled?: boolean;
@@ -29,10 +33,13 @@ export interface ImageUploadSlotProps {
   fileNameKeepEnd?: number;
   fluidWidth?: boolean;
   allowMultiple?: boolean;
+  acceptedFileTypes?: string;
+  isFileAccepted?: (file: File) => boolean;
 }
 
 export const ImageUploadSlot: React.FC<ImageUploadSlotProps> = ({
   assetId,
+  ariaLabel,
   onUpload,
   onDelete,
   isDisabled = false,
@@ -45,7 +52,9 @@ export const ImageUploadSlot: React.FC<ImageUploadSlotProps> = ({
   fileNameKeepStart,
   fileNameKeepEnd,
   fluidWidth = false,
-  allowMultiple = false
+  allowMultiple = false,
+  acceptedFileTypes = REFERENCE_IMAGE_ACCEPTED_FILE_TYPES,
+  isFileAccepted = isSupportedReferenceImageFile
 }) => {
   const widthClass = fluidWidth ? "w-full min-w-0" : "w-[153px]";
   const { t } = useTranslation();
@@ -59,31 +68,24 @@ export const ImageUploadSlot: React.FC<ImageUploadSlotProps> = ({
   const handleDrop = async (e: DropEvent) => {
     if (isDisabled) return;
 
-    const validItems = e.items.filter(
-      (item) => item.kind === "text" || item.kind === "file"
-    );
-    for (const item of validItems) {
-      if (item.kind === "file") {
-        const file = await item.getFile();
-        const isSupportedType = SUPPORTED_MIME_TYPES.some((type) =>
-          file.type.startsWith(type)
-        );
-        if (file && isSupportedType) {
-          setFileName(file.name);
-          const dataTransfer = new DataTransfer();
-          dataTransfer.items.add(file);
-
-          const syntheticEvent = {
-            target: {
-              files: dataTransfer.files
-            }
-          } as ChangeEvent<HTMLInputElement>;
-
-          await onUpload(syntheticEvent);
-          return;
-        }
-      }
+    const acceptedFiles: File[] = [];
+    for (const item of e.items) {
+      if (item.kind !== "file") continue;
+      const file = await item.getFile();
+      if (!isFileAccepted(file)) continue;
+      acceptedFiles.push(file);
+      if (!allowMultiple) break;
     }
+    const [firstAcceptedFile] = acceptedFiles;
+    if (!firstAcceptedFile) return;
+
+    setFileName(firstAcceptedFile.name);
+    const dataTransfer = new DataTransfer();
+    for (const file of acceptedFiles) dataTransfer.items.add(file);
+    const syntheticEvent = {
+      target: { files: dataTransfer.files }
+    } as ChangeEvent<HTMLInputElement>;
+    await onUpload(syntheticEvent);
   };
   const handleClick = (e: MouseEvent) => {
     if (isDisabled || !fileInputRef.current) return;
@@ -140,7 +142,7 @@ export const ImageUploadSlot: React.FC<ImageUploadSlotProps> = ({
   return (
     <>
       <input
-        accept="image/jpeg,image/jpg,image/png"
+        accept={acceptedFileTypes}
         className="hidden"
         disabled={isDisabled}
         multiple={allowMultiple}

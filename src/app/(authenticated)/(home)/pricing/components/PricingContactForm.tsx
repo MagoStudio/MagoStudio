@@ -7,7 +7,7 @@ export function PricingContactForm() {
   return (
     <div
       id="contact-form"
-      className="flex flex-1 flex-col items-center px-8 py-14 rounded-br-[20px] rounded-tr-[20px] backdrop-blur-lg bg-surface-primary shadow-payment-card overflow-hidden"
+      className="flex flex-1 flex-col items-center px-8 py-14 rounded-b-[20px] md:rounded-bl-none md:rounded-tr-[20px] backdrop-blur-lg bg-surface-primary shadow-payment-card overflow-hidden"
     >
       <div
         className="w-full h-full min-h-[700px]"

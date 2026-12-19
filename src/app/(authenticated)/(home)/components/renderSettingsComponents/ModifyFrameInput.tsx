@@ -20,8 +20,8 @@ import type { DropEvent } from "@react-types/shared";
 import { currentVideoFrameAtom } from "@store/atoms";
 import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
 import { useAtomValue, useSetAtom } from "jotai";
-import type { ChangeEvent } from "react";
 import { useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import { DropZone } from "react-aria-components/DropZone";
 import { useTranslation } from "react-i18next";
 

@@ -7,6 +7,22 @@ const LARGEST_SCRIPT_PROJECT_SIZE = buildOutputSize("16:9", "1080p");
 const SMALLEST_SCRIPT_PROJECT_SIZE = buildOutputSize("1:1", "768p");
 
 describe("estimateSheetImageCredits", () => {
+  it("prices wide environments at the panorama rate even with a free default model", () => {
+    expect(
+      estimateSheetImageCredits(
+        "gpt_image_2_5_azure_t2i",
+        SMALLEST_SCRIPT_PROJECT_SIZE,
+        true
+      )
+    ).toBe(60);
+    expect(
+      estimateSheetImageCredits(
+        "nanobanana_2_t2i",
+        LARGEST_SCRIPT_PROJECT_SIZE,
+        true
+      )
+    ).toBe(60);
+  });
   it("prices every model, so switching the dropdown never blanks the estimate", () => {
     for (const renderModel of [
       "gpt_image_2_6_t2i",
@@ -17,6 +33,16 @@ describe("estimateSheetImageCredits", () => {
         estimateSheetImageCredits(renderModel, LARGEST_SCRIPT_PROJECT_SIZE)
       ).toBeGreaterThan(0);
     }
+  });
+
+  it("quotes zero for Azure sheets at every project size", () => {
+    for (const size of [
+      SMALLEST_SCRIPT_PROJECT_SIZE,
+      LARGEST_SCRIPT_PROJECT_SIZE
+    ])
+      expect(estimateSheetImageCredits("gpt_image_2_5_azure_t2i", size)).toBe(
+        0
+      );
   });
 
   describe("gpt_image_2_6_t2i", () => {

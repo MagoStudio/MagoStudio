@@ -203,7 +203,7 @@ const LongMessageWrapping = () => {
           Long message wraps at word boundaries, not mid-character
         </Text>
         <Toast showTimer={false} autoDismiss={false}>
-          {t("longForm.downloadEdit.notJoinable.label")}
+          {t("notifications.timeline_download_navigation_warning.description")}
         </Toast>
       </div>
     </div>

@@ -1,8 +1,9 @@
 import { Icon } from "@components/Icon";
 import { IconActionButton } from "@components/IconActionButton";
 import { Text } from "@components/Text";
+import { useSeekShotTimelineToFrame } from "@domains/videoPlayer/useSeekShotTimelineToFrame";
 import { currentVideoFrameAtom } from "@store/atoms";
-import { useAtom } from "jotai";
+import { useAtomValue } from "jotai";
 import { useTranslation } from "react-i18next";
 
 import { CurrentFrameInput } from "../../CurrentFrameInput";
@@ -26,7 +27,9 @@ export const TimelineControls: React.FC<Props> = ({ className, disabled }) => {
     handleFrameNavigation("right");
   };
 
-  const [currentFrame, setCurrentFrame] = useAtom(currentVideoFrameAtom);
+  const currentFrame = useAtomValue(currentVideoFrameAtom);
+  const { seekShotTimelineToFrame, stopShotTimelinePlayback } =
+    useSeekShotTimelineToFrame();
 
   return (
     <div className="flex items-center justify-between pl-1.5 pr-3 w-full">
@@ -42,7 +45,8 @@ export const TimelineControls: React.FC<Props> = ({ className, disabled }) => {
           disabled={disabled}
           className="rounded-none!"
           currentFrame={currentFrame}
-          setCurrentFrame={setCurrentFrame}
+          setCurrentFrame={seekShotTimelineToFrame}
+          onFocus={stopShotTimelinePlayback}
         />
         <IconActionButton
           aria-label="Next Frame"

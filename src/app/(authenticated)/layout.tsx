@@ -4,6 +4,7 @@ import { i18n } from "@config/i18n";
 import { getQueryClient } from "@config/queryClient";
 import { usePreventCloseWhileUploading } from "@domains/bulkUpload/hooks/usePreventCloseWhileUploading";
 import { useCloudRenderWatcher } from "@domains/cloud/useCloudRenderWatcher";
+import { executeCloudSheetPlan } from "@domains/scriptProject/cloudSheetRender.local";
 /* oxlint-disable custom-react/no-use-effect -- legitimate useEffect for external sync */
 import { useUser } from "@platform/identity";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +40,15 @@ export default function AuthenticatedLayout({
   const queryClient = getQueryClient();
   usePreventCloseWhileUploading();
   useCloudRenderWatcher();
+  useEffect(
+    () =>
+      window.mago?.scriptProjects?.onStoryCloudSheets?.((planId) => {
+        void executeCloudSheetPlan(planId).catch((error) =>
+          console.error("Story image plan failed", error)
+        );
+      }),
+    []
+  );
 
   const content = (
     <QueryClientProvider client={queryClient}>

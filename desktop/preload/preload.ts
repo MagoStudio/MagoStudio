@@ -71,6 +71,8 @@ const ipcChannels = {
   projectsListShots: "projects:list-shots",
   projectsStats: "projects:stats",
   scriptProjectsPut: "script-projects:put",
+  scriptProjectsStory: "script-projects:story",
+  storyCloudSheets: "script-projects:story-cloud-sheets",
   scriptProjectsCacheMedia: "script-projects:cache-media",
   scriptProjectsCancelMedia: "script-projects:cancel-media",
   scriptProjectsGet: "script-projects:get",
@@ -388,6 +390,17 @@ const api: MagoDesktopApi = {
       ipcRenderer.invoke(ipcChannels.projectsStats, projectId)
   },
   scriptProjects: {
+    onStoryCloudSheets: (listener) => {
+      const subscription = (_event: unknown, planId: string) =>
+        listener(planId);
+      ipcRenderer.on(ipcChannels.storyCloudSheets, subscription);
+      ipcRenderer.send(ipcChannels.storyCloudSheets);
+      return () => {
+        ipcRenderer.removeListener(ipcChannels.storyCloudSheets, subscription);
+      };
+    },
+    story: (input) =>
+      ipcRenderer.invoke(ipcChannels.scriptProjectsStory, input),
     cacheMedia: (projectId, sourceUrl) =>
       ipcRenderer.invoke(
         ipcChannels.scriptProjectsCacheMedia,

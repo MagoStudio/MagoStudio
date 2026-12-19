@@ -25,6 +25,7 @@ import { useSheetRenderModel } from "@domains/scriptProject/useSheetRenderModel"
 import { useShotsByDropped } from "@domains/scriptProject/useShotsByDropped";
 import { useUploadSheetGroupImage } from "@domains/scriptProject/useUploadSheetGroupImage";
 import { useUploadSheetGroupReference } from "@domains/scriptProject/useUploadSheetGroupReference";
+import { useWideEnvironmentReference } from "@domains/scriptProject/useWideEnvironmentReference";
 import { buildSheetImageUrlIndex } from "@domains/scriptProject/utils/buildSheetImageUrlIndex";
 import { countShotsTaggingEntity } from "@domains/scriptProject/utils/countShotsTaggingEntity";
 import { estimateSheetImageCredits } from "@domains/scriptProject/utils/estimateSheetImageCredits";
@@ -79,6 +80,11 @@ export const AssetsTab: React.FC<Props> = ({
   onRunStarted
 }) => {
   const { t } = useTranslation();
+  const {
+    areProjectEnvironmentsWide,
+    setAreProjectEnvironmentsWide,
+    isWideEnvironmentReferenceEditable
+  } = useWideEnvironmentReference(projectId);
   useRecordSheetImageBaseline(projectId, projectState.keys);
   const { isNewTagShownOnSheetImage, markSheetImageViewed } =
     useSheetImageNewTags(projectId);
@@ -202,22 +208,29 @@ export const AssetsTab: React.FC<Props> = ({
     setPendingNewSheetGroups((pending) =>
       pending.filter((candidate) => candidate.token !== token)
     );
-  const creditsPerSheetImage = isSheetRenderModel(sheetRenderModel)
-    ? estimateSheetImageCredits(sheetRenderModel, sheetOutputSize)
-    : 0;
+  const creditsForSheet = (kind?: string | null) =>
+    isSheetRenderModel(sheetRenderModel)
+      ? estimateSheetImageCredits(
+          sheetRenderModel,
+          sheetOutputSize,
+          kind === "environment" && areProjectEnvironmentsWide
+        )
+      : 0;
   /* The dry run reports every entity, including the ones a later cast disabled. Those are not
    * on screen and cannot be rendered, so counting them told the user about work that does not
    * exist. */
-  const enabledTokens = new Set(enabledGroups.map((group) => group.token));
+  const enabledKinds = new Map(
+    enabledGroups.map((group) => [group.token, group.kind])
+  );
   const staleEnabledTokens = (dryRun?.would_run ?? []).filter((token) =>
-    enabledTokens.has(token)
+    enabledKinds.has(token)
   );
   const staleKeyCount = staleEnabledTokens.length;
   const isEveryEntityUpToDate =
     !!dryRun && enabledGroups.length > 0 && staleKeyCount === 0;
   const { skippedAsUnchangedEntries, skippedAsRenderInProgressEntries } =
     partitionSkippedByRenderProgress(
-      (dryRun?.skipped ?? []).filter((entry) => enabledTokens.has(entry.token))
+      (dryRun?.skipped ?? []).filter((entry) => enabledKinds.has(entry.token))
     );
   const { skippedAsPinnedUploadEntries, otherSkippedEntries } =
     partitionSkippedAsPinnedUpload(skippedAsUnchangedEntries);
@@ -409,12 +422,12 @@ export const AssetsTab: React.FC<Props> = ({
       isBusy={isBusy}
       isBusyWithAnythingButImageUploads={isBusyWithAnythingButImageUploads}
       isUploadingImage={uploadingSheetGroupTokens.includes(group.token)}
-      isRenderDisabled={!canRender}
+      isRenderDisabled={!canRender || !isWideEnvironmentReferenceEditable}
       renderCost={
         !project
           ? null
           : isSheetRenderModel(sheetRenderModel)
-            ? { kind: "credits", amount: creditsPerSheetImage }
+            ? { kind: "credits", amount: creditsForSheet(group.kind) }
             : { kind: "local" }
       }
       supportsImageReferences={isLocalProject || canRender}
@@ -492,12 +505,17 @@ export const AssetsTab: React.FC<Props> = ({
           : isSheetRenderModel(sheetRenderModel)
             ? {
                 kind: "credits",
-                amount: staleKeyCount * creditsPerSheetImage
+                amount: staleEnabledTokens.reduce(
+                  (sum, token) =>
+                    sum + creditsForSheet(enabledKinds.get(token)),
+                  0
+                )
               }
             : { kind: "local" }
       }
       isDisabled={
         !canRender ||
+        !isWideEnvironmentReferenceEditable ||
         staleKeyCount === 0 ||
         isGeneratingSheets ||
         isLocalSheetRenderLocked
@@ -571,7 +589,9 @@ export const AssetsTab: React.FC<Props> = ({
           <MainButton
             size="md"
             colorScheme="secondary"
-            isDisabled={!canRender || isBusy}
+            isDisabled={
+              !canRender || !isWideEnvironmentReferenceEditable || isBusy
+            }
             onPress={() =>
               setSheetGroupDraft({
                 draftId: crypto.randomUUID(),
@@ -615,6 +635,25 @@ export const AssetsTab: React.FC<Props> = ({
             disabled={isLocalProject || isGeneratingSheets}
             onChange={(event) => setShouldScoreImages(event.target.checked)}
             label={t("script_project.score_assets_toggle.label")}
+          />
+          <Checkbox
+            inputId="script-project-wide-environment"
+            isChecked={areProjectEnvironmentsWide}
+            disabled={!isWideEnvironmentReferenceEditable || isGeneratingSheets}
+            onChange={(event) =>
+              setAreProjectEnvironmentsWide(event.target.checked)
+            }
+            label={
+              isSheetRenderModel(sheetRenderModel)
+                ? t("script_project.wide_environment_toggle.cloud_label", {
+                    credits: estimateSheetImageCredits(
+                      sheetRenderModel,
+                      sheetOutputSize,
+                      true
+                    )
+                  })
+                : t("script_project.wide_environment_toggle.label")
+            }
           />
           <NothingToGenerateReason
             reason={

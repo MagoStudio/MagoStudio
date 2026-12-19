@@ -1,4 +1,4 @@
-import { SourceImage } from "@domains/renders/types";
+import { RenderSource } from "@domains/renders/types";
 import {
   NormalizedCropRect,
   toCropWireFields
@@ -6,6 +6,8 @@ import {
 import { doesModelDisableFacemeshBlending } from "@domains/renders/utils/doesModelDisableFacemeshBlending";
 import { doesModelSupportVideoReferenceToggle } from "@domains/renders/utils/doesModelSupportVideoReferenceToggle";
 import { isCropCapableEngine } from "@domains/renders/utils/isCropCapableEngine";
+import { isSourceAudio } from "@domains/renders/utils/isSourceAudio";
+import { isSourceImage } from "@domains/renders/utils/isSourceImage";
 import { RenderMode } from "@hooks/types";
 import {
   IMAGE_SEQUENCE_EXPORT,
@@ -56,7 +58,7 @@ export interface BuildRenderPayloadInput {
   parentLayerId: string;
   frameRange: number[];
   renderSettings: VideoSettings;
-  sources: SourceImage[];
+  sources: RenderSource[];
   inputTrackId: string;
   renderEngine: string;
   renderMode: RenderMode;
@@ -142,6 +144,10 @@ export const buildRenderPayload = ({
   fps,
   crop
 }: BuildRenderPayloadInput): RenderRequestBody => {
+  const sourceImages = sources.filter(isSourceImage);
+  const audioSources = model.capabilities.supportsReferenceAudioSources
+    ? sources.filter(isSourceAudio)
+    : [];
   const settingsWithoutSourceSynthesizedKeys = stripKeys(
     renderSettings,
     SOURCE_SYNTHESIZED_SETTING_KEYS
@@ -153,7 +159,7 @@ export const buildRenderPayload = ({
         inputVideoHeight,
         frameRange,
         fps,
-        sources
+        sources: sourceImages
       })
     : settingsWithoutSourceSynthesizedKeys;
   const normalized = normalizeForEngine(transformed);
@@ -175,9 +181,9 @@ export const buildRenderPayload = ({
         inputVideoHeight,
         frameRange,
         fps,
-        sources
+        sources: sourceImages
       })
-    : sources;
+    : sourceImages;
 
   const omitSourceVideo =
     doesModelSupportVideoReferenceToggle(model.name) &&
@@ -186,6 +192,7 @@ export const buildRenderPayload = ({
   const { sources: shapedSources } = shapeRenderDataForBackend({
     renderSettings: normalized,
     sources: effectiveSources,
+    audioSources,
     engine: normalized.mago_engine as string | undefined,
     inputTrackId,
     inputMask:

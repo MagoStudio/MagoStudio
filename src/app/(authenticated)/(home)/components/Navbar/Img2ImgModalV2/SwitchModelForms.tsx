@@ -20,8 +20,9 @@ export const SwitchModelForms: React.FC = () => {
       return <NanobananaProForm />;
     case "qwen":
       return <QwenForm />;
+    case "gpt_image_2_5_azure":
     case "gpt_image_2_6":
-      return <GptImage26Form />;
+      return <GptImage26Form model={model} />;
     default:
       return <div />;
   }

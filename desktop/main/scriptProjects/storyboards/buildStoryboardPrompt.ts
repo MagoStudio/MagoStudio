@@ -1,4 +1,9 @@
 import {
+  GRAPHIC_PANELS,
+  OFF_SCREEN_IS_NOT_DRAWN,
+  CAST_REFERENCE_USE,
+  MAX_CAST_REFERENCES,
+  CAST_REFERENCES_ARE_NOT_THE_LOOK,
   LINE_ART_STYLE,
   KEEP_THE_GRID,
   NO_DRAWING_MEDIUM,
@@ -13,6 +18,12 @@ import { templateLayout } from "./template";
 
 type Row = Record<string, unknown>;
 const MAX_CAST_DESCRIPTION = 90;
+export const castReferences = (cast: Row[]) =>
+  ["character", "prop", "environment"]
+    .flatMap((kind) =>
+      cast.filter((member) => member.kind === kind && member.asset_id)
+    )
+    .slice(0, MAX_CAST_REFERENCES);
 export const buildStoryboardPrompt = (
   shot: Row,
   keys: Row[],
@@ -31,7 +42,8 @@ export const buildStoryboardPrompt = (
       : rows === 1
         ? "side by side in one row"
         : `in ${rows} rows of ${columns}, read left to right, then top to bottom${empty ? `, with the last ${empty === 1 ? "cell" : `${empty} cells`} of the bottom row left empty` : ""}`;
-  const template = `The input image is a blank storyboard template: ${cuts.length === 1 ? `1 empty ${shape} panel` : `${cuts.length} empty ${shape} panels`} ${arrangement}, each with a thick black border and a circled number (1 to ${cuts.length}) just above its top-left corner. ${KEEP_THE_GRID} Compose every panel for a ${shape} frame, the shape of the final video: never make a panel wider, taller, or a different shape.`;
+  const references = castReferences(sceneCast(shot, keys));
+  const template = `${references.length ? "The first input image (image 1)" : "The input image"} is a blank storyboard template: ${cuts.length === 1 ? `1 empty ${shape} panel` : `${cuts.length} empty ${shape} panels`} ${arrangement}, each with a thick black border and a circled number (1 to ${cuts.length}) just above its top-left corner. ${KEEP_THE_GRID} Compose every panel for a ${shape} frame, the shape of the final video: never make a panel wider, taller, or a different shape.`;
   const cast = sceneCast(shot, keys);
   const names = (kind: string) =>
     cast
@@ -63,6 +75,8 @@ export const buildStoryboardPrompt = (
     ...(cuts.length > 1 ? [STORY_PROGRESSION] : []),
     NO_ARROWS,
     NO_OTHER_TEXT,
+    GRAPHIC_PANELS,
+    OFF_SCREEN_IS_NOT_DRAWN,
     ...(characters.length
       ? [
           `This scene has exactly ${characters.length} ${characters.length === 1 ? "character" : "characters"}: ${join(characters)}. Draw each one as what its description says: an animal stays that animal with its own body shape, never a person. "They", "their" and "both" mean ${characters.length === 1 ? "this character" : "these characters"}. Draw no other people or animals, and never more figures than a panel names.`
@@ -71,6 +85,17 @@ export const buildStoryboardPrompt = (
     ...(places.length ? [`The place: ${join(places)}.`] : []),
     ...(props.length ? [`Props: ${join(props)}.`] : []),
     ...(cast.length ? [CAST_HAS_ITS_OWN_REFERENCES] : []),
+    ...references.map(
+      (member, i) =>
+        "Image " +
+        (i + 2) +
+        " is " +
+        String(member.name) +
+        ": " +
+        CAST_REFERENCE_USE[String(member.kind)] +
+        "."
+    ),
+    ...(references.length ? [CAST_REFERENCES_ARE_NOT_THE_LOOK] : []),
     ...(context ? [`The scene: ${context}`] : []),
     ...cuts.map(
       (cut, i) =>

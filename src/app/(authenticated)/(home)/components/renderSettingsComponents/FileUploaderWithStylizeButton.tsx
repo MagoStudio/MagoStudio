@@ -10,6 +10,7 @@ import { getAssetDimensions } from "@domains/asset/utils/getAssetDimensions";
 import { findPrimarySlotSourceEntry } from "@domains/renders/utils/findPrimarySlotSourceEntry";
 import { getImageSourceCropMismatchError } from "@domains/renders/utils/getImageSourceCropMismatchError";
 import { isCropCapableEngine } from "@domains/renders/utils/isCropCapableEngine";
+import { isSourceImage } from "@domains/renders/utils/isSourceImage";
 import { parseSourceImageTypes } from "@domains/renders/utils/parseSourceImageTypes";
 import { useFilteredAndSortedTracks } from "@domains/track/useFilteredAndSortedTracks";
 import { getTrackAssetData } from "@domains/track/utils/getTrackAssetData";
@@ -60,13 +61,14 @@ export const FileUploaderWithStylizeButton: React.FC<
   const updateValue = useSetAtom(updateValueAtom);
   const sources = useAtomValue(sourcesAtom);
   const setSources = useSetAtom(sourcesAtom);
+  const sourceImages = sources.filter(isSourceImage);
 
   const declaredSourceRoles = parseSourceImageTypes(
     specificConfig?.sourceRoles
   );
   const primarySlotUploadRole = declaredSourceRoles[0] ?? "key_frame";
   const stylizeFrameSource = findPrimarySlotSourceEntry(
-    sources,
+    sourceImages,
     declaredSourceRoles.length > 0 ? declaredSourceRoles : ["key_frame"]
   );
   const value = stylizeFrameSource?.asset_id;
@@ -122,7 +124,7 @@ export const FileUploaderWithStylizeButton: React.FC<
       crop,
       inputVideoWidth: videoWidth,
       inputVideoHeight: videoHeight,
-      sources,
+      sources: sourceImages,
       tracks: [videoTrack, ...tracks]
     });
 

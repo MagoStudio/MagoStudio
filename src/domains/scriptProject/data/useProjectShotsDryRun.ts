@@ -6,6 +6,8 @@ import {
   GenerateProjectShotsRequest,
   postGenerateProjectShots
 } from "../api/postGenerateProjectShots";
+import { STORYBOARD_STAGING_READ_POLL_INTERVAL_MS } from "../constants";
+import { isAnySceneAwaitingStoryboardReading } from "../utils/isAnySceneAwaitingStoryboardReading";
 
 export const useProjectShotsDryRun = (
   projectId: string | null | undefined,
@@ -13,14 +15,16 @@ export const useProjectShotsDryRun = (
   videoSettings?: Record<string, unknown>,
   sequential?: GenerateProjectShotsRequest["sequential"],
   enabled = true,
-  timelineIds?: string[]
+  timelineIds?: string[],
+  isScenePreview = false
 ) => {
   return useQuery({
     queryKey: [
       ...queryKeys.projectState.shotsDryRun(
         projectId,
         outputSize,
-        videoSettings
+        videoSettings,
+        isScenePreview
       ),
       sequential,
       ...(timelineIds ? [timelineIds] : [])
@@ -32,8 +36,13 @@ export const useProjectShotsDryRun = (
         outputSize,
         videoSettings,
         sequential,
-        timelineIds
+        timelineIds,
+        isScenePreview
       }),
-    enabled: !!projectId && enabled
+    enabled: !!projectId && enabled,
+    refetchInterval: (query) =>
+      isAnySceneAwaitingStoryboardReading(query.state.data)
+        ? STORYBOARD_STAGING_READ_POLL_INTERVAL_MS
+        : false
   });
 };

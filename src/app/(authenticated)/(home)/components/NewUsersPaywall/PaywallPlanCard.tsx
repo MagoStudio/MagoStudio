@@ -1,3 +1,4 @@
+import { Icon } from "@components/Icon";
 import { MainButton } from "@components/MainButton";
 import { Text } from "@components/Text";
 import { cn } from "@utils";
@@ -10,12 +11,14 @@ interface PaywallPlanCardProps {
   originalPrice?: string;
   priceCaption: string;
   features: React.ReactNode;
-  ctaLabel: string;
-  onCtaPress: () => void;
-  learnMoreLabel: string;
-  onLearnMorePress: () => void;
+  ctaLabel?: string;
+  onCtaPress?: () => void;
+  isCtaDisabled?: boolean;
+  learnMoreLabel?: string;
+  onLearnMorePress?: () => void;
   highlighted?: boolean;
   bestOfferLabel?: string;
+  currentPlanLabel?: string;
   testId?: string;
 }
 
@@ -28,17 +31,20 @@ export const PaywallPlanCard: React.FC<PaywallPlanCardProps> = ({
   features,
   ctaLabel,
   onCtaPress,
+  isCtaDisabled,
   learnMoreLabel,
   onLearnMorePress,
   highlighted,
   bestOfferLabel,
+  currentPlanLabel,
   testId
 }) => (
   <div
     data-testid={testId}
     className={cn(
       "relative flex min-h-[410px] flex-1 flex-col items-center justify-between rounded-[20px] bg-[rgba(244,244,244,0.09)] py-10",
-      !highlighted && "border border-[rgba(244,244,244,0.15)]"
+      !highlighted && "border border-[rgba(244,244,244,0.15)]",
+      currentPlanLabel && "opacity-75"
     )}
   >
     {highlighted && (
@@ -71,6 +77,19 @@ export const PaywallPlanCard: React.FC<PaywallPlanCardProps> = ({
       <div className="absolute top-0 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-[20px] bg-glyph-action-secondary px-3 py-1">
         <Text variant="sm" weight="bold" color="glyph-primary-on-pic">
           {bestOfferLabel}
+        </Text>
+      </div>
+    )}
+
+    {currentPlanLabel && (
+      <div className="absolute top-0 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-[20px] bg-element-tertiary px-3 py-1 whitespace-nowrap">
+        <Icon
+          iconSet="16"
+          iconName="checkmark"
+          className="text-glyph-primary"
+        />
+        <Text variant="sm" weight="bold" color="glyph-primary">
+          {currentPlanLabel}
         </Text>
       </div>
     )}
@@ -114,18 +133,24 @@ export const PaywallPlanCard: React.FC<PaywallPlanCardProps> = ({
       <div className="flex w-full flex-col gap-4 text-center">{features}</div>
     </div>
 
-    <div className="flex w-full flex-col items-center gap-4">
-      <div className="flex w-full items-center justify-center px-8">
-        <MainButton onPress={onCtaPress}>{ctaLabel}</MainButton>
+    {ctaLabel && onCtaPress && (
+      <div className="mt-2 flex w-full flex-col items-center gap-4">
+        <div className="flex w-full items-center justify-center px-8">
+          <MainButton onPress={onCtaPress} isDisabled={isCtaDisabled}>
+            {ctaLabel}
+          </MainButton>
+        </div>
+        {learnMoreLabel && onLearnMorePress && (
+          <Button
+            onPress={onLearnMorePress}
+            className="outline-hidden focus-visible:ring-1 focus-visible:ring-glyph-secondary"
+          >
+            <Text variant="md" color="glyph-tertiary" decoration="underline">
+              {learnMoreLabel}
+            </Text>
+          </Button>
+        )}
       </div>
-      <Button
-        onPress={onLearnMorePress}
-        className="outline-hidden focus-visible:ring-1 focus-visible:ring-glyph-secondary"
-      >
-        <Text variant="md" color="glyph-tertiary" decoration="underline">
-          {learnMoreLabel}
-        </Text>
-      </Button>
-    </div>
+    )}
   </div>
 );

@@ -1,47 +1,59 @@
-import { Slider } from "@components/Slider";
 import { Text } from "@components/Text";
 import { useIsReferenceImageUploading } from "@context/IsReferenceImageUploading";
 import { useImageAssets } from "@domains/asset/useImageAssets";
+import { useDraftRenderOptions } from "@domains/renders/useDraftRenderOptions";
+import { isFirstLastFrameVideoEngine } from "@domains/renders/utils/isFirstLastFrameVideoEngine";
+import { isSourceImage } from "@domains/renders/utils/isSourceImage";
+import { HAPPY_WAN_SHOT_RENDER_ENGINE } from "@domains/scriptProject/constants";
 import { useIsRunmuxSafeModeOptOutAvailableForUser } from "@domains/scriptProject/useIsRunmuxSafeModeOptOutAvailableForUser";
+import { HappyWanQualitySwitcher } from "@home/components/renderSettingsComponents/HappyWanQualitySwitcher";
 import { MultiImageUploader } from "@home/components/renderSettingsComponents/MultiImageUploader";
 import { OnOffSwitcherInput } from "@home/components/renderSettingsComponents/OnOffSwitcherInput";
 import { SafetyLockedOnSwitcher } from "@home/components/renderSettingsComponents/SafetyLockedOnSwitcher";
 import { SelectInput } from "@home/components/renderSettingsComponents/SelectInput";
 import { appendImageTagsToPrompt } from "@models/video/appendImageTagsToPrompt";
-import { RUNMUX_TEXT_TO_VIDEO_MAX_REFERENCE_IMAGES } from "@models/video/buildRunmuxSeedance2_5TextToVideoModel";
+import { FIRST_LAST_FRAME_SOURCE_ROLES } from "@models/video/buildRunmuxSeedance2_5TextToVideoModel";
+import { IMAGE_UPLOADER_LIMITS_CONFIG } from "@models/video/imageUploaderLimitsConfig";
 import { referenceFrameAssetIdsFromSources } from "@models/video/referenceFrameAssetIdsFromSources";
+import { VideoEngine } from "@models/video/types";
 import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
-import { IMAGE_UPLOAD_LIMITS } from "@utils/image/imageUploadLimits";
 import { useAtomValue } from "jotai";
 import { useTranslation } from "react-i18next";
 
 import {
   GENERATE_VIDEO_ASPECT_RATIO_IDS,
-  GENERATE_VIDEO_MIN_SECONDS,
   GENERATE_VIDEO_MODEL_DEFINITION_BY_MODEL
 } from "../constants";
 import { useGenerateVideo } from "../hooks/useGenerateVideo";
 import { useGenerateVideoFormValues } from "../hooks/useGenerateVideoFormValues";
+import { useGenerateVideoReferenceAudio } from "../hooks/useGenerateVideoReferenceAudio";
+import { assetIdsOfSourceType } from "../utils/assetIdsOfSourceType";
 import { estimateGenerateVideoCredits } from "../utils/estimateGenerateVideoCredits";
-import { findGenerateVideoMaxSecondsForModel } from "../utils/findGenerateVideoMaxSecondsForModel";
+import { findGenerateVideoMaxReferenceImageCountForModel } from "../utils/findGenerateVideoMaxReferenceImageCountForModel";
 import { findReferenceImageTagErrorInPrompt } from "../utils/findReferenceImageTagErrorInPrompt";
 import {
   GENERATE_VIDEO_FORM_DEFAULT_VALUES,
   generateVideoFormSchema
 } from "../utils/generateVideoFormSchema";
+import { isDraftModeAvailableForGenerateVideoModel } from "../utils/isDraftModeAvailableForGenerateVideoModel";
 import { resolveGenerateVideoDurationSecondsForModel } from "../utils/resolveGenerateVideoDurationSecondsForModel";
 import {
   listGenerateVideoResolutions,
   resolveGenerateVideoResolutionForModel
 } from "../utils/resolveGenerateVideoResolutionForModel";
+import { isFirstFrameMissing } from "../utils/selectGenerateVideoSourcesForModel";
 
+import { GenerateVideoDurationInput } from "./GenerateVideoDurationInput";
 import { GenerateVideoGenerateBar } from "./GenerateVideoGenerateBar";
 import { GenerateVideoModelDropdown } from "./GenerateVideoModelDropdown";
 import { GenerateVideoPromptWithAdaptButton } from "./GenerateVideoPromptWithAdaptButton";
+import { ReferenceAudioClipList } from "./ReferenceAudioClipList";
+
 export const GenerateVideoSettingsPanel: React.FC = () => {
   const { t } = useTranslation();
   const {
     generateVideoFormValues,
+    canCreateDraft,
     defaultPrompt,
     updateGenerateVideoFormValues
   } = useGenerateVideoFormValues();
@@ -51,8 +63,12 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
     useIsRunmuxSafeModeOptOutAvailableForUser();
   const { isReferenceImageUploading } = useIsReferenceImageUploading();
   const { sourcesAtom } = useRenderSettingsAtoms();
+  const storedSources = useAtomValue(sourcesAtom);
   const referenceImageAssetIds = referenceFrameAssetIdsFromSources(
-    useAtomValue(sourcesAtom)
+    storedSources.filter(isSourceImage)
+  );
+  const frameAssetIds = FIRST_LAST_FRAME_SOURCE_ROLES.flatMap((role) =>
+    assetIdsOfSourceType(storedSources, role)
   );
   const {
     model,
@@ -60,8 +76,30 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
     resolution,
     durationSeconds,
     aspectRatio,
-    isSafetyOn
+    isSafetyOn,
+    isDraftModeOn,
+    isHappyWanPrimeSelected
   } = generateVideoFormValues;
+  const {
+    referenceAudioLimits,
+    clips: referenceAudioClips,
+    clipIntakeErrorMessages,
+    uploadAudioFiles,
+    removeClip: removeReferenceAudioClip,
+    referenceAudioTagError,
+    readyReferenceAudioSeconds,
+    isGenerateBlockedByReferenceAudio
+  } = useGenerateVideoReferenceAudio({
+    model,
+    prompt,
+    updateGenerateVideoFormValues
+  });
+  const { data: draftRenderOptions } = useDraftRenderOptions();
+  const isDraftModeAvailableForSelectedModel =
+    canCreateDraft &&
+    isDraftModeAvailableForGenerateVideoModel(model, draftRenderOptions);
+  const isDraftRenderRequested =
+    isDraftModeOn && isDraftModeAvailableForSelectedModel;
 
   const selectModel = (nextModelValue: string | undefined) => {
     const parsedModel =
@@ -76,7 +114,13 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
       durationSeconds: resolveGenerateVideoDurationSecondsForModel({
         model: parsedModel.data,
         durationSeconds
-      })
+      }),
+      isDraftModeOn:
+        isDraftModeOn &&
+        isDraftModeAvailableForGenerateVideoModel(
+          parsedModel.data,
+          draftRenderOptions
+        )
     });
   };
 
@@ -104,6 +148,11 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
   );
 
   const isMinimax = model === "minimax_h3_max";
+  const isHappyWanModelSelected = model === HAPPY_WAN_SHOT_RENDER_ENGINE;
+  const isSafetyShownForModel = !isMinimax && !isHappyWanModelSelected;
+  const maxReferenceImageCount =
+    findGenerateVideoMaxReferenceImageCountForModel(model);
+  const isFirstLastFrame = isFirstLastFrameVideoEngine(model);
   const { data: referenceImages } = useImageAssets({
     assetIds: isMinimax ? referenceImageAssetIds : []
   });
@@ -111,28 +160,73 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
     {
       model,
       resolution,
-      durationSeconds
+      durationSeconds,
+      isDraftModeOn,
+      isHappyWanPrimeSelected
     },
     referenceImageAssetIds.map(
       (id) =>
         referenceImages.find((image) => image.asset.id === id)?.asset.data
           .size ?? null
-    )
+    ),
+    draftRenderOptions,
+    readyReferenceAudioSeconds
   );
   const isPromptEmpty = prompt.trim().length === 0;
   const isMinimaxMissingReferenceImages =
     isMinimax && referenceImageAssetIds.length === 0;
-  const referenceImageTagErrorInPrompt = findReferenceImageTagErrorInPrompt({
-    prompt,
-    referenceImageAssetIds
-  });
-  const referenceImageTagError = isMinimaxMissingReferenceImages
-    ? t("generate_video_page.reference_images.minimax_required")
-    : referenceImageTagErrorInPrompt &&
-      t(
-        referenceImageTagErrorInPrompt.translationKey,
-        referenceImageTagErrorInPrompt.translationValues
-      );
+  const promptProps = isFirstLastFrame
+    ? {
+        engine: VideoEngine.seedance_2_i2v,
+        referenceImageAssetIds: frameAssetIds,
+        shouldStripReferenceTags: true,
+        tooltip: t("generate_video_page.prompt.first_last_frame.tooltip"),
+        placeholder: "generate_video_page.prompt.first_last_frame.placeholder"
+      }
+    : {
+        engine: GENERATE_VIDEO_MODEL_DEFINITION_BY_MODEL[model].name,
+        referenceImageAssetIds,
+        shouldStripReferenceTags: false,
+        tooltip: "",
+        placeholder: "generate_video_page.prompt.placeholder"
+      };
+  const referenceImageTagErrorInPrompt = isFirstLastFrame
+    ? undefined
+    : findReferenceImageTagErrorInPrompt({
+        prompt,
+        referenceImageAssetIds,
+        maxReferenceImageCount
+      });
+  const excessReferenceImageCount =
+    referenceImageAssetIds.length - maxReferenceImageCount;
+  const hasMoreReferenceImagesThanModelAccepts = excessReferenceImageCount > 0;
+  const referenceImageError = isFirstFrameMissing(storedSources, model)
+    ? t("generate_video_page.frames.first_frame.required")
+    : !isFirstLastFrame && hasMoreReferenceImagesThanModelAccepts
+      ? t("generate_video_page.reference_images.too_many_images", {
+          maxReferenceImageCount,
+          excessReferenceImageCount
+        })
+      : isMinimaxMissingReferenceImages
+        ? t("generate_video_page.reference_images.minimax_required")
+        : referenceImageTagErrorInPrompt &&
+          t(
+            referenceImageTagErrorInPrompt.translationKey,
+            referenceImageTagErrorInPrompt.translationValues
+          );
+
+  const referenceUploadLabel = referenceAudioLimits
+    ? t("generate_video_page.reference_audio.reference_label", {
+        maxReferenceImageCount,
+        maxReferenceAudioClipCount:
+          referenceAudioLimits.maxReferenceAudioClipCount
+      })
+    : t("generate_video_page.reference_images.label", {
+        maxReferenceImageCount
+      });
+  const referenceUploadTooltip = referenceAudioLimits
+    ? t("generate_video_page.reference_audio.reference_tooltip")
+    : t("generate_video_page.reference_images.tooltip");
 
   const tagNewReferenceImagesInPrompt = (
     _settingKey: string,
@@ -159,13 +253,21 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
         <div className="scrollbar-custom flex min-h-0 flex-col gap-4 overflow-y-auto pt-2 pr-3 pb-4 pl-3">
           <GenerateVideoPromptWithAdaptButton
             key="prompt"
-            engine={GENERATE_VIDEO_MODEL_DEFINITION_BY_MODEL[model].name}
-            referenceImageAssetIds={referenceImageAssetIds}
+            engine={promptProps.engine}
+            durationSeconds={durationSeconds > 0 ? durationSeconds : undefined}
+            aspect={aspectRatio}
+            referenceImageAssetIds={promptProps.referenceImageAssetIds}
+            cloudAudioAssetIds={
+              isFirstLastFrame
+                ? []
+                : referenceAudioClips.map((clip) => clip.assetId)
+            }
+            shouldStripReferenceTags={promptProps.shouldStripReferenceTags}
             name="prompt"
             label={t("generate_video_page.prompt.label")}
             ariaLabel={t("generate_video_page.prompt.label")}
             labelCaption=""
-            tooltip=""
+            tooltip={promptProps.tooltip}
             value={prompt}
             defaultValue={defaultPrompt}
             setValue={(nextPrompt) =>
@@ -174,40 +276,79 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
             specificConfig={{
               hideAutoPrompt: true,
               doubleHeight: true,
-              placeholder: "generate_video_page.prompt.placeholder"
+              placeholder: promptProps.placeholder
             }}
           />
-          {referenceImageTagError && (
+          {referenceImageError && (
             <Text variant="sm" color="glyph-error">
-              {referenceImageTagError}
+              {referenceImageError}
             </Text>
           )}
-          <MultiImageUploader
-            key="image_ids"
-            name="image_ids"
-            label={t("generate_video_page.reference_images.label", {
-              maxReferenceImageCount: RUNMUX_TEXT_TO_VIDEO_MAX_REFERENCE_IMAGES
-            })}
-            ariaLabel={t("generate_video_page.reference_images.label", {
-              maxReferenceImageCount: RUNMUX_TEXT_TO_VIDEO_MAX_REFERENCE_IMAGES
-            })}
-            labelCaption=""
-            tooltip={t("generate_video_page.reference_images.tooltip")}
-            value={referenceImageAssetIds}
-            defaultValue={[]}
-            setValue={() => undefined}
-            isDisabled={!isGenerateVideoReady || isReferenceImageUploading}
-            onValueChange={tagNewReferenceImagesInPrompt}
-            specificConfig={{
-              sourceRoles: ["reference_frame"],
-              maxFileSizeBytes: IMAGE_UPLOAD_LIMITS.maxFileSizeBytes,
-              minDimension: IMAGE_UPLOAD_LIMITS.minDimension,
-              maxDimension: IMAGE_UPLOAD_LIMITS.maxDimension,
-              errorKeyTooSmall: "upload_button_image_input_too_small",
-              errorKeyTooBig: "upload_button_image_input_too_big",
-              maxImageSlots: RUNMUX_TEXT_TO_VIDEO_MAX_REFERENCE_IMAGES
-            }}
-          />
+          {referenceAudioTagError && (
+            <Text variant="sm" color="glyph-error">
+              {referenceAudioTagError}
+            </Text>
+          )}
+          {isFirstLastFrame ? (
+            <div className="grid grid-cols-2 items-start gap-2">
+              {FIRST_LAST_FRAME_SOURCE_ROLES.map((role) => (
+                <MultiImageUploader
+                  key={role}
+                  name={role}
+                  label={t(`generate_video_page.frames.${role}.label`)}
+                  ariaLabel={t(`generate_video_page.frames.${role}.label`)}
+                  labelCaption=""
+                  tooltip={t(`generate_video_page.frames.${role}.tooltip`)}
+                  value={assetIdsOfSourceType(storedSources, role)}
+                  defaultValue={[]}
+                  setValue={() => undefined}
+                  isDisabled={
+                    !isGenerateVideoReady || isReferenceImageUploading
+                  }
+                  specificConfig={{
+                    sourceRoles: [role],
+                    ...IMAGE_UPLOADER_LIMITS_CONFIG,
+                    maxImageSlots: 1,
+                    slotColumnCount: 1
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <MultiImageUploader
+                key="image_ids"
+                name="image_ids"
+                label={referenceUploadLabel}
+                ariaLabel={referenceUploadLabel}
+                labelCaption=""
+                tooltip={referenceUploadTooltip}
+                onAudioFilesPicked={
+                  uploadAudioFiles &&
+                  ((audioFiles) => void uploadAudioFiles(audioFiles))
+                }
+                value={referenceImageAssetIds}
+                defaultValue={[]}
+                setValue={() => undefined}
+                isDisabled={!isGenerateVideoReady || isReferenceImageUploading}
+                onValueChange={tagNewReferenceImagesInPrompt}
+                specificConfig={{
+                  sourceRoles: ["reference_frame"],
+                  ...IMAGE_UPLOADER_LIMITS_CONFIG,
+                  maxImageSlots: maxReferenceImageCount
+                }}
+              />
+              {referenceAudioLimits && (
+                <ReferenceAudioClipList
+                  clips={referenceAudioClips}
+                  limits={referenceAudioLimits}
+                  clipIntakeErrorMessages={clipIntakeErrorMessages}
+                  isDisabled={!isGenerateVideoReady}
+                  onRemoveClip={removeReferenceAudioClip}
+                />
+              )}
+            </div>
+          )}
           <div className="flex flex-col gap-2">
             <SelectInput
               key="resolution"
@@ -216,78 +357,120 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
               ariaLabel={t("generate_video_page.resolution.label")}
               labelCaption=""
               tooltip=""
-              value={resolution}
+              value={
+                isDraftRenderRequested && draftRenderOptions
+                  ? draftRenderOptions.draft_resolution
+                  : resolution
+              }
               defaultValue={GENERATE_VIDEO_FORM_DEFAULT_VALUES.resolution}
               setValue={selectResolution}
               options={resolutionOptions}
+              isDisabled={isDraftRenderRequested}
             />
-            <div className="grid grid-cols-12 items-center gap-4">
-              <Text className="col-span-5" variant="sm" color="glyph-tertiary">
-                {t("generate_video_page.duration.label")}
-              </Text>
-              <div className="col-span-7 flex items-center gap-2">
-                <Slider
-                  ariaLabel={t("generate_video_page.duration.label")}
-                  value={durationSeconds}
-                  minValue={GENERATE_VIDEO_MIN_SECONDS}
-                  maxValue={findGenerateVideoMaxSecondsForModel(model)}
-                  step={1}
-                  onChange={(seconds) =>
-                    updateGenerateVideoFormValues({ durationSeconds: seconds })
-                  }
-                />
-                <span className="shrink-0 text-sm tabular-nums">
-                  {t("generate_video_page.duration.option.label", {
-                    seconds: durationSeconds
-                  })}
-                </span>
-              </div>
-            </div>
-            <SelectInput
-              key="aspectRatio"
-              name="aspectRatio"
-              label={t("generate_video_page.aspect_ratio.label")}
-              ariaLabel={t("generate_video_page.aspect_ratio.label")}
-              labelCaption=""
-              tooltip=""
-              value={aspectRatio}
-              defaultValue={GENERATE_VIDEO_FORM_DEFAULT_VALUES.aspectRatio}
-              setValue={selectAspectRatio}
-              options={aspectRatioOptions}
-            />
-            {!isMinimax && isRunmuxSafeModeOptOutAvailableForUser && (
+            {(isDraftModeAvailableForSelectedModel || isDraftModeOn) && (
               <OnOffSwitcherInput
-                key="isSafetyOn"
-                name="isSafetyOn"
-                label={t("script_project.runmux_safe_mode_input.label")}
-                ariaLabel={t("script_project.runmux_safe_mode_input.label")}
+                key="isDraftModeOn"
+                name="isDraftModeOn"
+                label={t("generate_video_page.draft.label")}
+                ariaLabel={t("generate_video_page.draft.label")}
                 labelCaption=""
-                tooltip=""
-                value={isSafetyOn}
-                defaultValue={GENERATE_VIDEO_FORM_DEFAULT_VALUES.isSafetyOn}
-                setValue={(nextIsSafetyOn) =>
+                tooltip={t("generate_video_page.draft.tooltip")}
+                value={isDraftModeOn}
+                defaultValue={GENERATE_VIDEO_FORM_DEFAULT_VALUES.isDraftModeOn}
+                setValue={(nextIsDraftModeOn) =>
                   updateGenerateVideoFormValues({
-                    isSafetyOn: nextIsSafetyOn ?? true
+                    isDraftModeOn: nextIsDraftModeOn ?? false
                   })
                 }
               />
             )}
-            {!isMinimax && !isRunmuxSafeModeOptOutAvailableForUser && (
-              <SafetyLockedOnSwitcher />
+            {isDraftModeOn && !isDraftModeAvailableForSelectedModel && (
+              <Text variant="sm" color="glyph-secondary">
+                {t("generate_video_page.draft.unavailable")}
+              </Text>
             )}
+            <GenerateVideoDurationInput
+              model={model}
+              durationSeconds={durationSeconds}
+              onDurationSecondsChange={(nextDurationSeconds) =>
+                updateGenerateVideoFormValues({
+                  durationSeconds: nextDurationSeconds
+                })
+              }
+            />
+            {!isFirstLastFrame && (
+              <SelectInput
+                key="aspectRatio"
+                name="aspectRatio"
+                label={t("generate_video_page.aspect_ratio.label")}
+                ariaLabel={t("generate_video_page.aspect_ratio.label")}
+                labelCaption=""
+                tooltip=""
+                value={aspectRatio}
+                defaultValue={GENERATE_VIDEO_FORM_DEFAULT_VALUES.aspectRatio}
+                setValue={selectAspectRatio}
+                options={aspectRatioOptions}
+              />
+            )}
+            {isHappyWanModelSelected && (
+              <HappyWanQualitySwitcher
+                key="isHappyWanPrimeSelected"
+                name="isHappyWanPrimeSelected"
+                label={t("script_project.happy_wan_quality_input.label")}
+                ariaLabel={t("script_project.happy_wan_quality_input.label")}
+                labelCaption=""
+                tooltip=""
+                value={isHappyWanPrimeSelected}
+                defaultValue={
+                  GENERATE_VIDEO_FORM_DEFAULT_VALUES.isHappyWanPrimeSelected
+                }
+                setValue={(nextIsHappyWanPrimeSelected) =>
+                  updateGenerateVideoFormValues({
+                    isHappyWanPrimeSelected:
+                      nextIsHappyWanPrimeSelected ?? false
+                  })
+                }
+              />
+            )}
+            {isSafetyShownForModel &&
+              isRunmuxSafeModeOptOutAvailableForUser && (
+                <OnOffSwitcherInput
+                  key="isSafetyOn"
+                  name="isSafetyOn"
+                  label={t("script_project.runmux_safe_mode_input.label")}
+                  ariaLabel={t("script_project.runmux_safe_mode_input.label")}
+                  labelCaption=""
+                  tooltip=""
+                  value={isSafetyOn}
+                  defaultValue={GENERATE_VIDEO_FORM_DEFAULT_VALUES.isSafetyOn}
+                  setValue={(nextIsSafetyOn) =>
+                    updateGenerateVideoFormValues({
+                      isSafetyOn: nextIsSafetyOn ?? true
+                    })
+                  }
+                />
+              )}
+            {isSafetyShownForModel &&
+              !isRunmuxSafeModeOptOutAvailableForUser && (
+                <SafetyLockedOnSwitcher />
+              )}
           </div>
         </div>
       </div>
       <GenerateVideoGenerateBar
         estimatedCredits={estimatedCredits}
         isGenerateBlocked={
+          (isDraftModeOn && !isDraftModeAvailableForSelectedModel) ||
           isReferenceImageUploading ||
           isPromptEmpty ||
-          !!referenceImageTagError ||
+          !!referenceImageError ||
+          isGenerateBlockedByReferenceAudio ||
           !isGenerateVideoReady
         }
         isGeneratingVideo={isGeneratingVideo}
-        onGenerate={() => void generateVideo(generateVideoFormValues)}
+        onGenerate={() => {
+          void generateVideo(generateVideoFormValues);
+        }}
       />
     </div>
   );

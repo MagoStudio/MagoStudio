@@ -10,7 +10,7 @@ export function PricingCustomSolution() {
 
   return (
     <div
-      className="flex flex-1 flex-col gap-5 px-8 py-10 rounded-bl-[20px] rounded-tl-[20px] backdrop-blur-[16px] shadow-payment-card"
+      className="flex flex-1 flex-col gap-5 px-8 py-10 rounded-t-[20px] md:rounded-tr-none md:rounded-bl-[20px] backdrop-blur-[16px] shadow-payment-card"
       style={{
         backgroundImage:
           "linear-gradient(65deg, rgba(11, 13, 30, 0.3) 31%, rgba(101, 111, 255, 0.3) 93%)"

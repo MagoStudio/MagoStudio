@@ -75,6 +75,7 @@ export const LOCAL_IMAGE_MODEL_NAMES = [
   "flux2_klein_9b_q8_local",
   "gpt_image_2",
   "gpt_image_2_6",
+  "gpt_image_2_5_azure",
   "seedream_5_pro",
   "qwen",
   "nanobanana_pro",
@@ -287,10 +288,14 @@ export interface LocalAutoPromptSaveInput {
   positivePrompt: string;
 }
 
-export interface LocalEnhancePromptInput {
-  query: string;
-  version?: string;
-}
+export type LocalEnhancePromptInput =
+  | { query: string; version?: "img2img_kontext" }
+  | {
+      query: string;
+      version: "soundtrack";
+      projectId: string;
+      durationSeconds?: number;
+    };
 
 export interface LocalEnhancePromptResult {
   enhanced_prompt: string;
@@ -298,6 +303,7 @@ export interface LocalEnhancePromptResult {
 
 /** Same shape as the cloud `POST /adapt_i2v_prompt` body; asset ids are local. */
 export interface LocalAdaptI2vPromptInput {
+  audioReferenceCount?: number;
   prompt: string;
   reference_asset_ids?: string[];
   engine?: string;
@@ -402,7 +408,39 @@ export interface LocalScriptProjectSnapshotInput {
 }
 
 /** The cloud `POST /projects/:id/script` options. */
+export type LocalStoryRequest =
+  | { action: "list" }
+  | { action: "image-model"; projectId: string; imageModel: string }
+  | {
+      action: "start";
+      projectId: string;
+      prompt: string;
+      mode: "manual" | "auto";
+      assetIds: string[];
+      imageModel: string;
+      settings: Record<string, unknown>;
+      prompts: Partial<Record<"story" | "chat" | "casting", string>>;
+    }
+  | {
+      action: "read" | "chat" | "continue" | "approve" | "retry";
+      projectId: string;
+    }
+  | {
+      action: "message";
+      projectId: string;
+      message: string;
+      assetIds: string[];
+    }
+  | {
+      action: "image";
+      projectId: string;
+      assetId: string;
+      job: string;
+      subject: string;
+    };
+
 export interface LocalScriptCastInput {
+  castingInstructions?: string;
   projectId: string;
   script: string;
   maxShots?: number;
@@ -445,6 +483,7 @@ export interface LocalScriptProjectMedia {
 }
 
 export interface LocalScriptShotsInput {
+  rerollTimelineIds?: string[];
   projectId: string;
   isDryRun: boolean;
   outputSize?: [number, number];
@@ -466,6 +505,7 @@ export interface LocalSequentialShotConfig {
 }
 
 export interface LocalScriptCutExportInput {
+  storyFinish?: { vertical: boolean; shortEdge: number | null };
   projectId: string;
   isDryRun: boolean;
   soundtrack?: { assetId: string; url: string; gainDb: number };
@@ -954,6 +994,8 @@ export interface MagoDesktopApi {
     stats: (projectId: string) => Promise<LocalProjectStats>;
   };
   scriptProjects: {
+    onStoryCloudSheets: (listener: (planId: string) => void) => () => void;
+    story: (input: LocalStoryRequest) => Promise<unknown>;
     /** The local `POST /chat/message`: accept a turn, reply in the background. */
     chatMessage: (
       input: LocalScriptChatMessageInput
@@ -1082,6 +1124,8 @@ export const IPC_CHANNELS = {
   projectsListShots: "projects:list-shots",
   projectsStats: "projects:stats",
   scriptProjectsPut: "script-projects:put",
+  scriptProjectsStory: "script-projects:story",
+  storyCloudSheets: "script-projects:story-cloud-sheets",
   scriptProjectsCacheMedia: "script-projects:cache-media",
   scriptProjectsCancelMedia: "script-projects:cancel-media",
   scriptProjectsGet: "script-projects:get",

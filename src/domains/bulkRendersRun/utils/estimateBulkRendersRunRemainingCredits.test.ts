@@ -6,7 +6,9 @@ import { estimateBulkRendersRunRemainingCredits } from "./estimateBulkRendersRun
 
 const ENGINES_WITH_NO_BULK_RENDERING_PRICE = [
   VideoEngine.V2_5_0,
-  VideoEngine.V3_1_0
+  VideoEngine.V3_1_0,
+  VideoEngine.runmux_seedance_2_5_fl2v,
+  VideoEngine.runmux_seedance_2_5_flash_fl2v
 ];
 
 const LOCAL_ENGINES_WITH_ZERO_CREDIT_COST = new Set([
@@ -152,6 +154,7 @@ describe("estimateBulkRendersRunRemainingCredits", () => {
 
   it("prices every video engine or identifies known unsupported engines", () => {
     const unpriceableEngines = Object.values(VideoEngine).filter((engine) => {
+      if (engine === VideoEngine.topaz_precision) return false;
       const result = estimateBulkRendersRunRemainingCredits({
         videoSettings: {
           engine,

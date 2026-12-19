@@ -1,3 +1,4 @@
+import { RenderSource } from "@domains/renders/types";
 import { VideoSettings } from "@models/video/types";
 
 import {
@@ -7,15 +8,16 @@ import {
 } from "./generateVideoFormSchema";
 import { resolveGenerateVideoDurationSecondsForModel } from "./resolveGenerateVideoDurationSecondsForModel";
 import { resolveGenerateVideoResolutionForModel } from "./resolveGenerateVideoResolutionForModel";
-import { restoreImageTagsInMinimaxPrompt } from "./restoreImageTagsInMinimaxPrompt";
+import { restoreReferenceTagsInGenerateVideoPrompt } from "./restoreReferenceTagsInGenerateVideoPrompt";
 
 type StoredRenderSettings = {
   selectedModelName?: string;
   values: VideoSettings;
+  sources?: RenderSource[];
 };
 
 export const readGenerateVideoFormValuesFromRenderSettings = (
-  { selectedModelName, values }: StoredRenderSettings,
+  { selectedModelName, values, sources = [] }: StoredRenderSettings,
   defaultPrompt: string
 ): GenerateVideoFormValues => {
   const storedModel =
@@ -40,9 +42,10 @@ export const readGenerateVideoFormValuesFromRenderSettings = (
     model: storedModel.data,
     prompt:
       typeof values.prompt === "string"
-        ? restoreImageTagsInMinimaxPrompt({
+        ? restoreReferenceTagsInGenerateVideoPrompt({
             model: storedModel.data,
-            prompt: values.prompt
+            prompt: values.prompt,
+            attachedSources: sources
           })
         : defaultPrompt,
     resolution: storedResolution.success
@@ -63,6 +66,14 @@ export const readGenerateVideoFormValuesFromRenderSettings = (
     isSafetyOn:
       typeof values.safe_mode === "boolean"
         ? values.safe_mode
-        : GENERATE_VIDEO_FORM_DEFAULT_VALUES.isSafetyOn
+        : GENERATE_VIDEO_FORM_DEFAULT_VALUES.isSafetyOn,
+    isDraftModeOn:
+      typeof values.draft === "boolean"
+        ? values.draft
+        : GENERATE_VIDEO_FORM_DEFAULT_VALUES.isDraftModeOn,
+    isHappyWanPrimeSelected:
+      typeof values.prime === "boolean"
+        ? values.prime
+        : GENERATE_VIDEO_FORM_DEFAULT_VALUES.isHappyWanPrimeSelected
   };
 };

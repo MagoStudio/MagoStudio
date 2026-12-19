@@ -1,3 +1,4 @@
+import { TEXT_TO_VIDEO_PROJECT_TYPE } from "@domains/scriptProject/constants";
 import { getTrackAsset } from "@domains/track/utils/getTrackAsset";
 import { isVideoAssetReady } from "@domains/track/utils/isVideoAssetReady";
 import { LayerType } from "@schemas/layer";
@@ -18,9 +19,12 @@ export const useProjectShotFolders = (projectId: string | undefined) => {
   const shotFoldersAndShots = (() => {
     const folders = project?.settings?.shotFolders || [];
     const shots = project?.timelines ?? [];
+    const isTextToVideoProject = project?.type === TEXT_TO_VIDEO_PROJECT_TYPE;
 
     const readyShots = shots.filter(
-      (shot) => isShotReady(shot) && !isContainerShot(shot, project)
+      (shot) =>
+        (isTextToVideoProject || isShotReady(shot)) &&
+        !isContainerShot(shot, project)
     );
 
     const withRealShotNames = folders

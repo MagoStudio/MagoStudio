@@ -1,4 +1,4 @@
-import { SourceImage } from "@domains/renders/types";
+import { RenderSource } from "@domains/renders/types";
 import { useAddRender } from "@domains/renders/useAddRender";
 import { useHandleRenderSubmitError } from "@domains/renders/useHandleRenderSubmitError";
 import { useRenderDurationLimits } from "@domains/renders/useRenderDurationLimits";
@@ -6,6 +6,7 @@ import { useRenderImageDimensions } from "@domains/renders/useRenderImageDimensi
 import { NormalizedCropRect } from "@domains/renders/utils/cropRect";
 import { extractRenderErrorMessage } from "@domains/renders/utils/extractRenderErrorMessage";
 import { getMaskTrack } from "@domains/renders/utils/getMaskTrack";
+import { isSourceImage } from "@domains/renders/utils/isSourceImage";
 import {
   RenderTarget,
   validateRenderPayload
@@ -26,7 +27,7 @@ interface SubmitVideoRenderParams {
   layerId: string;
   renderSettings: VideoSettings;
   range: number[];
-  sources: SourceImage[];
+  sources: RenderSource[];
   model: VideoModelDefinition;
   inputTrackId: string;
   inputVideoWidth: number | undefined;
@@ -77,7 +78,7 @@ export const useSubmitVideoRender = () => {
     const payloadValidation = validateRenderPayload({
       model,
       renderSettingsValues: renderSettings,
-      sources,
+      sources: sources.filter(isSourceImage),
       fps,
       isUnlimitedModeActive,
       inputVideoWidth,

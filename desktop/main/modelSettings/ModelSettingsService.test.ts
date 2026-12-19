@@ -5,8 +5,10 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultModelPreferences } from "../../shared/defaultModelPreferences";
+import { QWEN38_GGUF_FILES } from "../../shared/localModelManifest";
 import { MINIMAX_H3_SPEEDUPS } from "../../shared/minimaxH3Speedups";
 import type { LibrarySettings } from "../librarySettings";
+import * as fileHash from "../localSetup/hashFile";
 
 const probe = vi.hoisted(() => vi.fn());
 const readLlamaCppPackageInstalled = vi.hoisted(() => vi.fn());
@@ -139,6 +141,7 @@ describe("ModelSettingsService", () => {
     );
   });
   afterEach(async () => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     await rm(directory, { recursive: true, force: true });
   });
@@ -346,6 +349,45 @@ describe("ModelSettingsService", () => {
       "custom.gguf"
     );
   });
+  it.each(["qwen38-27b-q3", "qwen38-27b-q5"] as const)(
+    "accepts both $0 hashes while recommending only the pinned download",
+    async (variant) => {
+      const current = QWEN38_GGUF_FILES[variant];
+      const filename = path.basename(current.targetPath);
+      await store.update(endpoint, () => ({
+        settings: {
+          models: { text: defaultModelPreferences(variant) },
+          memoryPolicy: "auto"
+        }
+      }));
+      const request = { model: "text", action: "hash", filename } as const;
+      const missing = await service.inspect(request);
+      expect(missing.components[0].recommendedFile).toMatchObject({
+        isInstalled: false,
+        setupDownloadName: filename,
+        sourceUrl: current.url
+      });
+      await writeFile(path.join(root, current.targetPath), "model");
+      const hash = vi.spyOn(fileHash, "hashFile");
+      for (const revision of [current.previousVersion, current]) {
+        hash.mockResolvedValueOnce(revision.sha256);
+        expect((await service.check(request)).status).toBe("success");
+        const [component] = (await service.inspect(request)).components;
+        const metadata = {
+          actualSha256: revision.sha256,
+          expectedSha256: revision.sha256,
+          sourceUrl: revision.url
+        };
+        expect(component).toMatchObject(metadata);
+        expect(
+          component.choices.find((choice) => choice.filename === filename)
+        ).toMatchObject(metadata);
+        expect(component.recommendedFile.sourceUrl).toBe(current.url);
+      }
+      hash.mockResolvedValueOnce("wrong");
+      expect((await service.check(request)).status).toBe("mismatch");
+    }
+  );
   it("does not accept a file hash as proof of tensor compatibility", async () => {
     await service.check({
       model: "text",

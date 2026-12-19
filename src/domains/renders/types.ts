@@ -9,7 +9,9 @@ export type SourceImageType =
   | "element_reference"
   | "element_frontal"
   | "motion_reference"
-  | "style_reference";
+  | "style_reference"
+  | "first_frame"
+  | "last_frame";
 
 export interface SourceImage {
   asset_id: string;
@@ -28,4 +30,17 @@ export interface SourceImage {
   source_video_dimensions?: [number, number];
 }
 
+export type SourceAudioType = "reference_audio";
+
+export interface SourceAudio {
+  asset_id: string;
+  type: SourceAudioType;
+}
+
+export type RenderSource = SourceImage | SourceAudio;
+
+export type RenderSourceType = SourceImageType | SourceAudioType;
+
 export const MAX_SOURCE_IMAGES = 64;
+
+export type { DraftRenderOptions } from "./api/fetchDraftRenderOptions";

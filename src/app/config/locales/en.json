@@ -424,6 +424,12 @@
     },
     "expand": {
       "label": "Expand sidebar"
+    },
+    "open_menu": {
+      "label": "Open menu"
+    },
+    "close_menu": {
+      "label": "Close menu"
     }
   },
   "project_types": {
@@ -552,6 +558,9 @@
       "simultaneous_note": {
         "label": "— max. 3 simultaneous"
       }
+    },
+    "monthly_credits": {
+      "label": "{{credits}} credits every month"
     }
   },
   "queue_panel": {
@@ -1557,17 +1566,17 @@
       "recommended_model_prefix": "Recommended model:",
       "preset_cinematic_illustrated": {
         "title": "Cinematic illustrated style",
-        "recommended_model": "GPT Image 2.6 Sunburst",
+        "recommended_model": "GPT Image 2.5 (free)",
         "prompt": "Cinematic illustrated style, gritty fantasy realism."
       },
       "preset_change_weather": {
         "title": "Change the weather",
-        "recommended_model": "GPT Image 2.6 Sunburst",
+        "recommended_model": "GPT Image 2.5 (free)",
         "prompt": "Change the weather to a snow scene, keep the composition of the original image"
       },
       "preset_clean_plate": {
         "title": "Make a clean plate",
-        "recommended_model": "GPT Image 2.6 Sunburst",
+        "recommended_model": "GPT Image 2.5 (free)",
         "prompt": "Make a clean plate"
       }
     },
@@ -1816,7 +1825,13 @@
     "frames_action": "Switch frames",
     "frames_key": "Arrows Left/Right",
     "compare_action": "Select and compare multiple tracks",
-    "compare_key": "{{modifierKey}}+Click on track"
+    "compare_key": "{{modifierKey}}+Click on track",
+    "free_price": {
+      "label": "Free"
+    },
+    "mock_zero_credits_override": {
+      "label": "Mock 0 credits"
+    }
   },
   "notifications": {
     "cloud_sign_in_failed": {
@@ -2367,6 +2382,9 @@
     },
     "upload_button_notification_audio_file_format": {
       "description": "We don't support this file format yet. You can use MP3, WAV, M4A, FLAC or OGG"
+    },
+    "image_model_unavailable": {
+      "description": "This image model is unavailable."
     }
   },
   "bulk_upload": {
@@ -3698,7 +3716,8 @@
       "source": {
         "library": "Choose from the library",
         "design": "Create",
-        "sample": "Upload a sample"
+        "sample": "Upload a sample",
+        "mine": "My voices"
       },
       "sample": {
         "label": "Voice samples",
@@ -3774,6 +3793,17 @@
           "ariaLabel": "Play voice {{number}}"
         },
         "request_failed": "The request failed. Try again."
+      },
+      "my_voices": {
+        "title": "My voices",
+        "designed_voice_subtitle": "Created from a description",
+        "cloned_voice_subtitle": "Cloned from samples",
+        "project_name_suffix": "- {{projectName}}",
+        "play_preview_button": {
+          "ariaLabel": "Play {{name}}'s voice"
+        },
+        "no_voices": "No voices yet. Voices you create or clone in any project appear here.",
+        "voices_unavailable": "Your voices could not be loaded. Try again later."
       }
     },
     "generate_asset_version_button": {
@@ -4024,6 +4054,84 @@
     },
     "regenerate_scene_voices_button": {
       "label": "Regenerate voices"
+    },
+    "preview_shots_button": {
+      "label": "Preview in 480p",
+      "free_badge": "Free",
+      "only_voices_changed": "Only the voices changed, so there is no new video to preview.",
+      "voice_only_scenes_skipped": "Scenes that only need new voices are left out of the preview.",
+      "scene_outside_preview_length": "Previews render scenes of {{minSeconds}} to {{maxSeconds}} seconds. Change this scene's length to preview it.",
+      "no_scene_inside_preview_length": "Previews render scenes of {{minSeconds}} to {{maxSeconds}} seconds. No changed scene fits.",
+      "scenes_outside_preview_length": "Scenes shorter than {{minSeconds}} or longer than {{maxSeconds}} seconds are left out of the preview."
+    },
+    "changed_sound": {
+      "label": "the sound"
+    },
+    "changed_storyboard": {
+      "label": "the storyboard"
+    },
+    "wide_environment_toggle": {
+      "cloud_label": "Wide environment (Seedream 5 Pro, {{credits}} credits per image)",
+      "label": "Wide environment"
+    },
+    "wide_environment_save_failed": {
+      "label": "The Wide environment setting was not saved."
+    },
+    "sheet_render_model_gpt_image_2_5_azure_t2i": {
+      "label": "GPT Image 2.5 (free)"
+    },
+    "version_preview": {
+      "label": "Preview"
+    },
+    "shot_render_engine_runmux_seedance_2_5_fl2v": {
+      "label": "Seedance 2.5 · First/Last frame"
+    },
+    "shot_render_engine_runmux_seedance_2_5_flash_fl2v": {
+      "label": "Seedance 2.5 Flash · First/Last frame"
+    },
+    "shot_render_engine_happy_wan": {
+      "label": "HappyWan"
+    },
+    "happy_wan_quality_input": {
+      "label": "Quality",
+      "high_option": {
+        "label": "High"
+      },
+      "ultra_option": {
+        "label": "Ultra"
+      }
+    },
+    "shot_render_paused_for_credits": {
+      "label": "Paused · out of credits"
+    },
+    "shot_render_paused": {
+      "label": "Paused"
+    },
+    "version_paused": {
+      "label": "Paused"
+    },
+    "cancel_paused_shot_button": {
+      "label": "Cancel"
+    },
+    "cancel_paused_shot_confirmation": {
+      "description_one": "Cancel this paused render? This can't be undone.",
+      "description_other": "Cancel the paused render of {{count}} Scenes? This can't be undone."
+    },
+    "cancel_paused_shot_confirmation_keep_button": {
+      "label": "Keep it"
+    },
+    "cancel_paused_shot_confirmation_submit_button": {
+      "label": "Cancel render"
+    },
+    "cancel_paused_shot_run_no_longer_paused": {
+      "description": "This render is no longer paused, so it wasn't cancelled. Cancel it from Bulk rendering if you still want to stop it."
+    },
+    "resume_paused_shot_button": {
+      "label_one": "Resume",
+      "label_other": "Resume {{count}} Scenes"
+    },
+    "resume_paused_shot_engine_unavailable": {
+      "description": "Rendering is unavailable right now. Try again in a few minutes."
     }
   },
   "bulk_rendering": {
@@ -4470,7 +4578,7 @@
       "description": "Mago engine works great to stylize or transform any videos. You need to stylize/transform a frame that will be used as reference for the clip.\n\nMago character engine is best for character replacement where lip-sync and face expression are essential.\n\nDreamlike engine is an old-school engine, fit for more artistic renders."
     },
     "upscale_engine": {
-      "description": "Upscaler stays true to the source — no added detail, no reinterpretation.\n\nCreative Upscaler generates new detail. Useful when Upscaler isn't enough.\n\nMago SDR-to-HDR expands brightness and color range for HDR displays, without changing resolution or detail."
+      "description": "Upscaler stays true to the source — no added detail, no reinterpretation.\n\nCreative Upscaler generates new detail. Useful when Upscaler isn't enough.\n\nTopaz Upscaler gives a sharp, faithful upscale by Topaz, up to 4K.\n\nMago SDR-to-HDR expands brightness and color range for HDR displays, without changing resolution or detail."
     },
     "style_reference": {
       "label": "Style reference",
@@ -4746,7 +4854,7 @@
       "description": "Simultaneous image renders"
     },
     "buy_credits_to_generate_renders": {
-      "description": "Buy credits to generate renders"
+      "description": "Buy credits to generate"
     },
     "monthly_credits": {
       "description": "Monthly Credits"
@@ -4905,6 +5013,10 @@
       "images_one": "{{formattedCount}} image",
       "images_other": "{{formattedCount}} images",
       "price_per_second": "{{currency}}{{price}} per second"
+    },
+    "free_script_preview": {
+      "description": "Free video previews",
+      "tooltip": "Unlimited previews of your scenes on the lowest video settings"
     }
   },
   "modals": {
@@ -5047,6 +5159,11 @@
     "gpt_image_2_6": {
       "prompt": {
         "tooltip": "Describe the edit you want to apply. Always renders at high quality with high reasoning."
+      }
+    },
+    "gpt_image_2_5_azure": {
+      "prompt": {
+        "tooltip": "Describe the edit you want to apply. This model generates one image at a time."
       }
     }
   },
@@ -6219,7 +6336,11 @@
     "prompt": {
       "label": "Prompt",
       "placeholder": "Describe the shot: subject, action, camera, light.",
-      "default_value": "a serene, ethereal underwater portrait. Depict the woman floating weightlessly in crystal-clear, sunlit turquoise water, wearing a flowing, floor-length pink satin gown drifting around the woman. Surround the woman with floating pink, purple, and white roses scattered underwater and across the surface, maintaining a peaceful, joyful expression on the woman's face as bright sunbeams filter through the water."
+      "default_value": "a serene, ethereal underwater portrait. Depict the woman floating weightlessly in crystal-clear, sunlit turquoise water, wearing a flowing, floor-length pink satin gown drifting around the woman. Surround the woman with floating pink, purple, and white roses scattered underwater and across the surface, maintaining a peaceful, joyful expression on the woman's face as bright sunbeams filter through the water.",
+      "first_last_frame": {
+        "placeholder": "Describe the motion from the first frame to the last frame. Say what stays the same.",
+        "tooltip": "Don't use @Image tags: your images are the first and last frame.\nDescribe the motion from the first frame to the last frame.\nSay what stays the same (camera, background, lighting). Add \"One continuous shot.\" if you don't want a cut.\nGive the action enough time. For a big change, adjust the images or the duration."
+      }
     },
     "resolution": {
       "label": "Resolution"
@@ -6228,7 +6349,8 @@
       "label": "Duration",
       "option": {
         "label": "{{seconds}} s"
-      }
+      },
+      "unit": "s"
     },
     "aspect_ratio": {
       "label": "Aspect ratio"
@@ -6239,7 +6361,8 @@
       "tag_without_image": "Please add @Image{{slot}} or remove it from your prompt",
       "image_without_tag": "Add @Image{{slot}} to your prompt or remove the image",
       "label": "Reference (up to {{maxReferenceImageCount}} images)",
-      "tooltip": "Scenery, style or atmosphere references"
+      "tooltip": "Scenery, style or atmosphere references",
+      "too_many_images": "This model takes at most {{maxReferenceImageCount}} reference images. Remove {{excessReferenceImageCount}} to generate."
     },
     "generate": {
       "label": "Generate",
@@ -6259,6 +6382,77 @@
     },
     "empty_state": {
       "description": "Describe your shot and press Generate. Your video shows up here."
+    },
+    "new_shot": {
+      "label": "New shot",
+      "default_name": "Shot {{number}}",
+      "failed": "The new shot could not be created. Try again."
+    },
+    "reference_audio": {
+      "reference_label": "Reference (up to {{maxReferenceImageCount}} images and {{maxReferenceAudioClipCount}} audio clips)",
+      "reference_tooltip": "Scenery, style or atmosphere images, and audio clips the video follows: a song, a line of dialogue or a sound effect",
+      "list_label": "Audio clips",
+      "tag_label": "Audio {{slot}}",
+      "status": {
+        "uploading": "Uploading…",
+        "preparing": "Preparing…",
+        "ready": "{{seconds}} s",
+        "failed": "This clip couldn't be used. Remove it and upload it again."
+      },
+      "play_button": {
+        "ariaLabel": "Play {{fileName}}"
+      },
+      "stop_button": {
+        "ariaLabel": "Stop {{fileName}}"
+      },
+      "remove_button": {
+        "ariaLabel": "Remove {{fileName}}"
+      },
+      "total": "{{totalSeconds}} s of {{maxTotalSeconds}} s of audio",
+      "total_too_long": "The audio clips add up to {{totalSeconds}} s. This model takes at most {{maxTotalSeconds}} s. Use fewer or shorter clips.",
+      "total_will_be_trimmed": "The audio clips add up to {{totalSeconds}} s. They will be trimmed to fit {{maxTotalSeconds}} s.",
+      "clip_limit_reached": "This model takes at most {{maxReferenceAudioClipCount}} audio clips.",
+      "upload_failed": "{{fileName}} couldn't be uploaded.",
+      "tag_out_of_range": "Use @Audio1 through @Audio{{maxReferenceAudioClipCount}} instead of @Audio{{slot}}",
+      "tag_without_clip": "Please add @Audio{{slot}} or remove it from your prompt",
+      "clip_without_tag": "Add @Audio{{slot}} to your prompt or remove the audio clip"
+    },
+    "frames": {
+      "first_frame": {
+        "required": "Add a first frame to generate this video.",
+        "label": "First frame",
+        "tooltip": "The image the video starts from"
+      },
+      "last_frame": {
+        "label": "Last frame (optional)",
+        "tooltip": "The image the video ends on. Leave empty to animate the first frame."
+      }
+    },
+    "draft": {
+      "label": "Draft",
+      "unavailable": "Draft availability could not be confirmed. To generate at the regular price, turn Draft off.",
+      "tooltip": "Generate a cheaper 480p preview first. If you like it, finalize it in full resolution from the same settings."
+    },
+    "finalize_draft": {
+      "button": {
+        "label": "Finalize",
+        "ariaLabel": "Finalize the draft {{trackName}}"
+      },
+      "title": "Finalize draft",
+      "description": "Render this draft again in full resolution, from the same prompt and references. The draft stays playable.",
+      "resolution": {
+        "label": "Final resolution"
+      },
+      "confirm": {
+        "label": "Finalize"
+      },
+      "track_name": "Final {{draftTrackName}}",
+      "error": {
+        "options": "Could not load final resolutions. Try again.",
+        "expired": "This draft has expired. Generate a new draft to finalize it.",
+        "safety_mismatch": "This draft was made with a different Safety setting. Generate a new draft with your current Safety setting.",
+        "unavailable": "This draft can't be finalized right now."
+      }
     }
   },
   "image_project": {
@@ -6320,6 +6514,839 @@
     "empty_state": {
       "title": "No images yet",
       "guidance": "Write a prompt to generate an image, or add an image to edit. Try one of these examples:"
+    }
+  },
+  "image_upload_slot": {
+    "ariaLabel": "{{label}} {{number}}"
+  },
+  "social_media_creator": {
+    "script": {
+      "title": {
+        "label": "Script"
+      }
+    },
+    "renderSettings": {
+      "ariaLabel": "Render settings",
+      "renderAspect": "Render aspect",
+      "renderResolution": "Render resolution",
+      "crop": "Crop",
+      "finalResolution": "Final resolution",
+      "noCrop": "No crop",
+      "noUpscale": "No upscale"
+    },
+    "promptOverrides": {
+      "heading": "Prompts",
+      "prompts": {
+        "chat": "Chat",
+        "story": "Story",
+        "casting": "Casting"
+      },
+      "isDefault": "Default",
+      "isEdited": "Edited",
+      "edit": "Edit",
+      "loadFailed": "The default prompts could not load.",
+      "editorTitle": "{{prompt}} prompt",
+      "restoreDefault": "Restore default",
+      "cancel": "Cancel",
+      "save": "Save",
+      "placeholdersHeading": "Keep these placeholders. The app fills them on every chat turn:",
+      "placeholders": {
+        "storyRules": "the rules for the story's current stage (not filmed yet, being cast, or cast)",
+        "state": "the short as it stands: its scenes, its cast and any attached images"
+      },
+      "placeholderMeaning": "— {{meaning}}",
+      "missingPlaceholders": "The prompt must keep {{placeholders}}.",
+      "emptyPrompt": "The prompt cannot be empty.",
+      "storyPromptNote": "An edited story prompt writes the script in one call. A pasted script then takes several minutes longer than with the default.",
+      "discardWarning": "Closing loses the changes you made to this prompt. This can't be undone.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard"
+    },
+    "title": {
+      "label": "Mago Stories"
+    },
+    "home_card": {
+      "description": "All you need is an idea. We will do the rest."
+    },
+    "generateOnboarding": {
+      "label": "Press Generate to see the result."
+    },
+    "viewOnly": {
+      "scriptEmpty": {
+        "label": "The agent writes your script here."
+      },
+      "sceneTitle": {
+        "label": "Scene {{sceneNumber}}"
+      },
+      "sceneNotCast": {
+        "label": "The agent builds this scene after the assets."
+      },
+      "visualStyleEmpty": {
+        "label": "The agent sets the visual style with the mood board."
+      }
+    },
+    "newProject": {
+      "label": "New project"
+    },
+    "mobile": {
+      "backToProjects": {
+        "label": "Back to projects"
+      },
+      "backToHome": {
+        "label": "Back to home"
+      }
+    },
+    "assetImageViewer": {
+      "open": {
+        "ariaLabel": "Open {{name}} in full size"
+      },
+      "close": {
+        "ariaLabel": "Close the image"
+      },
+      "download": {
+        "ariaLabel": "Download the image"
+      },
+      "previous": {
+        "ariaLabel": "Previous image"
+      },
+      "next": {
+        "ariaLabel": "Next image"
+      }
+    },
+    "videoPlayer": {
+      "close": {
+        "ariaLabel": "Close the video"
+      },
+      "download": {
+        "ariaLabel": "Download the video"
+      },
+      "saveVideo": {
+        "ariaLabel": "Save the video"
+      },
+      "madeIn": "Made in {{time}}"
+    },
+    "trends": {
+      "label": "No idea yet? Start from a trend.",
+      "titles": {
+        "first": "Historical figures as influencers",
+        "second": "Harry Potter romance manga at Christmas",
+        "third": "Fruit and vegetable soap opera"
+      },
+      "prompts": {
+        "first": "Make a video in the trend Historical figures as influencers: a famous historical figure films a get-ready-with-me vlog, talking straight to a phone camera like a modern influencer, with bold captions and quick cuts.",
+        "second": "Make a video in the trend romance manga Christmas time: two young wizards at a magic boarding school fall for each other at Christmas, in romance manga style, with shy glances, blushing faces, candlelight, snow outside the windows, festive decorations and bold captions.",
+        "third": "Make a video in the trend Comedy: fruit and vegetable soap operas: fruit and vegetable characters with faces play an overdramatic soap-opera scene in a kitchen, with gasps, slow zooms and melodramatic lines."
+      }
+    },
+    "genreQuestion": {
+      "label": "Which genre fits your story?",
+      "question": "Genre",
+      "chooseForMe": "Choose for me",
+      "ownGenreOption": "Type your genre idea",
+      "ownGenrePlaceholder": "Type a genre, for example cozy horror",
+      "genres": {
+        "historicalEpic": "Historical epic",
+        "whimsicalAnimation": "Whimsical animation",
+        "inkLegend": "Ink-painting legend"
+      }
+    },
+    "lengthQuestion": {
+      "question": "Length",
+      "options": {
+        "fifteenSeconds": "15 seconds",
+        "thirtySeconds": "30 seconds",
+        "sixtySeconds": "60 seconds"
+      }
+    },
+    "agentActivity": {
+      "thinking": "Thinking",
+      "writingStory": "Writing the story",
+      "writingScript": "Writing a script",
+      "castingScript": "Casting the script for free",
+      "workingOutPrice": "Working out the price",
+      "connectingAssetsToScenes": "Connecting the assets to the scenes",
+      "workingOnVideo": "Working on your video",
+      "creatingMoodBoard": "Setting the visual style",
+      "creatingAssets": "Creating the characters and places",
+      "generatingVideo": "Generating the video",
+      "combiningScenes": "Combining the scenes into one video",
+      "upscalingVideo": "Upscaling the video",
+      "lostServerConnection": "Lost the connection to the server for a moment"
+    },
+    "manual": {
+      "mode": {
+        "ariaLabel": "How I make your video",
+        "manual": {
+          "label": "Manually",
+          "description": "Approve every step"
+        },
+        "auto": {
+          "label": "Auto-approve",
+          "description": "3 stops: story, script, images"
+        }
+      },
+      "gateQuestion": {
+        "story": "Happy with this story?",
+        "script": "Happy with this script?",
+        "assets": "Happy with these pictures?"
+      },
+      "changeSuggestion": "Or type anything you want to change in the field below. For example:",
+      "goAhead": {
+        "story": "Write the script and draw the characters and places",
+        "script": "Draw the characters and places",
+        "assets": "Make the video"
+      },
+      "goAheadWithCredits_one": "{{goAhead}} · {{credits}} credit",
+      "goAheadWithCredits_other": "{{goAhead}} · {{credits}} credits",
+      "changePlaceholder": "Type anything you want to change",
+      "examples": {
+        "someone": "the main character",
+        "story": [
+          "Change the location",
+          "Change the characters",
+          "Make it funnier"
+        ],
+        "script": [
+          "Shorten scene 2",
+          "Change what {{character}} says",
+          "Add a character"
+        ],
+        "assets": [
+          "Make {{character}} look different",
+          "Use my photo for a character",
+          "Make it look like anime"
+        ]
+      },
+      "aboutCredits": "About {{count}} credits",
+      "continueFailed": "I couldn't go on to the next step. Try again in a moment.",
+      "story": {
+        "heading": "Here's the story.",
+        "length": "{{seconds}} s"
+      },
+      "script": {
+        "cardSubtitle": "Script · {{seconds}} s",
+        "cardSubtitleNoLength": "Script",
+        "open": "Open",
+        "readable": "Readable",
+        "fullScript": "Full script",
+        "camera": "Camera",
+        "copy": "Copy script",
+        "copied": "Script copied",
+        "close": "Close",
+        "whoAndWhere": "Who and where",
+        "style": "Style",
+        "showStyle": "Show all {{count}} lines",
+        "sceneHeading": "{{number}} · {{place}}, {{timeOfDay}}",
+        "sceneLength": "{{count}} shots",
+        "shotTime": "{{start}}–{{end}} s",
+        "quotedLine": "“{{line}}”"
+      },
+      "images": {
+        "heading": "How I'll use your images",
+        "question": "How should I use this image?",
+        "questionCounter": "{{number}} of {{total}}",
+        "writeInstructions": "I'll write my own instructions",
+        "change": "Change",
+        "changeFailed": "I couldn't change what that image is for.",
+        "job": {
+          "use_as_is": "Use as is",
+          "draw_from": "Draw from it",
+          "style": "Style for the whole video",
+          "idea_only": "Idea only"
+        },
+        "jobHint": {
+          "use_as_is": "This exact picture, never redrawn",
+          "draw_from": "Redrawn in the video's style",
+          "style": "The look of every picture",
+          "idea_only": "Shapes the story, never shown"
+        },
+        "forSubject": "{{job}} → {{subject}}"
+      },
+      "changeCard": {
+        "drawing": "Drawing…",
+        "updated": "Updated",
+        "failed": "This one failed",
+        "queued": "After the current version",
+        "kept": "Yours",
+        "before": "Before",
+        "after": "New",
+        "scene": "Scene {{number}}"
+      },
+      "microphone": {
+        "speak": "Speak",
+        "stop": "Stop",
+        "listening": "Listening…",
+        "problem": {
+          "microphoneNotAllowed": "I can't use your microphone. Allow it for this site in the browser's address bar, then try again.",
+          "nothingHeard": "I didn't hear anything. Try again a little closer to the microphone.",
+          "noConnection": "Speech to text needs a connection the first time, while it downloads. Try again in a moment.",
+          "failed": "Speech to text stopped. Try again, or type your message."
+        }
+      }
+    },
+    "shorts": {
+      "approveSceneRender": {
+        "label_one": "Your scene is ready to render. Generate the video?",
+        "label_other": "Your {{count}} scenes are ready to render. Generate the video?"
+      },
+      "notEnoughCreditsToGenerate": {
+        "label_one": "I'm ready to render your scene, but you don't have enough credits to generate.",
+        "label_other": "I'm ready to render your {{count}} scenes, but you don't have enough credits to generate."
+      },
+      "runFailed": {
+        "label": "I couldn't finish your video. {{reason}}"
+      },
+      "runPaused": {
+        "label": "Your video is paused. {{reason}}"
+      },
+      "startFailed": {
+        "label": "I couldn't start your video. Please try again."
+      },
+      "tryAgainMessage": "Try again",
+      "serverUnreachable": {
+        "label": "I can't reach the server right now, so I can't show how your video is doing. I'll keep trying.",
+        "reconnect": "Reconnect"
+      },
+      "zeroCredits": "You have 0 credits.",
+      "addCredits": "Add credits",
+      "choiceCard": {
+        "label": "Choose an answer",
+        "typedAnswerPlaceholder": "Type your answer here",
+        "writeOwnAnswer": "I'll write my own answer"
+      },
+      "changeTooBig": {
+        "label": "Sorry, these changes are too big for this project. Create a new project?",
+        "newProject": "New project",
+        "newProjectChangeLine": "The change I want: {{change}}",
+        "newProjectEarlierChangesHeading": "Changes I asked for before:"
+      }
+    },
+    "timedStatusLines": {
+      "writingScript": {
+        "adjustingGenre": "Adjusting the genre",
+        "writingScript": "Writing a script"
+      },
+      "castingScript": {
+        "castingForFree": "Casting the script for free",
+        "creatingCharacters": "Creating the characters",
+        "creatingLocations": "Creating the locations",
+        "creatingProps": "Creating the props",
+        "creatingShots": "Creating the shots: camera framing and cuts"
+      },
+      "generatingVideo": {
+        "fineTuningPrompts": "Fine-tuning the video prompts",
+        "checkingConsistency": "Checking the consistency",
+        "checkingLighting": "Checking the lighting",
+        "generatingVideo": "Generating the video",
+        "stillGeneratingVideo": "Drinking coffee. Just kidding, still generating your video"
+      }
+    },
+    "videoWait": {
+      "scenesReady_one": "{{readyCount}} of {{count}} scene ready · {{timeLabel}}",
+      "scenesReady_other": "{{readyCount}} of {{count}} scenes ready · {{timeLabel}}",
+      "allScenesReady_one": "Your scene is ready.",
+      "allScenesReady_other": "All {{count}} scenes ready.",
+      "sceneLabel": "Scene {{sceneNumber}}",
+      "minutesLeft": "About {{count}} min left",
+      "underAMinute": "Less than a minute left",
+      "overPrediction": "Taking longer than usual",
+      "canLeave": "You can close this tab. Your video keeps rendering and will be here when you come back.",
+      "readyTabTitle": "🟢 Your video is ready | Mago.studio"
+    },
+    "agentSteps": {
+      "scriptCheck": {
+        "label": "Please check the script, then press Done.",
+        "doneMessage": "Done: I checked the script."
+      },
+      "moodBoardVisualStyle": {
+        "label": "I'll set the visual style of your video. Go ahead?"
+      },
+      "moodBoardCheck": {
+        "label": "Do you like the mood board? Check it, then continue to the assets.",
+        "doneMessage": "I checked the mood board. Continue to the assets."
+      },
+      "assetsCredits": {
+        "label_one": "Creating {{count}} asset image costs {{credits}} credits. Go ahead?",
+        "label_other": "Creating {{count}} asset images costs {{credits}} credits. Go ahead?"
+      },
+      "episodeName": "Episode {{episodeNumber}}",
+      "newPageMessage": "I added a new page, {{pageName}}. Let's make the next video there.",
+      "wholeProject": {
+        "projectPriceLabel": "Your video costs {{credits}} credits.",
+        "changedShotsPriceLabel_one": "I changed {{count}} scene. The new video costs {{credits}} credits.",
+        "changedShotsPriceLabel_other": "I changed {{count}} scenes. The new video costs {{credits}} credits.",
+        "label": "The whole project costs {{credits}} credits: the mood board {{moodBoardCredits}}, the asset images {{assetImagesCredits}}, and the 480p video preview {{videoCredits}}. The final video in full quality will cost {{finalVideoCredits}} credits more. Shall I generate it?"
+      },
+      "spending": {
+        "assets": "Spending {{credits}} credits on {{count}} images of characters and places.",
+        "generate": "Spending {{credits}} credits to generate the video.",
+        "freePreview": "Generating the free 480p video preview."
+      },
+      "assetsFailed": {
+        "label": "I couldn't create the images of your characters and places. What would you like to do?",
+        "notEnoughCreditsLabel": "I couldn't create the images of your characters and places. You may not have enough credits: you have {{availableCredits}}, and the images need {{credits}}.",
+        "editMessage": "The assets failed to generate. I'll edit them myself."
+      },
+      "assetsCheck": {
+        "label": "The assets are ready. Please check them.",
+        "doneMessage": "Done: I checked the assets."
+      },
+      "scenesCheck": {
+        "label": "The scenes are on the canvas. Please check them.",
+        "doneMessage": "Done: I checked the scenes."
+      },
+      "generateCredits": {
+        "label": "Generating the video costs {{credits}} credits. Go ahead?"
+      },
+      "download": {
+        "label": "Your video is ready. Want to download it?",
+        "editLabel": "Change something",
+        "changeQuestion": "What do you want to change? I can change one scene, a character or an environment."
+      },
+      "priceLoading": {
+        "label": "Checking the price…"
+      },
+      "priceFailed": {
+        "label": "I couldn't work out the price of your video."
+      },
+      "newScriptNotAvailable": {
+        "label": "I can't make a new script for this video yet, so a next episode, a new idea or a new character isn't possible here. You can still ask me to change its scenes."
+      },
+      "notNowMessage": "Not now: I don't want to spend credits on this yet.",
+      "actions": {
+        "goAhead": "Go ahead",
+        "notNow": "Not now",
+        "done": "Done",
+        "continueToAssets": "Continue to assets",
+        "tryAgain": "Try again",
+        "generateWholeProject": "Generate the whole project",
+        "generate": "Generate",
+        "generateWithCredits": "Generate · {{credits}} credits",
+        "editAssets": "Edit them myself",
+        "checkCredits": "Check my credits",
+        "download": "Download",
+        "saveVideo": "Save video",
+        "upscale": "Upscale to {{resolution}}"
+      }
+    },
+    "visualStyle": {
+      "showExamples": {
+        "label": "Show me examples",
+        "message": "Show me examples of this visual style on the mood board: {{visualStyle}}"
+      },
+      "goToAssets": {
+        "label": "Go straight to asset creation",
+        "message": "Go straight to asset creation."
+      }
+    },
+    "downloadFailed": {
+      "description": "The video didn't download. Please try again."
+    },
+    "projectFailed": {
+      "label": "Mago Stories couldn't start. Reload the page in a moment. If it keeps happening, wait a few minutes: too many requests may have been sent."
+    },
+    "viewMode": {
+      "ariaLabel": "Canvas, list or timeline",
+      "canvas": {
+        "label": "Canvas"
+      },
+      "list": {
+        "label": "List"
+      },
+      "timeline": {
+        "label": "Timeline"
+      }
+    },
+    "canvasTool": {
+      "select": {
+        "label": "Select"
+      },
+      "pan": {
+        "label": "Move around the canvas"
+      },
+      "addSceneCard": {
+        "label": "Add scene card"
+      }
+    },
+    "pages": {
+      "title": {
+        "label": "Pages"
+      },
+      "railTitle": {
+        "label": "Pages and Assets"
+      },
+      "add": {
+        "label": "Add page"
+      },
+      "collapse": {
+        "label": "Collapse pages"
+      },
+      "expand": {
+        "label": "Expand pages"
+      }
+    },
+    "settingsPanel": {
+      "title": {
+        "label": "Image to video"
+      },
+      "collapse": {
+        "label": "Collapse settings"
+      },
+      "expand": {
+        "label": "Expand settings"
+      }
+    },
+    "onboardingSticker": {
+      "title": {
+        "label": "Get started in 4 steps:"
+      },
+      "moodBoard": {
+        "title": {
+          "label": "Step 1: Mood board"
+        },
+        "body": {
+          "label": "Upload up to 10 images to define the visual style of your project."
+        }
+      },
+      "characters": {
+        "title": {
+          "label": "Step 2: Characters"
+        },
+        "body": {
+          "label": "Describe your characters in text. We'll generate reference images to keep them consistent across episodes."
+        }
+      },
+      "socialMediaCreator": {
+        "title": {
+          "label": "Step 3: Image to video"
+        },
+        "body": {
+          "label": "Add your script. Use the same character names as in Step 2 so our AI can automatically match them and break your script into scenes."
+        }
+      },
+      "videoGeneration": {
+        "title": {
+          "label": "Step 4: Video generation"
+        },
+        "body": {
+          "label": "For each shot in your script, we'll generate the first and last frame, then create a video from them."
+        }
+      }
+    },
+    "moodBoard": {
+      "title": {
+        "label": "Mood board"
+      },
+      "note": {
+        "label": "Drop up to ten images here to define the mood and colors."
+      },
+      "inviteToAdd": {
+        "label": "Hey, please add images to your Mood Board page."
+      }
+    },
+    "characterLibrary": {
+      "title": {
+        "label": "Assets"
+      },
+      "inviteToDescribe": {
+        "label": "Hey, please send me as detailed a description of your character as you can."
+      }
+    },
+    "assets": {
+      "title": {
+        "label": "Project context"
+      }
+    },
+    "videoList": {
+      "emptyState": {
+        "label": "Your generated videos will be listed here."
+      }
+    },
+    "timeline": {
+      "emptyState": {
+        "label": "Your generated videos will line up here."
+      },
+      "emptyPreview": {
+        "label": "Press Generate to see the result."
+      }
+    },
+    "deleteVideo": {
+      "title": {
+        "label": "Delete this video?",
+        "label_other": "Delete these {{count}} videos?"
+      },
+      "body": {
+        "label": "{{names}} will be deleted from the project. This cannot be undone, and the credits it cost are not returned.",
+        "label_other": "{{names}} will be deleted from the project. This cannot be undone, and the credits they cost are not returned."
+      }
+    },
+    "batch": {
+      "greeting": {
+        "label": "What's your video idea? Tell me, and I'll make the rest."
+      },
+      "addReference": {
+        "label": "Add reference"
+      },
+      "removeImage": {
+        "label": "Remove image"
+      },
+      "attachedImage": {
+        "label": "Attached image"
+      },
+      "attachedImageUnavailable": {
+        "label": "This image can't be shown"
+      },
+      "imagesSentNote_one": "(1 image attached)",
+      "imagesSentNote_other": "({{count}} images attached)",
+      "inputPlaceholder": {
+        "label": "Describe your idea or a change"
+      },
+      "send": {
+        "label": "Send"
+      },
+      "firstFrame": {
+        "label": "First frame"
+      },
+      "lastFrame": {
+        "label": "Last frame"
+      },
+      "clipPromptPlaceholder": {
+        "label": "Write prompt"
+      },
+      "socialMediaCreator": {
+        "label": "Image to video"
+      },
+      "createImageToVideo": {
+        "label": "Create image to video"
+      },
+      "comingSoon": {
+        "label": "Coming soon"
+      },
+      "uploadingFrames": {
+        "label": "Uploading frames…"
+      },
+      "uploadingImage": {
+        "label": "Uploading…"
+      },
+      "generatingImage": {
+        "label": "Generating…"
+      },
+      "thinking": {
+        "label": "Thinking…"
+      },
+      "generateCharacter": {
+        "label": "Generate character"
+      },
+      "createMoodBoard": {
+        "label": "Create Mood Board"
+      },
+      "characterBuilt": {
+        "label": "Created {{name}} with {{count}} views on the canvas."
+      },
+      "characterFailed": {
+        "label": "Couldn't create that character. Please try again."
+      },
+      "generatingScenes": {
+        "label": "Generating your scene…"
+      },
+      "generatingViews": {
+        "label": "{{completed}} of {{total}} images ready…"
+      },
+      "scenesAdded": {
+        "label": "Added {{count}} scene to the canvas."
+      },
+      "sceneFailed": {
+        "label": "Couldn't generate that scene. Please try again."
+      },
+      "attachFailed": {
+        "label": "Couldn't attach those frames. Please try again."
+      },
+      "failed": {
+        "label": "Couldn't reach the agent. Please try again."
+      },
+      "run": {
+        "label": "Generate Video"
+      },
+      "downloadVideos": {
+        "label": "Download {{count}} video as zip",
+        "label_other": "Download {{count}} videos as zip"
+      },
+      "socialMediaCreatorNeedsScript": {
+        "label": "Please send me your script."
+      },
+      "socialMediaCreatorBuilt": {
+        "label": "Built {{count}} clips from your script."
+      },
+      "socialMediaCreatorNextStep": {
+        "label": "Select the ones you want on the canvas, then press {{actionLabel}}."
+      },
+      "socialMediaCreatorFailed": {
+        "label": "Couldn't build those clips. Please try again."
+      },
+      "noClipSelected": {
+        "label": "Select a clip on the canvas first. To make some, press Create image to video and send me your script, and I will build one clip per scene with both frames already in place."
+      },
+      "promptsWritten": {
+        "label": "Wrote a prompt into {{count}} clips on the canvas."
+      },
+      "noRunnableClips": {
+        "label": "No clip is ready to render. Each one needs a first frame and a prompt. Drag an image onto an empty slot and write a prompt, or press Create image to video and send me your script to have both filled in for you."
+      },
+      "runStarted": {
+        "label": "Generating {{count}} clips for real. This spends credits."
+      },
+      "sceneFrameFailed": {
+        "label": "Scene {{sceneNumber}}: its frames could not be generated."
+      },
+      "insufficientCredits": {
+        "label": "You need credits or a subscription to generate a prompt."
+      }
+    },
+    "localStoryName": "Mago Story",
+    "localFeedback": {
+      "rephrase": "I couldn't apply that edit. Please rephrase it.",
+      "makingChanges": "Making your changes.",
+      "noApproval": "There is no approval waiting.",
+      "unattachedImage": "That image is not attached to this Story.",
+      "attachedOnly": "Only attached images can be used as references.",
+      "removedScene": "That Scene is no longer in the cut.",
+      "noLaterStage": "There is no later stage for this change.",
+      "sceneOrder": "The Scene order changed. Please send your edit again.",
+      "position": "That Scene position does not exist.",
+      "duplicate": "The cast already includes {{token}}.",
+      "unknownToken": "I couldn’t find {{token}} in the cast.",
+      "unlock": "Unlock that cast picture before redrawing it.",
+      "imageVersion": "That image version is unavailable.",
+      "castReference": "A new Scene needs at least one cast reference.",
+      "hiddenScene": "That hidden Scene is unavailable.",
+      "unavailable": "Scene {{scene}} is unavailable.",
+      "locked": "Scene {{scene}} is locked.",
+      "unknownMember": "Unknown cast member.",
+      "take": "That Scene take is unavailable.",
+      "lastScene": "Keep at least one Scene in the Story.",
+      "interrupted": "The app closed during this step. Resume when your models are ready."
+    },
+    "localEditsBeforeVideo": "Before the video is made · {{queued}}   |   Saved for later · {{remembered}}",
+    "localEdits": "Queued changes · {{queued}}   |   Saved for later · {{remembered}}",
+    "localModels": "Text · {{textModel}}   |   Images · {{imageModel}}   |   Local video · MiniMax H3",
+    "chooseStoryImages": "Set up Qwen Image or use GPT Image 2.5 for free. GPT sends image prompts and references to Mago Cloud.",
+    "useFreeStoryImages": "Use GPT Image 2.5 (free)",
+    "imageChoiceFailed": "Couldn’t switch image models. Try again.",
+    "cloudModels": "Mago Cloud"
+  },
+  "free_preview_paywall": {
+    "title": {
+      "label": "Unlock unlimited free video previews"
+    },
+    "subtitle": {
+      "label": "Subscribe to generate preview for free."
+    },
+    "per_month_billed_yearly": {
+      "label": "per month, billed yearly"
+    },
+    "current_plan": {
+      "label": "Current"
+    },
+    "free_script_preview_bold": {
+      "label": "Unlimited free video previews"
+    },
+    "free_script_preview_rest": {
+      "label": " of your scenes"
+    },
+    "free": {
+      "subtitle": {
+        "label": "No subscription"
+      },
+      "no_free_script_preview": {
+        "label": "No free video preview"
+      }
+    },
+    "basic": {
+      "name": {
+        "label": "Basic"
+      },
+      "subtitle": {
+        "label": "Try on the tool"
+      }
+    },
+    "monthly_credits": {
+      "label": "{{credits}} credits every month"
+    }
+  },
+  "mcp_connect": {
+    "menu_item": {
+      "label": "Connect an AI assistant (MCP)"
+    },
+    "title": {
+      "label": "Connect Mago to your AI assistant"
+    },
+    "intro": {
+      "label": "Let your AI assistant create image and video projects, generate images and render takes in your Mago account. Everything it makes shows up here."
+    },
+    "server_url": {
+      "label": "MCP server URL"
+    },
+    "copy_server_url": {
+      "label": "Copy MCP server URL"
+    },
+    "steps_title": {
+      "label": "How to connect"
+    },
+    "steps": {
+      "open_connectors": {
+        "label": "In your AI assistant, add a custom MCP server or connector."
+      },
+      "paste_url": {
+        "label": "Paste the MCP server URL above."
+      },
+      "sign_in": {
+        "label": "Sign in with your Mago account when asked, and allow access."
+      }
+    },
+    "account_note": {
+      "label": "You need a Mago account. Renders use your Mago credits."
+    },
+    "prompt_title": {
+      "label": "Try this prompt"
+    },
+    "prompt_hint": {
+      "label": "Paste it into your AI assistant once Mago is connected. Replace the parts in angle brackets."
+    },
+    "copy_prompt": {
+      "label": "Copy prompt"
+    },
+    "starter_prompt": {
+      "label": "Using the Mago connector, make me a 15-second video: <your idea>.\n1. Plan 3 shots of 5 seconds each, and list the characters and locations they need.\n2. Create an image project and generate one image per character and location. Show me each image. Edit it with generate_image and reference_image_ids until I approve it.\n3. Create a video project with one shot per scene. Render each shot with render_take, using the approved images as @Image1, @Image2 and so on in the prompt.\n4. Show me the credit quote before anything that costs credits. I approve up to <N> credits in total. Ask me before going over.\n5. When the takes finish, review them with get_frame_sheet, pin the best with select_take, and give me the editor link."
+    }
+  },
+  "image_model_picker": {
+    "nanobanana_pro": {
+      "label": "Nano Banana Pro"
+    },
+    "seedream_5_pro": {
+      "label": "Seedream 5.0 Pro"
+    },
+    "qwen": {
+      "label": "Qwen Image Edit +"
+    },
+    "nanobanana_2": {
+      "label": "Nanobanana 2"
+    },
+    "edit": {
+      "description": "Edit your image"
+    },
+    "edit_or_stylize": {
+      "description": "Edit or stylize your image"
+    }
+  },
+  "upscale": {
+    "unpriced": {
+      "description": "The price of this upscale can't be worked out yet, so it can't be sent. Wait for the video to finish loading, then try again."
+    }
+  },
+  "topaz_upscaler": {
+    "output_past_4k": {
+      "description": "This upscale factor makes the video bigger than 4K, which Topaz can't do. Pick a smaller factor."
     }
   }
 }

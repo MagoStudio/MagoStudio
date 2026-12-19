@@ -30,6 +30,7 @@ import {
   readConfiguredTextModelPath,
   recordModelFailure
 } from "../modelSettings/modelRuntimeHooks";
+import { TextGenerationError } from "../vlm/structuredText";
 
 const RUN_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 const SCRIPT_POLL_INTERVAL_MS = 2000;
@@ -589,10 +590,11 @@ export class ComfyScriptProjectClient {
     const outputs = await this.submitAndWait(graph, isCancelled);
     const output = record(outputs["3"]);
     const text = findString(output);
-    if (!text) throw new Error("Qwen3.8 completed without text output");
+    if (!text)
+      throw new TextGenerationError("Qwen3.8 completed without text output");
     if (text.trimStart().startsWith("❌")) {
       await recordModelFailure(this.endpoint, text.trim(), graph);
-      throw new Error(text.trim());
+      throw new TextGenerationError(text.trim());
     }
     return text;
   }
@@ -920,7 +922,10 @@ export class ComfyScriptProjectClient {
     }
     if (outcome.kind === "timedOut") {
       this.comfy.forgetPrompt(promptId);
-      throw new Error("ComfyUI did not finish the local script job in time");
+      throw new DOMException(
+        "ComfyUI did not finish the local script job in time",
+        "TimeoutError"
+      );
     }
     return outcome.outputs;
   }

@@ -4,10 +4,9 @@ import { useFilteredAndSortedTracks } from "@domains/track/useFilteredAndSortedT
 import { getTrackAssetData } from "@domains/track/utils/getTrackAssetData";
 import { getTrackDuration } from "@domains/track/utils/getTrackDuration";
 import { useFpsForShot } from "@domains/videoPlayer/useFpsForShot";
+import { useSeekShotTimelineToFrame } from "@domains/videoPlayer/useSeekShotTimelineToFrame";
 import { trackingWithProjectId } from "@hooks/tracking/trackingUtils";
-import { currentVideoFrameAtom, isPlayingAtom } from "@store/atoms";
 import { cn } from "@utils";
-import { useAtomValue, useSetAtom } from "jotai";
 
 import { useTimelineTrackWidthPx } from "../../hooks/useTimelineTrackWidthPx";
 
@@ -33,8 +32,7 @@ const notchHeight = 10;
 export const Ruler: React.FC<Props> = ({ disabled, height }) => {
   const selectedProjectId = useSelectedProjectId();
 
-  const isPlaying = useAtomValue(isPlayingAtom);
-  const setCurrentVideoFrame = useSetAtom(currentVideoFrameAtom);
+  const { seekShotTimelineToFrame } = useSeekShotTimelineToFrame();
 
   const shotMaxFrames = useShotMaxFrames();
   const timelineTrackWidthPx = useTimelineTrackWidthPx();
@@ -77,7 +75,6 @@ export const Ruler: React.FC<Props> = ({ disabled, height }) => {
       });
 
   const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (isPlaying) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const clickX = event.clientX - rect.left;
 
@@ -89,7 +86,7 @@ export const Ruler: React.FC<Props> = ({ disabled, height }) => {
       Math.min(clickedFrame, effectiveTimelineMaxFrames)
     );
 
-    setCurrentVideoFrame(frame);
+    seekShotTimelineToFrame(frame);
 
     trackingWithProjectId.timelineActions.timelineRuler(
       frame,

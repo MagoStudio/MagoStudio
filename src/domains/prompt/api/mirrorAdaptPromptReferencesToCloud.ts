@@ -1,33 +1,15 @@
 import { backendCloudApi } from "@domains/cloud/backendCloudApi";
 import {
-  CloudApi,
   ensureCloudImageAsset,
   ensureMirroredShot,
   MirrorProgress
 } from "@domains/cloud/mirrorService";
+import { resolveCloudProjectImage } from "@domains/cloud/resolveCloudProjectImage";
 import { resolveRenderContext } from "@domains/cloud/resolveRenderContext";
 
 import { getLocalDesktopApi } from "@/platform/localDesktop";
 
 import { MirroredAdaptPromptReference } from "../utils/adaptWithStaleCloudReferencesReplaced";
-
-const mirrorReferenceImages = (
-  api: CloudApi,
-  referenceImageAssetIds: string[],
-  cloudProjectId?: string,
-  onProgress?: MirrorProgress
-): Promise<MirroredAdaptPromptReference[]> =>
-  Promise.all(
-    referenceImageAssetIds.map(async (localAssetId) => ({
-      localAssetId,
-      cloudAssetId: await ensureCloudImageAsset(
-        api,
-        localAssetId,
-        cloudProjectId,
-        onProgress
-      )
-    }))
-  );
 
 export interface MirroredSourceVideoContext {
   localAssetId: string;
@@ -77,19 +59,35 @@ export const resolveMirroredSourceVideoContext = async ({
 
 export const mirrorAdaptPromptReferencesToCloud = async ({
   sourceVideoContext,
+  cloudProjectId,
   referenceImageAssetIds,
   onProgress
 }: {
   sourceVideoContext: MirroredSourceVideoContext | undefined;
+  cloudProjectId?: string;
   referenceImageAssetIds: string[];
   onProgress?: MirrorProgress;
 }): Promise<MirroredAdaptPromptReference[]> => {
   const api = backendCloudApi();
-  const referenceImages = await mirrorReferenceImages(
-    api,
-    referenceImageAssetIds,
-    sourceVideoContext?.cloudProjectId,
-    onProgress
+  const referenceImages = await Promise.all(
+    referenceImageAssetIds.map(async (localAssetId) => {
+      if (cloudProjectId)
+        return resolveCloudProjectImage(
+          api,
+          cloudProjectId,
+          localAssetId,
+          onProgress
+        );
+      return {
+        localAssetId,
+        cloudAssetId: await ensureCloudImageAsset(
+          api,
+          localAssetId,
+          sourceVideoContext?.cloudProjectId,
+          onProgress
+        )
+      };
+    })
   );
   if (!sourceVideoContext) return referenceImages;
   return [

@@ -5,6 +5,7 @@ import { IconActionButton } from "@components/IconActionButton";
 import { InlineEditableText } from "@components/InlineEditableText";
 import { MainButton } from "@components/MainButton";
 import { Text } from "@components/Text";
+import { useIsSelectedProjectATextToVideoProject } from "@domains/project/useIsSelectedProjectATextToVideoProject";
 import { useProject } from "@domains/project/useProject";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useUpdateProject } from "@domains/project/useUpdateProject";
@@ -18,6 +19,8 @@ import { useAddVideo } from "@hooks/useAddVideo";
 import { isShotsPanelOpenAtom } from "@store/atoms";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
+
+import { ShotsPanelNewShotButton } from "./ShotsPanelNewShotButton";
 
 export const ShotsPanel: React.FC = () => {
   const projectId = useSelectedProjectId();
@@ -42,6 +45,8 @@ export const ShotsPanel: React.FC = () => {
     hideBulkUploadPanel
   } = useProjectShotsToolbar(projectId);
   const { triggerAddVideo, addVideoFiles } = useAddVideo();
+  const isSelectedProjectATextToVideoProject =
+    useIsSelectedProjectATextToVideoProject();
 
   const { mutateAsync: updateProject } = useUpdateProject();
 
@@ -132,16 +137,20 @@ export const ShotsPanel: React.FC = () => {
               </>
             }
             primaryAction={
-              <MainButton
-                size="md"
-                startIcon={
-                  <Icon iconSet="16" iconName="upload" className="h-4 w-4" />
-                }
-                onPress={triggerAddVideo}
-                aria-label={t("actions.add_video.label")}
-              >
-                {t("actions.add.label")}
-              </MainButton>
+              isSelectedProjectATextToVideoProject ? (
+                <ShotsPanelNewShotButton />
+              ) : (
+                <MainButton
+                  size="md"
+                  startIcon={
+                    <Icon iconSet="16" iconName="upload" className="h-4 w-4" />
+                  }
+                  onPress={triggerAddVideo}
+                  aria-label={t("actions.add_video.label")}
+                >
+                  {t("actions.add.label")}
+                </MainButton>
+              )
             }
           />
         </div>
@@ -151,7 +160,9 @@ export const ShotsPanel: React.FC = () => {
               projectId={projectId}
               search={search}
               sortItems={sortItems}
-              onDropFiles={addVideoFiles}
+              onDropFiles={
+                isSelectedProjectATextToVideoProject ? undefined : addVideoFiles
+              }
               activeTimelineId={activeTimelineId}
             />
           </div>

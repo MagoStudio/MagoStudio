@@ -8,9 +8,10 @@ describe("getEngineFamily", () => {
     expect(getEngineFamily(VideoEngine.v1_0_0_mask)).toBe("mask");
   });
 
-  it("classifies both upscalers and Mago SDR-to-HDR", () => {
+  it("classifies the three upscalers and Mago SDR-to-HDR", () => {
     expect(getEngineFamily(VideoEngine.v1_0_0_upscaler)).toBe("upscale");
     expect(getEngineFamily(VideoEngine.v2_0_0_esrgan_upscaler)).toBe("upscale");
+    expect(getEngineFamily(VideoEngine.topaz_precision)).toBe("upscale");
     expect(getEngineFamily(VideoEngine.V7_0_0)).toBe("upscale");
   });
 

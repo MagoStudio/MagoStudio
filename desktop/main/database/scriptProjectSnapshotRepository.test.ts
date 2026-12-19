@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+  stat,
+  utimes
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -249,6 +257,25 @@ describe("ScriptProjectSnapshotRepository", () => {
     await snapshots.cacheScheduledMedia("queued-project", queuedUrl);
     expect(fetchFromCloudStorage).toHaveBeenCalledTimes(7);
   });
+  test("reuses an identical restored export but repairs an altered file of the same size", async () => {
+    const { snapshots } = await openSnapshotRepository();
+    await snapshots.put({
+      projectId: "story",
+      project: { id: "story", name: "Story", origin: "local" },
+      cut: { shots: [] }
+    });
+    const save = () =>
+      snapshots.storeGeneratedMedia("story", Buffer.from("video"), "mp4");
+    const media = await save();
+    const previous = new Date("2023-01-01");
+    await utimes(media.path, previous, previous);
+    expect(await save()).toEqual(media);
+    expect((await stat(media.path)).mtime).toEqual(previous);
+    await writeFile(media.path, "XXXXX");
+    await save();
+    expect(await readFile(media.path, "utf8")).toBe("video");
+  });
+
   test("persists metrics beside media without modifying the cut", async () => {
     const { snapshots } = await openSnapshotRepository();
     await snapshots.put({

@@ -159,11 +159,6 @@ export interface DownloadTimelineClipsActionProperties extends BaseEventProperti
   clip_count: number;
 }
 
-export interface DownloadLongFormEditVideoActionProperties extends BaseEventProperties {
-  export_type: "long_form_joined_video";
-  shot_count: number;
-}
-
 export interface TimelineActionProperties extends BaseEventProperties {
   project_id?: Project["id"];
   clicked_frame_range_input_type?: "min" | "max";

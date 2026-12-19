@@ -11,11 +11,14 @@ const LABEL_KEY_BY_FIELD_PATH: Record<string, string> = {
   output_size: "script_project.changed_output_size.label",
   "settings.frame_range": "script_project.changed_duration.label",
   "settings.max_quality_retries": "script_project.changed_retries.label",
-  "settings.engine": "script_project.changed_render_speed.label",
+  "settings.engine": "script_project.changed_model.label",
+  "settings.generate_audio": "script_project.changed_sound.label",
   "settings.visual_style": "script_project.changed_visual_style.label",
   "references.characters": "script_project.changed_characters.label",
   "references.environments": "script_project.changed_environments.label",
   "references.props": "script_project.changed_props.label",
+  storyboard: "script_project.changed_storyboard.label",
+  storyboard_staging: "script_project.changed_storyboard.label",
   /* What `collapseReferenceChanges` produces. Without it the collapsed path fell through to the
    * raw value and the note read "you changed: references" among translated labels. */
   references: "script_project.changed_references.label"

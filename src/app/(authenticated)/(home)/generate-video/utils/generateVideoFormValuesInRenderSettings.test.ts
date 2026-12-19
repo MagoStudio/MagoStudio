@@ -17,10 +17,31 @@ const editedFormValues: GenerateVideoFormValues = {
   resolution: "1080p",
   durationSeconds: 8,
   aspectRatio: "16:9",
-  isSafetyOn: false
+  isSafetyOn: false,
+  isDraftModeOn: true,
+  isHappyWanPrimeSelected: false
 };
 
 describe("Generate video form values in the render settings store", () => {
+  it.each([
+    ["runmux_seedance_2_5_fl2v", 4],
+    ["runmux_seedance_2_5_flash_fl2v", 4],
+    ["runmux_seedance_2_5", 5]
+  ] as const)(
+    "reads a stored 4 s duration on %s as %i s",
+    (selectedModelName, expectedSeconds) => {
+      expect(
+        readGenerateVideoFormValuesFromRenderSettings(
+          {
+            selectedModelName: selectedModelName as VideoEngine,
+            values: { durationInSeconds: 4 }
+          },
+          DEFAULT_PROMPT
+        ).durationSeconds
+      ).toBe(expectedSeconds);
+    }
+  );
+
   it("shows the defaults while the store still holds another model's settings", () => {
     expect(
       readGenerateVideoFormValuesFromRenderSettings(
@@ -36,7 +57,9 @@ describe("Generate video form values in the render settings store", () => {
       resolution: "480p",
       durationSeconds: 5,
       aspectRatio: "9:16",
-      isSafetyOn: true
+      isSafetyOn: true,
+      isDraftModeOn: false,
+      isHappyWanPrimeSelected: false
     });
   });
 
@@ -45,7 +68,7 @@ describe("Generate video form values in the render settings store", () => {
       {
         selectedModelName: VideoEngine.seedance_2_5,
         values: { unrelated_setting: 3 },
-        sources: [{ asset_id: "reference-1", type: "reference_frame" }]
+        sources: [{ asset_id: "reference-1", type: "reference_frame" as const }]
       },
       editedFormValues
     );
@@ -74,6 +97,27 @@ describe("Generate video form values in the render settings store", () => {
     });
   });
 
+  it("reads back HappyWan's Ultra quality and the prompt exactly as typed", () => {
+    expect(
+      readGenerateVideoFormValuesFromRenderSettings(
+        {
+          selectedModelName: VideoEngine.happy_wan,
+          values: {
+            prompt: "@Image1 holds a poster reading Video 2",
+            prime: true,
+            durationInSeconds: 40
+          }
+        },
+        DEFAULT_PROMPT
+      )
+    ).toMatchObject({
+      model: "happy_wan",
+      prompt: "@Image1 holds a poster reading Video 2",
+      isHappyWanPrimeSelected: true,
+      durationSeconds: 40
+    });
+  });
+
   it("keeps a prompt the user cleared", () => {
     expect(
       readGenerateVideoFormValuesFromRenderSettings(
@@ -84,5 +128,48 @@ describe("Generate video form values in the render settings store", () => {
         DEFAULT_PROMPT
       ).prompt
     ).toBe("");
+  });
+
+  it("restores HappyWan's tags for the stored images and audio clip", () => {
+    expect(
+      readGenerateVideoFormValuesFromRenderSettings(
+        {
+          selectedModelName: VideoEngine.happy_wan,
+          values: { prompt: "Image 1 meets Image 2 to Audio 1" },
+          sources: [
+            { asset_id: "image-1", type: "reference_frame" },
+            { asset_id: "image-2", type: "reference_frame" },
+            { asset_id: "audio-1", type: "reference_audio" }
+          ]
+        },
+        DEFAULT_PROMPT
+      ).prompt
+    ).toBe("@Image1 meets @Image2 to @Audio1");
+  });
+
+  it("leaves a HappyWan slot without a stored reference plain", () => {
+    expect(
+      readGenerateVideoFormValuesFromRenderSettings(
+        {
+          selectedModelName: VideoEngine.happy_wan,
+          values: { prompt: "Image 1 and Image 2" },
+          sources: [{ asset_id: "image-1", type: "reference_frame" }]
+        },
+        DEFAULT_PROMPT
+      ).prompt
+    ).toBe("@Image1 and Image 2");
+  });
+
+  it("still restores Minimax's tags", () => {
+    expect(
+      readGenerateVideoFormValuesFromRenderSettings(
+        {
+          selectedModelName: VideoEngine.minimax_h3_max,
+          values: { prompt: "Image 1 sings Audio 1" },
+          sources: []
+        },
+        DEFAULT_PROMPT
+      ).prompt
+    ).toBe("@Image1 sings @Audio1");
   });
 });

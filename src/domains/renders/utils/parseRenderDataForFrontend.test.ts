@@ -6,6 +6,60 @@ import {
 } from "./parseRenderDataForFrontend";
 
 describe("parseSourcesForFrontend", () => {
+  it("reads a take's sources.audios back as clips, in order, after the images", () => {
+    expect(
+      parseSourcesForFrontend({
+        sources: {
+          images: [{ asset_id: "image-1", type: "reference_frame" }],
+          audios: [
+            { asset_id: "clip-1", type: "reference_audio" },
+            { asset_id: "clip-2", type: "reference_audio" }
+          ]
+        }
+      })
+    ).toEqual([
+      { asset_id: "image-1", type: "reference_frame" },
+      { asset_id: "clip-1", type: "reference_audio" },
+      { asset_id: "clip-2", type: "reference_audio" }
+    ]);
+  });
+
+  it("reads an audio-only take's clips", () => {
+    expect(
+      parseSourcesForFrontend({
+        sources: { audios: [{ asset_id: "clip-1", type: "reference_audio" }] }
+      })
+    ).toEqual([{ asset_id: "clip-1", type: "reference_audio" }]);
+  });
+
+  it("drops a malformed audio entry", () => {
+    expect(
+      parseSourcesForFrontend({
+        sources: {
+          audios: [
+            { asset_id: "", type: "reference_audio" },
+            { asset_id: "clip-2", type: "voice" }
+          ]
+        }
+      })
+    ).toEqual([]);
+  });
+
+  it("keeps first_frame and last_frame entries of a first/last-frame take", () => {
+    const result = parseSourcesForFrontend({
+      sources: {
+        images: [
+          { asset_id: "a", type: "first_frame" },
+          { asset_id: "b", type: "last_frame" }
+        ]
+      }
+    });
+    expect(result).toEqual([
+      { asset_id: "a", type: "first_frame" },
+      { asset_id: "b", type: "last_frame" }
+    ]);
+  });
+
   it("returns sources.images directly when present", () => {
     const result = parseSourcesForFrontend({
       sources: {

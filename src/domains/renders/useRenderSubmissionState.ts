@@ -30,6 +30,7 @@ import {
   RenderSubmissionTargetState
 } from "./utils/evaluateRenderSubmission";
 import { getInputVideoDimensions } from "./utils/getInputVideoDimensions";
+import { getInputVideoFps } from "./utils/getInputVideoFps";
 import { getMaskTrack } from "./utils/getMaskTrack";
 
 interface SubmissionState {
@@ -67,11 +68,11 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
   const durationLimits = useRenderDurationLimits();
   const adjustedFrameRange = useAdjustedFrameRange();
 
-  const { renderSettingsValuesAtom, selectedModelAtom, sourcesAtom } =
+  const { renderSettingsValuesAtom, selectedModelAtom, sourceImagesAtom } =
     useRenderSettingsAtoms();
   const renderSettingsValues = useAtomValue(renderSettingsValuesAtom);
   const selectedModel = useAtomValue(selectedModelAtom);
-  const sources = useAtomValue(sourcesAtom);
+  const sources = useAtomValue(sourceImagesAtom);
   const referenceImageSizes = useReferenceFrameImageSizes(sources);
   const inputTrackIdAtom = useInputTrackIdAtom();
   const inputTrackId = useAtomValue(inputTrackIdAtom);
@@ -107,6 +108,7 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
     isUnlimitedModeActive,
     inputVideoWidth,
     inputVideoHeight,
+    inputVideoFps: getInputVideoFps(sourceTrack),
     imageDimensions,
     rangeFrames: adjustedFrameRange,
     fullClipRange: [0, shotMaxFrames],

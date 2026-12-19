@@ -12,6 +12,7 @@ import {
   VideoModelDefinition,
   VideoSettings
 } from "@models/video/types";
+import { readTopazUpscaleFactor } from "@models/video/utils/readTopazUpscaleFactor";
 import { Layer } from "@schemas/layer";
 
 import { getFrameRangeLength } from "./getFrameRangeLength";
@@ -20,6 +21,7 @@ import { getMaskCropMismatchError } from "./getMaskCropMismatchError";
 import { getMaskRangeError } from "./getMaskRangeError";
 import { getMiniMaxH3EditedFrameRangeErrorKey } from "./getMiniMaxH3EditedFrameRangeErrorKey";
 import { isMaskModel } from "./isMaskModel";
+import { isTopazUpscalerOutputPast4k } from "./isTopazUpscalerOutputPast4k";
 
 export const SAM_FRAME_NOT_IN_RANGE_ERROR_KEY =
   "masking.sam_frame_not_in_range.description";
@@ -34,6 +36,9 @@ export const IMAGE_SOURCE_CROP_MISMATCH_ERROR_KEY =
 
 export const CROP_MISSING_INPUT_DIMENSIONS_ERROR_KEY =
   "crop.missing_input_dimensions.description";
+
+export const TOPAZ_UPSCALER_OUTPUT_PAST_4K_ERROR_KEY =
+  "topaz_upscaler.output_past_4k.description";
 
 export interface RenderValidationInputs {
   model: VideoModelDefinition;
@@ -131,6 +136,21 @@ const getInpaintingErrorKeys = ({
     return ["inpainting.generate_disabled.missing_mask.label"];
   }
   return [];
+};
+
+const getTopazUpscalerOutputPast4kErrorKeys = ({
+  model,
+  renderSettingsValues,
+  inputVideoWidth,
+  inputVideoHeight
+}: RenderValidationInputs): string[] => {
+  if (model.name !== VideoEngine.topaz_precision) return [];
+  const isOutputPast4k = isTopazUpscalerOutputPast4k({
+    sourceWidth: inputVideoWidth,
+    sourceHeight: inputVideoHeight,
+    upscaleFactor: readTopazUpscaleFactor(renderSettingsValues)
+  });
+  return isOutputPast4k ? [TOPAZ_UPSCALER_OUTPUT_PAST_4K_ERROR_KEY] : [];
 };
 
 const getSchemaAndContextErrorKeys = ({
@@ -249,6 +269,7 @@ export const getRenderValidationErrorKeys = (
     ...(samFrameErrorKey ? [samFrameErrorKey] : []),
     ...(editedFrameRangeErrorKey ? [editedFrameRangeErrorKey] : []),
     ...getInpaintingErrorKeys(inputs),
+    ...getTopazUpscalerOutputPast4kErrorKeys(inputs),
     ...getSchemaAndContextErrorKeys(inputs),
     ...getDurationErrorKeys(inputs),
     ...getCropErrorKeys(inputs)

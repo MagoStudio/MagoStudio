@@ -4,7 +4,7 @@
 
 import { type TimelineShotEntry } from "@domains/project/useProjectTimelineData";
 import { resolveActiveTrackForShot } from "@domains/project/utils/resolveActiveTrackForShot";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import { useShotVideoUrl } from "../hooks/useShotVideoUrl";
 
@@ -34,8 +34,7 @@ export function ShotVideo({
 }: ShotVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const sourceVideoRef = useRef<HTMLVideoElement>(null);
-  const localFrameRef = useRef(localFrame);
-  localFrameRef.current = localFrame;
+  const readCurrentLocalFrame = useEffectEvent(() => localFrame);
 
   const resolvedPinned = resolveActiveTrackForShot(
     entry.shot,
@@ -82,7 +81,7 @@ export function ShotVideo({
 
     if (shouldPlayRenderVideo) {
       if (video.paused) {
-        video.currentTime = (localFrameRef.current - renderOffset) / fps;
+        video.currentTime = (readCurrentLocalFrame() - renderOffset) / fps;
         video.play().catch(() => {});
       }
     } else {
@@ -120,7 +119,7 @@ export function ShotVideo({
 
     if (shouldPlaySourceVideo) {
       if (video.paused) {
-        video.currentTime = localFrameRef.current / fps;
+        video.currentTime = readCurrentLocalFrame() / fps;
         video.play().catch(() => {});
       }
     } else {
@@ -149,7 +148,7 @@ export function ShotVideo({
     const tick = () => {
       const video = videoRef.current;
       const sourceVideo = sourceVideoRef.current;
-      const currentLocal = localFrameRef.current;
+      const currentLocal = readCurrentLocalFrame();
 
       if (video && !video.paused && video.src) {
         const videoFrame = Math.round(video.currentTime * fps);

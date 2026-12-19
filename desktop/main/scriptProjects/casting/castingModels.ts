@@ -84,7 +84,7 @@ const castingResultFields = (
   { name: "environments", type: list(model(entity)) },
   { name: "props", type: list(model(entity)) },
   { name: "crowds", type: list(model(crowd)), omitWhenMissing: true },
-  { name: "stated_total_s", type: optional(float), omitWhenMissing: true },
+  { name: "stated_total_ms", type: optional(int), omitWhenMissing: true },
   { name: "visual_style", type: optional(str), default: () => null }
 ];
 
@@ -104,7 +104,12 @@ const MODELS: Record<CastingModelName, Field[]> = {
     { name: "framing", type: str },
     { name: "movement", type: str },
     { name: "lens", type: str },
-    { name: "from_script", type: bool, default: () => false }
+    { name: "from_script", type: bool, default: () => false },
+    { name: "framing_from_script", type: bool, default: () => false },
+    { name: "screen_order", type: list(str), default: () => [] },
+    { name: "looking", type: str, default: () => "" },
+    { name: "moving", type: str, default: () => "" },
+    { name: "seen_from", type: str, default: () => "" }
   ],
   DialogueLine: [
     { name: "speaker", type: str },
@@ -113,7 +118,7 @@ const MODELS: Record<CastingModelName, Field[]> = {
   ],
   SequenceVideoPrompt: [
     { name: "id", type: int },
-    { name: "stated_duration_s", type: optional(float), omitWhenMissing: true },
+    { name: "stated_duration_ms", type: optional(int), omitWhenMissing: true },
     { name: "video_prompt", type: str },
     { name: "needs_previous_frame", type: bool },
     {

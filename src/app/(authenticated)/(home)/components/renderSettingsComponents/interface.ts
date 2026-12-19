@@ -45,6 +45,7 @@ export interface RenderSettingComponentProps<T> {
     checkboxLabel?: string;
     valueIfChecked?: number;
     maxImageSlots?: number;
+    slotColumnCount?: number;
     fillAllEmptySlots?: boolean;
     role?: SourceImageType;
     unit?: string;

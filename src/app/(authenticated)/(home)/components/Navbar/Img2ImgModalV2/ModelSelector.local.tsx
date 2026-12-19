@@ -19,16 +19,16 @@ import { useProviderPreferences } from "@/platform/useProviderPreferences";
 
 import { Img2ImgSchema, ModelSchemaMap, Img2ImgType } from "./schemas";
 
-const ALL_MODEL_OPTIONS = Object.values(ModelSchemaMap).map((model) => ({
-  label: model.label,
-  key: model.value,
-  description: model.description
-}));
-
 export const ModelSelector: React.FC<{
   availableModels?: Img2ImgType["model"][];
 }> = ({ availableModels }) => {
   const { t } = useTranslation();
+  const ALL_MODEL_OPTIONS = Object.values(ModelSchemaMap).map((model) => ({
+    label: t(model.labelKey),
+    key: model.value,
+    description: t(model.descriptionKey)
+  }));
+
   const { reset, getValues, trigger } = useFormContext<Img2ImgType>();
   const providerPreferences = useProviderPreferences();
   const [modelWarning, setModelWarning] = useState<{

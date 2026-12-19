@@ -22,7 +22,7 @@ export const computeBulkRendersRunShotVideoCredits = ({
   shotFpsById: Map<string, number>;
 }): BulkRendersRunShotVideoCredits => {
   const shotFrameRangeLength = shotMaxFramesById.get(shotId);
-  if (shotFrameRangeLength === undefined) {
+  if (shotFrameRangeLength === undefined || shotFrameRangeLength <= 0) {
     return { credits: 0, isFrameLengthResolved: false };
   }
 

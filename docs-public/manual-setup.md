@@ -154,11 +154,12 @@ About 59 GB. With the engine ZIP and its extraction, plan for about 72 GB free.
 ### Local LLM — Script Project text model
 
 Pick one. The wizard picks Q5 with 24 GB VRAM or more, otherwise Q3.
+If you already installed Q3 or Q5 with Mago Studio v0.22.1, keep that file.
 
-| Folder                 | File                                                                                                                    | Size  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----- |
-| `models/text_encoders` | [Qwen3.8-27B-UD-Q5_K_XL.gguf](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-Q5_K_XL.gguf) | 20.88 |
-| `models/text_encoders` | [Qwen3.8-27B-UD-Q3_K_XL.gguf](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-Q3_K_XL.gguf) | 13.15 |
+| Folder                 | File                                                                                                                                                        | Size  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `models/text_encoders` | [Qwen3.8-27B-UD-Q5_K_XL.gguf](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q5_K_XL.gguf) | 20.98 |
+| `models/text_encoders` | [Qwen3.8-27B-UD-Q3_K_XL.gguf](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q3_K_XL.gguf) | 13.15 |
 
 ### Qwen Image — Script Project reference sheets
 

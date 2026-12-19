@@ -114,7 +114,7 @@ export const ImageProjectPrototypeSettings: React.FC<Props> = ({
             value={projectName}
             onSave={(newProjectName) => void renameProject(newProjectName)}
             trigger="click"
-            inputClassName="text-md font-medium"
+            inputClassName="font-medium"
           >
             <Text
               component="h1"

@@ -37,8 +37,11 @@ export type VoiceSamplePanelViewProps = {
   isClonedVoiceMadeFromCurrentSamples: boolean;
   cloneRefusalReasons: string[];
   failedRequestMessage: string | null;
+  playingSampleId: string | null;
+  isClonedVoicePlaying: boolean;
   onSampleFilesChosen: (files: File[]) => void;
   onPlaySample: (sample: VoiceSampleListItem) => void;
+  onStopPlayback: () => void;
   onRemoveSample: (sample: VoiceSampleListItem) => void;
   onConsentChange: (isConsentGiven: boolean) => void;
   onCloneVoice: () => void;
@@ -60,8 +63,11 @@ export const VoiceSamplePanelView = ({
   isClonedVoiceMadeFromCurrentSamples,
   cloneRefusalReasons,
   failedRequestMessage,
+  playingSampleId,
+  isClonedVoicePlaying,
   onSampleFilesChosen,
   onPlaySample,
+  onStopPlayback,
   onRemoveSample,
   onConsentChange,
   onCloneVoice,
@@ -145,7 +151,9 @@ export const VoiceSamplePanelView = ({
                   <VoiceSampleRow
                     sample={sample}
                     isDisabled={isDisabled}
+                    isSamplePlaying={playingSampleId === sample.sampleId}
                     onPlaySample={() => onPlaySample(sample)}
+                    onStopSample={onStopPlayback}
                     onRemoveSample={() => onRemoveSample(sample)}
                     data-testid={`voice-sample-row-${sample.sampleId}`}
                   />
@@ -197,6 +205,7 @@ export const VoiceSamplePanelView = ({
                 {cloneVoiceCreditCost !== null && (
                   <CreditCoin
                     count={cloneVoiceCreditCost}
+                    isFree={cloneVoiceCreditCost === 0}
                     disabled={isCloneVoiceButtonDisabled}
                     marginLeft
                     monochrome
@@ -242,11 +251,16 @@ export const VoiceSamplePanelView = ({
                 subtitle={t(
                   "script_project.voice.sample.cloned_voice.subtitle"
                 )}
+                isPreviewPlaying={isClonedVoicePlaying}
                 playPreviewAriaLabel={t(
                   "script_project.voice.sample.play_cloned_voice_button.ariaLabel",
                   { name: characterName }
                 )}
+                stopPreviewAriaLabel={t(
+                  "script_project.voice.stop_voice_button.ariaLabel"
+                )}
                 onPlayPreview={onPlayClonedVoice}
+                onStopPreview={onStopPlayback}
                 data-testid="voice-sample-cloned-voice"
               />
             </RadioGroup>

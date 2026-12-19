@@ -1,6 +1,6 @@
 import { ShotRenderEngine } from "../constants";
 
-import { isSeedance2_5ShotRenderEngine } from "./isSeedance2_5ShotRenderEngine";
+import { isShotRenderEnginePlannedLikeSeedance2_5 } from "./isShotRenderEnginePlannedLikeSeedance2_5";
 import { roundHalfToEven } from "./roundHalfToEven";
 import { SHOT_FPS, snapShotSecondsToFrames } from "./snapShotFrames";
 
@@ -21,7 +21,7 @@ export const resolveShotRenderFrames = ({
   const hasOwnDuration =
     typeof shotDurationSeconds === "number" && shotDurationSeconds > 0;
 
-  if (isSeedance2_5ShotRenderEngine(shotEngine)) {
+  if (isShotRenderEnginePlannedLikeSeedance2_5(shotEngine)) {
     const seconds = hasOwnDuration
       ? shotDurationSeconds
       : projectShotFrames / SHOT_FPS;

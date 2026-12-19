@@ -82,9 +82,14 @@ export const ProjectSchema = z.object({
     sheet_resolution: z.string().optional(),
     sheet_render_model: z.string().optional(),
     storyboard_render_model: z.string().optional(),
+    environment_reference_mode: z
+      .enum(["plate", "wide"])
+      .optional()
+      .catch(undefined),
     shot_engine: z.string().optional(),
     visual_style: z.string().nullable().optional(),
     safe_mode: z.boolean().nullable().optional(),
+    happy_wan_prime: z.boolean().nullable().optional(),
     agent_script: z.string().optional(),
     agent_script_document: AgentScriptDocumentSchema.nullable()
       .optional()

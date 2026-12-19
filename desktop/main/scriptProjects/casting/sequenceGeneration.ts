@@ -5,6 +5,7 @@ import {
   speechSeconds,
   textOf
 } from "../../vlm/dialogue";
+import { stageStoryShots } from "../stories/layout";
 
 import { CHARACTER_SLOT_CAP, type BreakdownShot } from "./scenarioShots";
 
@@ -22,6 +23,7 @@ type JsonRecord = Record<string, unknown>;
 export type Beat = Partial<BreakdownShot> &
   JsonRecord & {
     _framing?: FramingEntry;
+    _cutaway?: { speaker: string; listener: string; framing: string };
     _speech_continuation?: boolean;
   };
 
@@ -29,6 +31,7 @@ type FramingEntry = {
   framing: string;
   token: string | null;
   scripted: boolean;
+  grammar?: boolean;
 };
 
 export const DEFAULT_ENGINE = "v9.1.0";
@@ -298,6 +301,9 @@ const splitBeatsForSpeech = (
       out.push({
         ...beat,
         key: beat.key ? `${textOf(beat.key)}#${index + 1}` : beat.key,
+        action: index ? "" : beat.action,
+        video_prompt: index ? "" : beat.video_prompt,
+        _scene_prose: index ? beatProse(beat) : "",
         dialogue: run,
         speech_s: speechSeconds(run),
         duration_short_s: low,
@@ -314,6 +320,12 @@ const isSubset = (small: string[], large: string[]): boolean => {
   return small.every((item) => set.has(item));
 };
 
+const locationTokens = (beat: Beat) => {
+  const places = tokens(beat, "environment_tokens");
+  return cameraRecord(beat)?.vertical_crop === true
+    ? places.map((t) => t.split("--")[0])
+    : places;
+};
 const locationCompatible = (group: string[], beat: string[]): boolean => {
   if (!beat.length || !group.length) return true;
   return isSubset(group, beat) || isSubset(beat, group);
@@ -328,7 +340,7 @@ const mergedLocation = (group: string[], beat: string[]): string[] => {
 const runLocation = (beats: Beat[]): string[] | null => {
   let location: string[] = [];
   for (const beat of beats) {
-    const environments = tokens(beat, "environment_tokens");
+    const environments = locationTokens(beat);
     if (!locationCompatible(location, environments)) return null;
     location = mergedLocation(location, environments);
   }
@@ -394,9 +406,7 @@ const sameSceneScope = (left: SceneScope, right: SceneScope): boolean =>
 
 const groupAdmits = (group: Group, beat: Beat, limits: PackLimits): boolean => {
   if (!sameSceneScope(beat, group)) return false;
-  if (
-    !locationCompatible(group.environments, tokens(beat, "environment_tokens"))
-  )
+  if (!locationCompatible(group.environments, locationTokens(beat)))
     return false;
   const pair = durationPair(beat);
   if (pair === null) return false;
@@ -419,7 +429,7 @@ const greedyGroups = (beats: Beat[], limits: PackLimits): Group[] => {
       current.turns.push(...turnsOf(beat));
       current.environments = mergedLocation(
         current.environments,
-        tokens(beat, "environment_tokens")
+        locationTokens(beat)
       );
       continue;
     }
@@ -430,7 +440,7 @@ const greedyGroups = (beats: Beat[], limits: PackLimits): Group[] => {
       heading: beat.heading ?? null,
       natural: pair ? pair[0] : 0,
       turns: [...turnsOf(beat)],
-      environments: [...tokens(beat, "environment_tokens")]
+      environments: [...locationTokens(beat)]
     };
     groups.push(current);
   }
@@ -748,6 +758,276 @@ const framedDuration = (
   return [pythonRound(natural, 2), pythonRound(held, 2)];
 };
 
+const framingScale: Record<string, number> = {
+  "extreme close-up": 0,
+  insert: 0,
+  "close-up": 1,
+  POV: 1,
+  "medium close-up": 2,
+  "over-the-shoulder": 2.5,
+  medium: 3,
+  "two-shot": 3.5,
+  full: 4,
+  wide: 5
+};
+// Cut exchanges at the pauses. Keep the timing of the original unsplit
+// beat, with a floor at the bare speaking time of each line.
+const splitHeldExchange = (beat: Beat): Beat[] => {
+  const turns = turnsOf(beat);
+  const camera = cameraRecord(beat);
+  const inFrame =
+    beat.beat_type === "insert" ? [] : tokens(beat, "character_tokens");
+  if (
+    turns.length <= 2 ||
+    camera?.from_script ||
+    camera?.framing_from_script ||
+    turns.every(
+      (t) => t.speaker_token && !inFrame.includes(fieldText(t.speaker_token))
+    )
+  )
+    return [beat];
+  const [natural, held] = durationPair(beat)!;
+  const seconds = turns.map((turn) => requiredSpeech([turn]));
+  const remaining = natural - seconds.slice(1).reduce((a, b) => a + b, 0);
+  const sides =
+    camera && "screen_order" in camera
+      ? { screen_order: camera.screen_order, moving: camera.moving }
+      : null;
+  return turns.map((turn, i) => {
+    const length = Math.max(0.5, seconds[i]!, i ? 0 : remaining);
+    return {
+      ...beat,
+      key: beat.key ? textOf(beat.key) + "#" + (i + 1) : beat.key,
+      action: i ? "" : beat.action,
+      video_prompt: i ? "" : beat.video_prompt,
+      _scene_prose: i ? beatProse(beat) : "",
+      camera: i ? sides : beat.camera,
+      dialogue: [turn],
+      speech_s: speechSeconds([turn]),
+      duration_short_s: pythonRound(length, 2),
+      duration_long_s: pythonRound((length * held) / natural, 2),
+      _speech_continuation: i > 0
+    };
+  });
+};
+function applyOriginalTiming(prepared: Beat[], timed: Beat[]) {
+  const parent = (beat: Beat) => textOf(beat.key).split("#")[0];
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  for (const id of new Set(timed.map(parent))) {
+    const pieces = prepared.filter((b) => parent(b) === id);
+    const pairs = timed
+      .filter((b) => parent(b) === id)
+      .map((b) => durationPair(b)!);
+    if (pieces.length === pairs.length) {
+      pieces.forEach((piece, i) => {
+        [piece.duration_short_s, piece.duration_long_s] = pairs[i]!;
+      });
+      continue;
+    }
+    const natural = sum(pairs.map((p) => p[0])),
+      held = sum(pairs.map((p) => p[1]));
+    const spoken = pieces.map((p) => speechSeconds(turnsOf(p)));
+    const paced = pieces.map((p) => requiredSpeech(turnsOf(p)));
+    const allowance = sum(paced) - sum(spoken);
+    const squeeze =
+      allowance > 0
+        ? Math.max(0, Math.min(1, (natural - sum(spoken)) / allowance))
+        : 1;
+    const floors = spoken.map((n, i) => n + (paced[i]! - n) * squeeze);
+    const total = Math.max(natural, sum(floors));
+    const slack = pieces.map((p, i) =>
+      Math.max(0, durationPair(p)![0] - floors[i]!)
+    );
+    const available = sum(slack);
+    pieces.forEach((piece, i) => {
+      const share =
+        floors[i]! +
+        (total - sum(floors)) *
+          (available ? slack[i]! / available : 1 / pieces.length);
+      piece.duration_short_s = pythonRound(share, 2);
+      piece.duration_long_s = pythonRound(
+        share * Math.max(1, held / natural),
+        2
+      );
+    });
+  }
+}
+const coverageGrammar = () => {
+  let previous: { token: string; height: string; subject: string } | undefined;
+  let previousBeat: Beat | undefined;
+  const steps: number[] = [];
+  const speakers = new Map<string, string>();
+  const singles = new Map<string, string>();
+  return (beat: Beat, entry: FramingEntry): FramingEntry => {
+    if (previousBeat?.sequence_id !== beat.sequence_id) {
+      steps.length = 0;
+      previous = undefined;
+      previousBeat = undefined;
+      speakers.clear();
+      singles.clear();
+    }
+    const cast = tokens(beat, "character_tokens");
+    const turn = turnsOf(beat)[0];
+    const speaker = cast.find((t) => t === turn?.speaker_token);
+    const camera = cameraRecord(beat);
+    const height =
+      entry.framing.toLowerCase().match(/\b(overhead|low|high)\b/)?.[0] ?? "";
+    const subject = (token: string) =>
+      token === "insert" || !cast.length
+        ? tokens(beat, "prop_tokens").sort().join("|")
+        : speaker &&
+            ["close-up", "over-the-shoulder", "extreme close-up"].includes(
+              token
+            )
+          ? speaker
+          : cast.slice().sort().join("|");
+    const breaks = (candidate: string) => {
+      if (!previous) return false;
+      const step = framingScale[candidate]! - framingScale[previous.token]!;
+      const changedAngle =
+        height !== previous.height ||
+        [candidate, previous.token].includes("POV") ||
+        (candidate === "over-the-shoulder") !==
+          (previous.token === "over-the-shoulder");
+      return (
+        (!!previous.subject &&
+          previous.subject === subject(candidate) &&
+          Math.abs(step) < 2 &&
+          !changedAngle) ||
+        (steps.length >= 2 && steps.slice(-2).every((s) => s * step > 0))
+      );
+    };
+    let token = entry.token;
+    if (token && token in framingScale) {
+      const initial = token;
+      const scale = framingScale[token]!;
+      if (
+        cast.length &&
+        token !== "insert" &&
+        token !== "POV" &&
+        !camera?.framing_from_script &&
+        beat.beat_type !== "insert"
+      ) {
+        const partner = [...singles]
+          .reverse()
+          .find(([who]) => who !== speaker)?.[1];
+        if (
+          speaker &&
+          cast.length === 1 &&
+          partner &&
+          scale <= 3 &&
+          partner !== "over-the-shoulder" &&
+          Math.abs(framingScale[partner]! - scale) > 0.5 &&
+          !breaks(partner)
+        )
+          token = partner;
+        if (breaks(token)) {
+          const choices =
+            cast.length === 1
+              ? [
+                  "extreme close-up",
+                  "close-up",
+                  "medium close-up",
+                  "medium",
+                  "full",
+                  "wide"
+                ]
+              : cast.length === 2
+                ? ["close-up", "over-the-shoulder", "two-shot", "full", "wide"]
+                : ["close-up", "medium", "full", "wide"];
+          const distance = (candidate: string) =>
+            Math.abs(framingScale[candidate]! - scale);
+          token =
+            choices
+              .filter(
+                (t) =>
+                  !(
+                    cast.length > 1 &&
+                    !speaker &&
+                    ["over-the-shoulder", "close-up"].includes(t)
+                  ) &&
+                  !(
+                    (scale <= 2.5 && framingScale[t]! >= 4) ||
+                    (scale >= 4 && framingScale[t]! <= 2.5)
+                  ) &&
+                  !breaks(t)
+              )
+              .sort((a, b) => distance(a) - distance(b))[0] ?? token;
+        }
+        if (token !== initial) {
+          const match = FRAMING_MATCHERS.find(([pattern]) =>
+            pattern.test(entry.framing.toLowerCase())
+          );
+          entry = {
+            ...entry,
+            grammar: true,
+            token,
+            framing: match
+              ? entry.framing.replace(new RegExp(match[0].source, "i"), token)
+              : token
+          };
+        }
+      }
+      if (previous)
+        steps.push(framingScale[token]! - framingScale[previous.token]!);
+      previous = { token, height, subject: subject(token) };
+      if (speaker && cast.length === 1 && framingScale[token]! <= 3) {
+        singles.delete(speaker);
+        singles.set(speaker, token);
+      }
+      if (
+        token === "close-up" &&
+        entry.framing === "close-up" &&
+        cast.length >= 2 &&
+        (speaker || !tokens(beat, "prop_tokens").length)
+      )
+        entry = {
+          ...entry,
+          grammar: true,
+          framing: "close-up on " + (speaker ?? cast[0])
+        };
+      if (speaker && turn) {
+        const listener = [...speakers]
+          .reverse()
+          .find(
+            ([id]) =>
+              id !== speaker &&
+              (cast.includes(id) ||
+                tokens(camera ?? {}, "screen_order").includes(id) ||
+                (previousBeat &&
+                  tokens(previousBeat, "character_tokens").includes(id)))
+          );
+        const name = fieldText(turn.speaker) || speaker;
+        if (
+          listener &&
+          turnsOf(beat).length === 1 &&
+          requiredSpeech([turn]) >= 4.5 &&
+          token !== "insert" &&
+          beat.beat_type !== "insert"
+        ) {
+          const reverse =
+            framingScale[token]! <= 1
+              ? cast.length >= 2
+                ? "over-the-shoulder"
+                : "medium shot"
+              : "close-up";
+          beat._cutaway = {
+            speaker: name,
+            listener: listener[1],
+            framing: reverse + " on " + listener[1]
+          };
+          if (!cast.includes(listener[0]))
+            beat.character_tokens = [...cast, listener[0]];
+        }
+        speakers.delete(speaker);
+        speakers.set(speaker, name);
+      }
+    }
+    previousBeat = beat;
+    return entry;
+  };
+};
+
 const resolveShotFramings = (
   beats: Beat[],
   previousFraming: string | null,
@@ -791,7 +1071,7 @@ const lastFramingOf = (beats: Beat[]): string | null =>
   beats.length ? (beats[beats.length - 1]!._framing?.token ?? null) : null;
 
 const groupCoverage = (beats: Beat[]): FramingEntry[] =>
-  beats.length < 2
+  beats.length < 2 && !beats[0]?._cutaway
     ? []
     : beats.map(
         (beat) => beat._framing ?? { framing: "", token: null, scripted: false }
@@ -964,7 +1244,10 @@ const coverageProse = (
   let spokenSoFar = 0;
   beats.forEach((beat, index) => {
     const start = pythonRound(offsets[index]!, 1);
-    const end = pythonRound(offsets[index]! + shares[index]!, 1);
+    const finish = pythonRound(offsets[index]! + shares[index]!, 1);
+    const end = beat._cutaway
+      ? pythonRound(offsets[index]! + shares[index]! * 0.55, 1)
+      : finish;
     const keptMove = camera.moves[index];
     const move = keptMove
       ? ` The camera move: ${keptMove}.`
@@ -975,11 +1258,31 @@ const coverageProse = (
       ? (camera.coverage[index]?.framing ?? "")
       : "";
     const heading =
-      `[Shot ${index + 1}] (${formatG(start)}-${formatG(end)}s) ` +
-      `${asSentence(framing)} ${asSentence(beatProse(beat))}${move}` +
+      `[Shot ${cuts.length + 1}] (${formatG(start)}-${formatG(end)}s) ` +
+      `${asSentence(framing)} ${asSentence(beatProse(beat) || (index === 0 ? fieldText(beat._scene_prose) : ""))}${move}` +
       spokenHere(beat, spokenSoFar + 1);
     spokenSoFar += turnsOf(beat).length;
     cuts.push(collapseWhitespace(heading));
+    if (beat._cutaway) {
+      const { speaker, listener, framing: reverse } = beat._cutaway;
+      cuts.push(
+        "[Shot " +
+          (cuts.length + 1) +
+          "] (" +
+          formatG(end) +
+          "-" +
+          formatG(finish) +
+          "s) " +
+          asSentence(reverse) +
+          " " +
+          listener +
+          " listens to " +
+          speaker +
+          " and reacts in silence, saying nothing. " +
+          STATIC_CAMERA +
+          "."
+      );
+    }
   });
   return openedMidExchange(beats, cuts).join("\n");
 };
@@ -996,7 +1299,8 @@ const mergeProse = (
 
   const parts: string[] = [];
   for (const beat of beats) {
-    const prose = beatProse(beat);
+    const prose =
+      beatProse(beat) || (beats.length === 1 ? textOf(beat._scene_prose) : "");
     if (prose) parts.push(asSentence(prose));
   }
   const body = openedMidExchange(beats, parts).join(" ");
@@ -1186,7 +1490,7 @@ const uncalibratedSequence = (
   prop_tokens: tokens(beat, "prop_tokens"),
   crowd_tokens: tokens(beat, "crowd_tokens"),
   camera,
-  _beats: [beat],
+  _beats: [{ ...beat, _move_kept: 0 in camera.moves }],
   warnings: [
     "this beat carries no calibrated duration, so it is rendered on its own"
   ]
@@ -1289,7 +1593,8 @@ const sequencesFrom = (
       _beats: beats.map((beat, index) => ({
         ...beat,
         duration_s: shares[index],
-        cut_offset_s: offsets[index]
+        cut_offset_s: offsets[index],
+        _move_kept: index in camera.moves
       })),
       warnings
     });
@@ -1307,6 +1612,7 @@ export const packRenderSequences = (
     referenceBudget?: number;
     maxTurns?: number;
     framingDurations?: Record<string, [number, number]> | false;
+    statedLengths?: Map<string, number>;
     targetDurationS?: number | null;
   } = {}
 ): RenderSequence[] => {
@@ -1326,6 +1632,8 @@ export const packRenderSequences = (
       : { ...DEFAULT_FRAMING_DURATIONS, ...(options.framingDurations ?? {}) };
 
   const balanced: Array<[boolean, Beat[]]> = [];
+  const grammar = coverageGrammar();
+  let previousTiming: string | null = null;
   let previousFraming: string | null = null;
   for (const [calibrated, run] of calibratedRuns(shots ?? [])) {
     if (!calibrated) {
@@ -1333,19 +1641,46 @@ export const packRenderSequences = (
       previousFraming = null;
       continue;
     }
+    const split = splitBeatsForSpeech(run, maxS, SPEECH_PACING_HEADROOM);
+    const timed = resolveShotFramings(split, previousTiming, budget);
+    previousTiming = lastFramingOf(timed) ?? previousTiming;
     const prepared = resolveShotFramings(
-      splitBeatsForSpeech(run, maxS, SPEECH_PACING_HEADROOM),
+      splitBeatsForSpeech(
+        run.flatMap(splitHeldExchange),
+        maxS,
+        SPEECH_PACING_HEADROOM
+      ),
       previousFraming,
       budget
     );
+    prepared.forEach((beat) => {
+      beat._framing = grammar(beat, beat._framing!);
+    });
+    stageStoryShots(prepared);
+    applyOriginalTiming(prepared, timed);
     previousFraming = lastFramingOf(prepared) ?? previousFraming;
     for (const group of balancedGroups(prepared, minS, limits)) {
       balanced.push([true, group]);
     }
   }
+  const bySequence: typeof balanced = [];
+  for (let i = 0; i < balanced.length;) {
+    const id = balanced[i]![1][0]!.sequence_id;
+    let end = i + 1;
+    while (end < balanced.length && balanced[end]![1][0]!.sequence_id === id)
+      end++;
+    const stated = options.statedLengths?.get(String(id));
+    const run = balanced.slice(i, end);
+    bySequence.push(
+      ...(stated
+        ? mergeTowardTarget(run, stated, minS, limits, wholeSeconds)
+        : run)
+    );
+    i = end;
+  }
   return sequencesFrom(
     mergeTowardTarget(
-      balanced,
+      bySequence,
       options.targetDurationS,
       minS,
       limits,
@@ -1384,9 +1719,14 @@ export type PackedShot = {
 export const packedBreakdownShots = (
   shots: Beat[],
   engine?: string | null,
-  targetDurationS?: number | null
+  targetDurationS?: number | null,
+  statedLengths?: Map<string, number>
 ): [PackedShot[], Array<{ key: unknown; warnings: string[] }>, number] => {
-  const packed = packRenderSequences(shots ?? [], { engine, targetDurationS });
+  const packed = packRenderSequences(shots ?? [], {
+    engine,
+    targetDurationS,
+    statedLengths
+  });
   const warnings = packed
     .filter((sequence) => sequence.warnings.length)
     .map((sequence) => ({

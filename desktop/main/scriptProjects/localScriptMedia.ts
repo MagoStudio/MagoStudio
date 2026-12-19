@@ -224,9 +224,46 @@ const runCutFfmpeg = async (args: string[]) => {
   });
 };
 
+export const storyboardPixels = (filename: string) =>
+  runImagePipe([
+    "-loglevel",
+    "error",
+    "-i",
+    filename,
+    "-vf",
+    "scale=1536:864",
+    "-frames:v",
+    "1",
+    "-pix_fmt",
+    "gray",
+    "-f",
+    "rawvideo",
+    "pipe:1"
+  ]);
+
+export const storyFinishFilter = (finish?: {
+  vertical: boolean;
+  shortEdge: number | null;
+}) => {
+  const filters: string[] = [];
+  if (finish?.vertical) filters.push("crop=trunc(ih*9/16/2)*2:ih");
+  const edge = finish?.shortEdge;
+  if (edge === 720 || edge === 1080)
+    filters.push(
+      "scale='if(lt(iw,ih)," +
+        edge +
+        ",-2)':'if(lt(iw,ih),-2," +
+        edge +
+        ")':flags=lanczos"
+    );
+  if (filters.length) filters.push("setsar=1");
+  return filters.join(",");
+};
+
 export const concatenateVideos = async (
   filenames: string[],
-  soundtrack?: { filename: string; gainDb: number }
+  soundtrack?: { filename: string; gainDb: number },
+  storyFinish?: { vertical: boolean; shortEdge: number | null }
 ): Promise<Buffer> => {
   if (!filenames.length) throw new Error("The local cut has no videos");
   const temporaryRoot = await mkdtemp(path.join(tmpdir(), "mago-studio-cut-"));
@@ -241,6 +278,7 @@ export const concatenateVideos = async (
   });
   await writeFile(manifest, ["ffconcat version 1.0", ...entries].join("\n"));
   try {
+    const filterVideo = storyFinishFilter(storyFinish);
     await runCutFfmpeg([
       "-hide_banner",
       "-loglevel",
@@ -253,8 +291,20 @@ export const concatenateVideos = async (
       manifest,
       "-map",
       "0",
-      "-c",
-      "copy",
+      ...(filterVideo
+        ? [
+            "-vf",
+            filterVideo,
+            "-c:v",
+            "libx264",
+            "-crf",
+            "17",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "copy"
+          ]
+        : ["-c", "copy"]),
       "-movflags",
       "+faststart",
       "-y",

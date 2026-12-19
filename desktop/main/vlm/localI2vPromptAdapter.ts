@@ -7,6 +7,8 @@ import type {
 
 import {
   adaptI2vPrompt,
+  resolveAdaptEngine,
+  validateFrameReferences,
   UNKNOWN_REFERENCE,
   type DescribedReferences,
   type ReferenceKind,
@@ -65,10 +67,17 @@ export class LocalI2vPromptAdapter {
   ): Promise<LocalAdaptI2vPromptResult> {
     const userPrompt = input.prompt.trim();
     if (!userPrompt) throw new Error("prompt is required");
+    const engine = resolveAdaptEngine(input.engine);
+    const described = await this.describeReferences(
+      input.reference_asset_ids ?? [],
+      engine
+    );
+    for (let i = 0; i < (input.audioReferenceCount ?? 0); i++)
+      described.audio.push(UNKNOWN_REFERENCE.audio);
     return adaptI2vPrompt({
       userPrompt,
-      described: await this.describeReferences(input.reference_asset_ids ?? []),
-      engine: input.engine,
+      described,
+      engine,
       durationSeconds: input.duration_s,
       aspect: input.aspect,
       run: this.dependencies.runTextPrompt
@@ -80,7 +89,8 @@ export class LocalI2vPromptAdapter {
    * order, which is what decides the slot numbers.
    */
   private async describeReferences(
-    assetIds: string[]
+    assetIds: string[],
+    engine: ReturnType<typeof resolveAdaptEngine>
   ): Promise<DescribedReferences> {
     const described: DescribedReferences = { image: [], video: [], audio: [] };
     for (const assetId of assetIds) {
@@ -94,6 +104,7 @@ export class LocalI2vPromptAdapter {
         throw new Error(
           `reference asset ${assetId} is a ${String(asset.type)}, which cannot be a reference`
         );
+      validateFrameReferences(engine, assetIds.length, kind !== "image");
       const description =
         kind === "image"
           ? await this.describeImage(asset)

@@ -1,10 +1,19 @@
+import { SELECTABLE_SHOT_RENDER_ENGINES } from "@domains/scriptProject/constants";
 import { describe, expect, it } from "vitest";
 
+import { RENDER_MODELS } from "./constants";
+import { runmuxSeedance2_5Fl2vModel } from "./runmuxSeedance2_5Fl2vModel";
+import { runmuxSeedance2_5FlashFl2vModel } from "./runmuxSeedance2_5FlashFl2vModel";
 import { runmuxSeedance2_5FlashModel } from "./runmuxSeedance2_5FlashModel";
 import { runmuxSeedance2_5Model } from "./runmuxSeedance2_5Model";
-import { VideoEngine } from "./types";
+import { VideoEngine, VideoModelDefinition } from "./types";
 
 const FPS = 24;
+
+const settingsOf = (model: VideoModelDefinition) =>
+  model.settingsGroups.flatMap((group) =>
+    group.sections.flatMap((section) => section.settings)
+  );
 
 const renderSettingsFor = (
   engine: VideoEngine,
@@ -99,6 +108,113 @@ describe("Runmux Seedance 2.5 text-to-video models", () => {
       );
 
       expect(impactToShow).toBe(expectedCredits);
+    }
+  );
+});
+
+describe("Runmux Seedance 2.5 first/last-frame models", () => {
+  it.each([
+    [runmuxSeedance2_5FlashFl2vModel, ["480p", "720p"]],
+    [runmuxSeedance2_5Fl2vModel, ["480p", "720p", "1080p"]]
+  ])("%#: offers its resolutions", (model, resolutions) => {
+    const resolutionSetting = settingsOf(model).find(
+      (setting) => setting.key === "resolution"
+    );
+
+    expect(
+      resolutionSetting?.type === "enum" &&
+        resolutionSetting.options.map((option) => option.value)
+    ).toEqual(resolutions);
+  });
+
+  it.each([runmuxSeedance2_5FlashFl2vModel, runmuxSeedance2_5Fl2vModel])(
+    "%#: runs 4 to 30 seconds, where a reference model starts at 5",
+    (model) => {
+      const durationSetting = settingsOf(model).find(
+        (setting) => setting.key === "durationInSeconds"
+      );
+
+      expect(durationSetting).toMatchObject({ min: 4, max: 30 });
+      expect(model.renderDurationLimits.modelLimits).toMatchObject({
+        minSeconds: 4,
+        maxSeconds: 30
+      });
+      expect(
+        settingsOf(runmuxSeedance2_5Model).find(
+          (setting) => setting.key === "durationInSeconds"
+        )
+      ).toMatchObject({ min: 5 });
+    }
+  );
+
+  it.each([runmuxSeedance2_5FlashFl2vModel, runmuxSeedance2_5Fl2vModel])(
+    "%#: asks for one First frame and one Last frame and no reference images or aspect ratio",
+    (model) => {
+      const settings = settingsOf(model);
+
+      expect(
+        settings
+          .filter((setting) => setting.ui === "MultiImageUploader")
+          .map((setting) => [
+            setting.key,
+            setting.specificConfig?.sourceRoles,
+            setting.specificConfig?.maxImageSlots
+          ])
+      ).toEqual([
+        ["first_frame", ["first_frame"], 1],
+        ["last_frame", ["last_frame"], 1]
+      ]);
+      expect(settings.map((setting) => setting.key)).not.toContain(
+        "aspect_ratio"
+      );
+    }
+  );
+
+  it("sends no aspect_ratio and no reference image ids, with sound on", () => {
+    const wireSettings = runmuxSeedance2_5Fl2vModel.formatValuesForBackend?.(
+      renderSettingsFor(VideoEngine.runmux_seedance_2_5_fl2v, "720p", 4),
+      {
+        frameRange: [0, 4 * FPS - 1],
+        fps: FPS,
+        sources: [
+          { asset_id: "first-1", type: "first_frame" },
+          { asset_id: "reference-1", type: "reference_frame" }
+        ]
+      }
+    );
+
+    expect(wireSettings).not.toHaveProperty("aspect_ratio");
+    expect(wireSettings?.image_ids).toBeUndefined();
+    expect(wireSettings).toMatchObject({
+      mago_engine: VideoEngine.runmux_seedance_2_5_fl2v,
+      resolution: "720p",
+      durationInSeconds: 4,
+      generate_audio: true
+    });
+  });
+
+  it.each([
+    [runmuxSeedance2_5FlashFl2vModel, runmuxSeedance2_5FlashModel],
+    [runmuxSeedance2_5Fl2vModel, runmuxSeedance2_5Model]
+  ])("%#: is priced like its reference sibling", (model, sibling) => {
+    const priceOf = (priced: VideoModelDefinition) =>
+      priced.calcEstimatedRenderTime(
+        renderSettingsFor(priced.name, "720p", 8),
+        8 * FPS
+      ).impactToShow;
+
+    expect(priceOf(model)).toBe(priceOf(sibling));
+  });
+
+  it.each([runmuxSeedance2_5FlashFl2vModel, runmuxSeedance2_5Fl2vModel])(
+    "%#: is not in the Video to Video model list or the Director and agent plan engine list",
+    (model) => {
+      expect(
+        RENDER_MODELS.map((renderModel) => renderModel.name)
+      ).not.toContain(model.name);
+      expect(SELECTABLE_SHOT_RENDER_ENGINES as readonly string[]).not.toContain(
+        model.name
+      );
     }
   );
 });

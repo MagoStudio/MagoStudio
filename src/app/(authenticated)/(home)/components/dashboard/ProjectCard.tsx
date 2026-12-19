@@ -19,7 +19,7 @@ type Props =
   | {
       isLoading?: false;
       title: string;
-      date: Date;
+      date?: Date;
       subtitle: string;
       image: string;
       origin?: "local" | "cloud";
@@ -110,12 +110,22 @@ export const ProjectCard: React.FC<Props> = ({
       >
         {title}
       </Text>
-      <div className="flex justify-between">
-        <Text component="p" variant="sm" color="glyph-secondary">
+      <div className="flex flex-wrap justify-between gap-x-2">
+        <Text
+          component="p"
+          variant="sm"
+          color="glyph-secondary"
+          whiteSpace="nowrap"
+        >
           {subtitle}
         </Text>
-        <Text component="p" variant="sm" color="glyph-secondary">
-          {date.toLocaleDateString()}
+        <Text
+          component="p"
+          variant="sm"
+          color="glyph-secondary"
+          whiteSpace="nowrap"
+        >
+          {date?.toLocaleDateString()}
         </Text>
       </div>
     </div>

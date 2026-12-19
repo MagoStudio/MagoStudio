@@ -6,6 +6,7 @@ import { atomicProduceFile } from "../storage/atomicFile";
 
 import { hashFile } from "./hashFile";
 import type { ModelGroupItem } from "./listModelGroupItems";
+import { matchInstalledModelFile } from "./matchInstalledModelFile";
 import { inferSetupFolders } from "./setupDestinations";
 
 const REQUEST_TIMEOUT_MS = 5_000;
@@ -78,8 +79,11 @@ export const copyModelsToRunningComfy = async (
         if (existing) {
           if (
             existing.isFile() &&
-            existing.size === item.bytes &&
-            (await hashFile(destination, signal)) === item.sha256
+            (await matchInstalledModelFile(
+              item,
+              { path: destination, size: existing.size },
+              signal
+            ))
           )
             return;
           throw new Error(

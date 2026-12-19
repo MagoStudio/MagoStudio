@@ -60,6 +60,7 @@ export const sceneCast = (shot: Row, keys: Row[]): Row[] => {
           {
             kind,
             name: String(key?.name || token),
+            asset_id: key?.effective_asset_id ?? null,
             description:
               typeof key?.description === "string" ? key.description : ""
           }

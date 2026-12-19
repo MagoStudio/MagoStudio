@@ -7,12 +7,6 @@ import { useTranslation } from "react-i18next";
 import { Img2ImgSchema, ModelSchemaMap, Img2ImgType } from "./schemas";
 import { buildImg2ImgFormValuesForModel } from "./utils/buildImg2ImgFormValuesForModel";
 
-const ALL_MODEL_OPTIONS = Object.values(ModelSchemaMap).map((model) => ({
-  label: model.label,
-  key: model.value,
-  description: model.description
-}));
-
 type Props = {
   availableModels?: Img2ImgType["model"][];
 };
@@ -21,9 +15,15 @@ export const ModelSelector: React.FC<Props> = ({ availableModels }) => {
   const { t } = useTranslation();
   const { reset, getValues, trigger } = useFormContext<Img2ImgType>();
 
+  const allModelOptions = Object.values(ModelSchemaMap).map((model) => ({
+    label: t(model.labelKey),
+    key: model.value,
+    description: t(model.descriptionKey)
+  }));
+
   const visibleOptions = availableModels
-    ? ALL_MODEL_OPTIONS.filter((option) => availableModels.includes(option.key))
-    : ALL_MODEL_OPTIONS;
+    ? allModelOptions.filter((option) => availableModels.includes(option.key))
+    : allModelOptions;
 
   const handleModelChange = useCallback(
     (newModel: Key | Key[] | null) => {

@@ -11,6 +11,8 @@ import {
   VoiceSourceMode
 } from "@home/script-project/components/CharacterVoiceDialogContent";
 import { ElevenLabsVoiceLibrary } from "@home/script-project/components/ElevenLabsVoiceLibrary";
+import { MyVoicesPanelView } from "@home/script-project/components/MyVoicesPanelView";
+import { MY_VOICES_PANEL_PROTOTYPE_VIEW_STATES } from "@home/script-project/components/utils/myVoicesPanelPrototypeStates";
 import { VOICE_DESIGN_PANEL_PROTOTYPE_VIEW_STATES } from "@home/script-project/components/utils/voiceDesignPanelPrototypeStates";
 import { VOICE_SAMPLE_PANEL_PROTOTYPE_VIEW_STATES } from "@home/script-project/components/utils/voiceSamplePanelPrototypeStates";
 import { VoiceDesignPanelView } from "@home/script-project/components/VoiceDesignPanelView";
@@ -242,6 +244,7 @@ const CREATE_TAB_EXAMPLES: DialogExample[] = Object.entries(
         onEnhanceSelectedChange={doNothing}
         onGenerateVoices={doNothing}
         onPlayPreview={doNothing}
+        onStopPreview={doNothing}
         onChooseVoice={doNothing}
       />
     )
@@ -328,6 +331,7 @@ const UPLOAD_TAB_EXAMPLES: DialogExample[] = Object.entries(
         {...viewState}
         onSampleFilesChosen={doNothing}
         onPlaySample={doNothing}
+        onStopPlayback={doNothing}
         onRemoveSample={doNothing}
         onConsentChange={doNothing}
         onCloneVoice={doNothing}
@@ -397,6 +401,56 @@ const LIBRARY_TAB_EXAMPLES: DialogExample[] = [
   })
 ];
 
+const MY_VOICES_TAB_TITLES: Record<
+  keyof typeof MY_VOICES_PANEL_PROTOTYPE_VIEW_STATES,
+  { title: string; note: string }
+> = {
+  loading: {
+    title: "Loading",
+    note: "Your voices from every project are on their way."
+  },
+  voicesListed: {
+    title: "Voices listed",
+    note: "Voices made in other projects. Nothing picked yet. Save is disabled."
+  },
+  voiceSelected: {
+    title: "Voice selected",
+    note: "Captain Reyes is picked for this character and playing, so its speaker shows stop. Save is enabled."
+  },
+  noVoices: {
+    title: "No voices yet",
+    note: "You have not created or cloned a voice in any project."
+  },
+  voicesUnavailable: {
+    title: "Voices unavailable",
+    note: "The request for your voices failed."
+  }
+};
+
+const MY_VOICES_TAB_EXAMPLES: DialogExample[] = Object.entries(
+  MY_VOICES_PANEL_PROTOTYPE_VIEW_STATES
+).map(([stateKey, viewState]) => {
+  const { title, note } =
+    MY_VOICES_TAB_TITLES[
+      stateKey as keyof typeof MY_VOICES_PANEL_PROTOTYPE_VIEW_STATES
+    ];
+  return {
+    title,
+    note,
+    voiceSourceMode: "mine",
+    isSaveVoiceButtonDisabled: !viewState.selectedLibraryVoiceAssetId,
+    voiceSourcePanel: (
+      <MyVoicesPanelView
+        {...viewState}
+        isDisabled={false}
+        onSelectLibraryVoice={doNothing}
+        onPlayLibraryVoicePreview={doNothing}
+        onStopLibraryVoicePreview={doNothing}
+      />
+    )
+  };
+});
+
 const meta: Meta = {
   title: "Script project/Character voice dialog states",
   parameters: { layout: "fullscreen" }
@@ -434,6 +488,17 @@ export const LibraryTab: Story = {
       <StatesGallery
         heading="Character voice dialog: Choose from the library tab"
         examples={LIBRARY_TAB_EXAMPLES}
+      />
+    </ScrollablePage>
+  )
+};
+
+export const MyVoicesTab: Story = {
+  render: () => (
+    <ScrollablePage>
+      <StatesGallery
+        heading="Character voice dialog: My voices tab"
+        examples={MY_VOICES_TAB_EXAMPLES}
       />
     </ScrollablePage>
   )

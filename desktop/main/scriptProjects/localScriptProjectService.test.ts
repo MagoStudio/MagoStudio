@@ -8,10 +8,12 @@ import {
   resolveLocalH3TextEncoder,
   stripQwenReasoning
 } from "./localScriptProjectService";
+import { fingerprint } from "./renderSpec";
+import { sheetSpec } from "./sheets/planSheetRun";
 
 afterEach(() => vi.restoreAllMocks());
 
-it("saves the headcount inside a cloud chat text reply after editing a crowd", async () => {
+it("requests a structured crowd estimate with the name and caps it at the production maximum", async () => {
   let state: Record<string, unknown> = {
     keys: [{ token: "fans", kind: "crowd", name: "Fans" }],
     shots: []
@@ -29,11 +31,12 @@ it("saves the headcount inside a cloud chat text reply after editing a crowd", a
     async () => "http://localhost:8188",
     undefined,
     undefined,
-    async () => ({
-      content: JSON.stringify({
-        text: JSON.stringify({ size: 12, density: "dense" })
-      })
-    })
+    async (operation, body) => {
+      expect(operation).toBe("story");
+      expect(body.message).toContain("Group: Fans: A dozen supporters");
+      expect(body.message).toContain("small_group");
+      return { content: JSON.stringify({ size: 45000, density: "dense" }) };
+    }
   );
   await service.update({
     projectId: "p",
@@ -43,7 +46,7 @@ it("saves the headcount inside a cloud chat text reply after editing a crowd", a
   await vi.waitFor(() =>
     expect(state.keys).toMatchObject([
       {
-        estimated_headcount: { size: 12, density: "dense" },
+        estimated_headcount: { size: 10000, density: "dense" },
         estimate_started_at: null
       }
     ])
@@ -151,6 +154,20 @@ describe("local design versions", () => {
     expect(prompt).toContain('into the "Winter coat" design version');
     expect(prompt).toContain("Preserve the exact same character identity");
     expect(prompt).toContain("Replace the jacket");
+  });
+
+  it("turns the camera around for a reverse environment without locking its viewpoint", () => {
+    const prompt = buildDesignVariantEditPrompt(
+      { kind: "environment", token: "pier--reverse" },
+      "A view towards land",
+      "Ink"
+    );
+    expect(prompt).toContain(
+      "after a 180° turn: same materials, light, colours and time of day."
+    );
+    expect(prompt).toContain("A view towards land");
+    expect(prompt).toContain("Ink");
+    expect(prompt).not.toContain("viewpoint layout");
   });
 });
 
@@ -1248,6 +1265,78 @@ const stepStatusesFor = (
   ((plan?.steps ?? []) as Array<Record<string, unknown>>)
     .filter(isStepForItem)
     .map((step) => step.status);
+
+describe("Story sheet selection", () => {
+  it("selects an existing matching image and refreshes shot references without changing Director pins", async () => {
+    const model = "qwen_image_2512_local";
+    const key = {
+      token: "cat",
+      name: "Cat",
+      prompt: "Orange cat",
+      kind: "character"
+    };
+    const spec = sheetSpec(key, key.prompt, model, [], {});
+    const { service, stored, plans } = createInMemoryScriptProjectStore({
+      keys: [
+        {
+          ...key,
+          effective_asset_id: "tabby",
+          selected_asset_id: "tabby",
+          images: [
+            {
+              asset_id: "orange",
+              source: "render",
+              fingerprint: fingerprint(spec)
+            },
+            { asset_id: "tabby", source: "render", fingerprint: "other" }
+          ]
+        }
+      ],
+      shots: [{ timeline_id: "scene", tags: { characters: ["cat"] } }]
+    });
+    const input = {
+      projectId: "project-1",
+      isDryRun: false,
+      tokens: ["cat"],
+      settings: { render_model: model }
+    };
+    await service.generateSheets(input);
+    expect(stored.state.keys).toMatchObject([{ effective_asset_id: "tabby" }]);
+    await service.generateStorySheets({ ...input, redrawUploads: [] });
+    expect(plans.size).toBe(0);
+    expect(stored.state.keys).toMatchObject([
+      { effective_asset_id: "orange", selected_asset_id: "orange" }
+    ]);
+    expect(stored.state.shots).toMatchObject([
+      { references: { characters: [{ token: "cat", asset_id: "orange" }] } }
+    ]);
+  });
+
+  it("redraws only explicitly unlocked uploads with their own references", async () => {
+    const { service, plans } = createInMemoryScriptProjectStore({
+      keys: ["cat", "dog"].map((token) => ({
+        token,
+        name: token,
+        effective_source: "upload",
+        effective_asset_id: token,
+        reference_asset_ids: [token],
+        images: []
+      })),
+      shots: []
+    });
+    const run = await service.generateStorySheets({
+      projectId: "project-1",
+      isDryRun: false,
+      tokens: ["dog", "cat"],
+      redrawUploads: ["cat"],
+      settings: { render_model: "seedream_5_pro_t2i" }
+    });
+    expect(run.would_run).toEqual(["cat"]);
+    expect(plans.get(String(run.plan_id))?.local_targets).toMatchObject([
+      { token: "cat", _local_reference_asset_ids: ["cat"] }
+    ]);
+  });
+});
 
 describe("local sheet group creation", () => {
   it.each([7, 700])(

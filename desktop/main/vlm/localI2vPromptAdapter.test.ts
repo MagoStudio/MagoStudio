@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { LocalAsset } from "../../shared/contracts";
 
 import { LocalI2vPromptAdapter } from "./localI2vPromptAdapter";
+import {
+  SEEDANCE_CLOSINGS,
+  NO_TEXT_OVERLAYS
+} from "./prompts/textContracts.generated";
 
 const asset = (
   id: string,
@@ -129,5 +133,102 @@ describe("LocalI2vPromptAdapter", () => {
     await expect(
       adapter.adapt({ prompt: "she walks", reference_asset_ids: ["gone"] })
     ).rejects.toThrow("reference asset gone not found");
+  });
+});
+
+describe("production video prompt families", () => {
+  it.each(["runmux_seedance_2_5", "runmux_seedance_2_5_flash", "seedance_2_5"])(
+    "uses %s numbering with local references and existing audio slots",
+    async (engine) => {
+      const { adapter, dependencies } = setup([
+        asset("v", "VIDEO"),
+        asset("i", "IMAGE")
+      ]);
+      dependencies.runTextPrompt
+        .mockResolvedValueOnce("invalid")
+        .mockResolvedValueOnce(
+          '<think>plan</think>{"adapted_prompt":"<IMAGE_1> follows <Video 1> to <Audio 1>"}'
+        );
+      const result = await adapter.adapt({
+        prompt: "Follow",
+        reference_asset_ids: ["v", "i"],
+        engine,
+        audioReferenceCount: 1,
+        duration_s: 6,
+        aspect: "16:9"
+      });
+      expect(result.adapted_prompt).toBe(
+        `@Image1 follows @Video1 to @Audio1\n\n${SEEDANCE_CLOSINGS.timestamps}`
+      );
+      expect(dependencies.runTextPrompt).toHaveBeenCalledWith(
+        expect.stringContaining("USER_PROMPT: Follow\nENGINE: Seedance")
+      );
+      expect(result.reference_inventory).toContain("DURATION: 6\nASPECT: 16:9");
+      expect(result.reference_inventory).toContain("AUDIO_1: an audio clip");
+    }
+  );
+  it("uses explicit no-reference instructions for HappyWan", async () => {
+    const { adapter, dependencies } = setup([]);
+    dependencies.runTextPrompt.mockResolvedValueOnce(
+      '{"adapted_prompt":"A bell rings."}'
+    );
+    const result = await adapter.adapt({
+      engine: "happy_wan",
+      prompt: "A bell"
+    });
+    expect(result.adapted_prompt).toBe(`A bell rings.\n\n${NO_TEXT_OVERLAYS}`);
+    expect(dependencies.runTextPrompt).toHaveBeenCalledWith(
+      expect.stringContaining("REFERENCES: none\nENGINE: HappyWan.")
+    );
+  });
+  it("renders first and last frame labels and flags invented slots", async () => {
+    const { adapter, dependencies } = setup([
+      asset("a", "IMAGE"),
+      asset("b", "IMAGE")
+    ]);
+    dependencies.runTextPrompt.mockResolvedValueOnce(
+      '{"adapted_prompt":"<Picture 1> to <IMAGE_2> via <Picture 3>"}'
+    );
+    const result = await adapter.adapt({
+      engine: "seedance_2_i2v_fast",
+      prompt: "Morph",
+      reference_asset_ids: ["a", "b"]
+    });
+    expect(result.adapted_prompt).toBe(
+      `the first frame to the last frame via reference image 3\n\n${SEEDANCE_CLOSINGS.classic}`
+    );
+    expect(result.label_warnings).toContain(
+      "cites <Picture [3]> but only 2 image reference(s) were sent"
+    );
+  });
+  it("refuses unsupported engines and wrong first/last inputs before inference", async () => {
+    const { adapter, dependencies } = setup([
+      asset("v", "VIDEO"),
+      asset("a", "IMAGE")
+    ]);
+    await expect(
+      adapter.adapt({
+        engine: "plain",
+        prompt: "go",
+        reference_asset_ids: ["v"]
+      })
+    ).rejects.toThrow("plain prompt");
+    expect(dependencies.getAsset).not.toHaveBeenCalled();
+    await expect(
+      adapter.adapt({
+        engine: "seedance_2_i2v",
+        prompt: "go",
+        reference_asset_ids: ["v"]
+      })
+    ).rejects.toThrow("images only");
+    await expect(
+      adapter.adapt({
+        engine: "seedance_2_i2v",
+        prompt: "go",
+        reference_asset_ids: ["a", "a", "a"]
+      })
+    ).rejects.toThrow("at most 2");
+    expect(dependencies.runTextPrompt).not.toHaveBeenCalled();
+    expect(dependencies.captionVideo).not.toHaveBeenCalled();
   });
 });

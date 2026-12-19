@@ -9,6 +9,7 @@ import { usePrices } from "@hooks/payment/usePrices";
 import { SubscriptionType } from "@schemas/balance";
 import { PriceOption } from "@schemas/price";
 import { isNewUsersPaywallOpenAtom } from "@store/atoms";
+import { formatCreditCount } from "@utils/formatCreditCount";
 import { useAtom } from "jotai";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -31,7 +32,11 @@ export const NewUsersPaywall: React.FC = () => {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useAtom(isNewUsersPaywallOpenAtom);
   const { data: pricesData } = usePrices();
-  const { mutate: createCheckoutSession } = useCreateCheckoutSession();
+  const {
+    mutate: createCheckoutSession,
+    isPending: isCheckoutPending,
+    isError: didCheckoutFail
+  } = useCreateCheckoutSession();
   const router = useRouter();
 
   const close = () => setIsOpen(false);
@@ -54,33 +59,20 @@ export const NewUsersPaywall: React.FC = () => {
     router.push(ROUTES.PRICING_PAGE);
   };
 
-  const subscribe = (plan: PriceOption) => {
-    close();
-    createCheckoutSession({
-      priceId: plan.id,
-      addCoupon: getDiscountedPrice(plan) !== undefined
-    });
-  };
+  const subscribe = (plan: PriceOption) =>
+    createCheckoutSession(
+      {
+        priceId: plan.id,
+        addCoupon: getDiscountedPrice(plan) !== undefined
+      },
+      { onSuccess: close }
+    );
 
-  const freeRendersLine = (
-    boldLabel: string,
-    restLabel: string,
-    simultaneousNote: string
-  ) => (
-    <Text
-      variant="md"
-      align="center"
-      whiteSpace="pre-line"
-      className="leading-5"
-    >
-      <Text component="span" variant="md" weight="bold">
-        {boldLabel}
-      </Text>
-      {restLabel}
-      {"\n"}
-      <Text component="span" variant="md" color="glyph-tertiary">
-        {simultaneousNote}
-      </Text>
+  const monthlyCreditsLine = (plan: PriceOption) => (
+    <Text variant="md" align="center">
+      {t("new_users_paywall.monthly_credits.label", {
+        credits: formatCreditCount(plan.credits)
+      })}
     </Text>
   );
 
@@ -117,6 +109,13 @@ export const NewUsersPaywall: React.FC = () => {
       unlimitedTitleHeight
       titleContent={title(t("new_users_paywall.title.label"))}
     >
+      {didCheckoutFail && (
+        <div role="alert">
+          <Text align="center" color="glyph-error">
+            {t("notifications.payment_flow_checkout_session_error.description")}
+          </Text>
+        </div>
+      )}
       <div className="flex w-full flex-col items-stretch gap-4 pt-5 md:flex-row">
         <PaywallPlanCard
           name={t("new_users_paywall.free.name.label")}
@@ -142,13 +141,10 @@ export const NewUsersPaywall: React.FC = () => {
             price={pro.price}
             originalPrice={pro.originalPrice}
             priceCaption={pro.priceCaption}
-            features={freeRendersLine(
-              t("new_users_paywall.pro.free_renders_bold.label"),
-              t("new_users_paywall.pro.free_renders_rest.label"),
-              t("new_users_paywall.pro.simultaneous_note.label")
-            )}
+            features={monthlyCreditsLine(proPlan)}
             ctaLabel={t("new_users_paywall.subscribe.label")}
             onCtaPress={() => subscribe(proPlan)}
+            isCtaDisabled={isCheckoutPending}
             learnMoreLabel={t("new_users_paywall.learn_more.label")}
             onLearnMorePress={goToPricing}
             testId="paywall-card-pro"
@@ -162,13 +158,10 @@ export const NewUsersPaywall: React.FC = () => {
             price={studio.price}
             originalPrice={studio.originalPrice}
             priceCaption={studio.priceCaption}
-            features={freeRendersLine(
-              t("new_users_paywall.studio.free_renders_bold.label"),
-              t("new_users_paywall.studio.free_renders_rest.label"),
-              t("new_users_paywall.studio.simultaneous_note.label")
-            )}
+            features={monthlyCreditsLine(studioPlan)}
             ctaLabel={t("new_users_paywall.subscribe.label")}
             onCtaPress={() => subscribe(studioPlan)}
+            isCtaDisabled={isCheckoutPending}
             learnMoreLabel={t("new_users_paywall.learn_more.label")}
             onLearnMorePress={goToPricing}
             highlighted

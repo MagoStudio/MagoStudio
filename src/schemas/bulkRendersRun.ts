@@ -201,12 +201,42 @@ export type BulkRendersRunDetailShotOverride = z.infer<
   typeof BulkRendersRunDetailShotOverrideSchema
 >;
 
+const BulkRendersRunShotLaunchSpecSchema = z.looseObject({
+  settings: z
+    .looseObject({
+      engine: z.string().nullish(),
+      frame_range: z.tuple([z.number(), z.number()]).nullish().catch(undefined),
+      max_quality_retries: z.number().nullish(),
+      prime: z.boolean().nullish()
+    })
+    .catch({}),
+  output_size: z.array(z.number()).nullish().catch(undefined),
+  references: z.record(z.string(), z.array(z.string())).catch({}),
+  sequential: z.unknown().optional()
+});
+
+export type BulkRendersRunShotLaunchSpec = z.infer<
+  typeof BulkRendersRunShotLaunchSpecSchema
+>;
+
+const BulkRendersRunDetailShotSchema = z.looseObject({
+  render_spec: z
+    .looseObject({ spec: BulkRendersRunShotLaunchSpecSchema })
+    .nullish()
+    .catch(undefined)
+});
+
 const BulkRendersRunDetailInputDataSchema = z.looseObject({
   img2img_settings: BulkRendersRunDetailImg2ImgSettingsSchema.nullish(),
   video_settings: BulkRendersRunDetailVideoSettingsSchema.nullish(),
   shot_overrides: z
     .record(z.string(), BulkRendersRunDetailShotOverrideSchema)
+    .nullish(),
+  timeline_ids: z.array(z.string()).nullish().catch(undefined),
+  shots: z
+    .array(BulkRendersRunDetailShotSchema.nullable().catch(null))
     .nullish()
+    .catch(undefined)
 });
 
 export const BulkRendersRunDetailSchema = z.looseObject({

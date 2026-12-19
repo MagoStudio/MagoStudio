@@ -1,3 +1,8 @@
+import {
+  isSheetRenderModel,
+  WIDE_ENVIRONMENT_RENDER_MODEL,
+  WIDE_ENVIRONMENT_OUTPUT_SIZE
+} from "../../../shared/sheetRenderModels";
 import { textOf } from "../../vlm/dialogue";
 import { changedFields, fingerprint } from "../renderSpec";
 import { applyVisualStyle } from "../visualStyle";
@@ -119,8 +124,12 @@ export const sheetSpec = (
     if (key.headcount == null && key.estimated_headcount)
       spec.estimated_headcount = key.estimated_headcount;
   }
-  if (key.kind === "environment" && key.environment_reference === "wide")
+  if (key.kind === "environment" && key.environment_reference === "wide") {
     spec.environment_reference = "wide";
+    spec.output_size = WIDE_ENVIRONMENT_OUTPUT_SIZE;
+    if (isSheetRenderModel(renderModel))
+      spec.render_model = WIDE_ENVIRONMENT_RENDER_MODEL;
+  }
   if (
     Array.isArray(key.distinctive_features) &&
     key.distinctive_features.length
@@ -130,14 +139,6 @@ export const sheetSpec = (
   if (extra.visualStyle?.trim()) spec.visual_style = extra.visualStyle.trim();
   return spec;
 };
-
-/** The fingerprints a key has finished rendering, read off its images. */
-const renderedFingerprints = (key: JsonRecord): Set<string> =>
-  new Set(
-    records(key.images).flatMap((image) =>
-      typeof image.fingerprint === "string" ? [image.fingerprint] : []
-    )
-  );
 
 export const sheetSpecsInFlight = (
   plans: JsonRecord[]
@@ -164,6 +165,8 @@ export interface SheetRunRequest {
   promptOverride?: string;
   /** `reference_asset_ids` / `reference_instruction` from the body, when sent. */
   referenceFields?: JsonRecord;
+  /** Present only for Stories. Other uploads remain pinned. */
+  storyRedrawUploads?: ReadonlySet<string>;
 }
 
 export interface PlannedSheet {
@@ -179,6 +182,7 @@ export interface PlannedSheet {
 export interface SheetRunPlan {
   preview: JsonRecord;
   planned: PlannedSheet[];
+  matchingImages: Map<string, string>;
   /** The references to save on the one requested key, when the body sent some. */
   requestedReferences: SheetReferences | null;
 }
@@ -229,6 +233,7 @@ export const planSheetRun = ({
   const skipped: JsonRecord[] = [];
   const changed: Record<string, string[]> = {};
   const planned: PlannedSheet[] = [];
+  const matchingImages = new Map<string, string>();
   for (const original of keys) {
     const token = textOf(original.token);
     if (original.enabled === false) {
@@ -246,6 +251,7 @@ export const planSheetRun = ({
         : original;
     if (
       key.effective_source === "upload" &&
+      !request.storyRedrawUploads?.has(token) &&
       !requestedReferences &&
       typeof request.promptOverride !== "string"
     ) {
@@ -260,17 +266,29 @@ export const planSheetRun = ({
         : sheetPrompt(key);
     const master = masterFor(key);
     const spec = sheetSpec(key, basePrompt, request.renderModel, outputSize, {
-      masterAssetId: master?.assetId,
+      masterAssetId: master
+        ? (matchingImages.get(master.token) ?? master.assetId)
+        : undefined,
       visualStyle
     });
     const value = fingerprint(spec);
     const isMasterRendering =
       !!master && planned.some((item) => item.token === master.token);
-    if (
-      !isForced &&
-      !isMasterRendering &&
-      renderedFingerprints(key).has(value)
-    ) {
+    const match = records(key.images).find(
+      (image) => image.fingerprint === value
+    );
+    if (!isForced && !isMasterRendering && match) {
+      // Stories follow the requested spec. Director preserves manual pins.
+      if (
+        request.storyRedrawUploads &&
+        typeof match.asset_id === "string" &&
+        !records(key.images).some(
+          (image) =>
+            image.asset_id === key.effective_asset_id &&
+            image.fingerprint === value
+        )
+      )
+        matchingImages.set(token, match.asset_id);
       skipped.push({ token, reason: "already rendered with these inputs" });
       continue;
     }
@@ -299,6 +317,7 @@ export const planSheetRun = ({
       changed
     },
     planned,
+    matchingImages,
     requestedReferences
   };
 };

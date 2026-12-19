@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { getBulkRenderingImageSettingKeyForModel } from "./getBulkRenderingImageSettingKeyForModel";
 
 const IMAGE_MODELS_WITH_NO_TUNABLE = new Set([
+  "gpt_image_2_5_azure",
   "gpt_image_2_6",
   "nanobanana_pro",
   "qwen",

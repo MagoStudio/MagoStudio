@@ -1,4 +1,5 @@
 import { happyHorse1Model } from "./happyHorse1Model";
+import { happyWanVideoToVideoModel } from "./happyWanVideoToVideoModel";
 import { kling2_6MotionControlModel } from "./kling2_6MotionControlModel";
 import { kling3_0MotionControlModel } from "./kling3_0MotionControlModel";
 import { klingO1Model } from "./klingO1Model";
@@ -28,6 +29,7 @@ import { seedance2_5Model } from "./seedance2_5Model";
 import { seedance2I2vFastModel } from "./seedance2I2vFastModel";
 import { seedance2I2vModel } from "./seedance2I2vModel";
 import { seedance2Model } from "./seedance2Model";
+import { topazPrecisionUpscalerRenderModel } from "./topazPrecisionUpscalerRenderModel";
 import { VideoEngine, VideoModelDefinition } from "./types";
 import { v1_0_0_maskRenderModel } from "./v1_0_0_maskVideoModel";
 import { v5_1_0InpaintingRenderModel } from "./v5_1_0InpaintingVideoModel";
@@ -45,6 +47,7 @@ export const RENDER_MODELS: VideoModelDefinition[] = [
   magoV3_4_0RenderModel,
   v5_1_0InpaintingRenderModel,
   magoV8_0_0RenderModel,
+  happyWanVideoToVideoModel,
   happyHorse1Model,
   wanAnimate22Model,
   wanVace21Model,
@@ -63,6 +66,7 @@ export const RENDER_MODELS: VideoModelDefinition[] = [
   v1_0_0_maskRenderModel,
   magoV1_0_0upscalerRenderModel,
   magoV2_0_0EsrganUpscalerRenderModel,
+  topazPrecisionUpscalerRenderModel,
   ltx23SpatialUpscalerModel,
   magoV3_3_0_cnetsRenderModel,
   magoV3_3_0RenderModel,
@@ -75,6 +79,7 @@ export const UPSCALE_MODELS: VideoEngine[] = [
   VideoEngine.v1_0_0_upscaler,
   VideoEngine.v2_0_0_esrgan_upscaler,
   VideoEngine.V7_0_0,
+  VideoEngine.topaz_precision,
   VideoEngine.ltx_2_3_spatial_upscaler
 ];
 

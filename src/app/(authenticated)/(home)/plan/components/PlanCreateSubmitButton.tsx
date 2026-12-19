@@ -66,6 +66,7 @@ export const PlanCreateSubmitButton: React.FC<PlanCreateSubmitButtonProps> = ({
       {t("plan.submit.label")}
       <CreditCoin
         count={totalCost}
+        isFree={totalCost === 0}
         color="glyph-primary"
         weight="bold"
         marginLeft

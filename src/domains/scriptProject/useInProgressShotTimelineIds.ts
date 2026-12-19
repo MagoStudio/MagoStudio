@@ -20,9 +20,13 @@ export const useInProgressShotTimelineIds = (
 } => {
   const { data: projectPlans } = useBulkRendersRunsForProject(projectId);
 
-  const unfinishedPlanStepsRequests = (projectPlans ?? [])
-    .filter((plan) => !isPlanRunFinished(plan.status))
-    .map((plan) => ({ bulkRunId: plan.id, isRunActive: true }));
+  const unfinishedPlans = (projectPlans ?? []).filter(
+    (plan) => !isPlanRunFinished(plan.status)
+  );
+  const unfinishedPlanStepsRequests = unfinishedPlans.map((plan) => ({
+    bulkRunId: plan.id,
+    isRunActive: true
+  }));
 
   const stepsPerPlan = useBulkRendersRunStepsForRuns(
     unfinishedPlanStepsRequests,
@@ -30,7 +34,10 @@ export const useInProgressShotTimelineIds = (
   );
 
   const inProgressShotTimelineIds = new Set<string>();
-  for (const steps of stepsPerPlan) {
+  for (const [planIndex, steps] of stepsPerPlan.entries()) {
+    const isPlanPausedUntilResumed =
+      unfinishedPlans[planIndex].status === "PAUSED";
+    if (isPlanPausedUntilResumed) continue;
     for (const timelineId of collectInProgressTimelineIds(steps)) {
       inProgressShotTimelineIds.add(timelineId);
     }

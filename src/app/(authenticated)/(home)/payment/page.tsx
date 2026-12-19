@@ -32,11 +32,11 @@ export default function Payment() {
   };
 
   return (
-    <div className="flex flex-col flex-1 items-center m-auto px-7 py-4 bg-[url('/assets/images/background/pricing-pattern.svg')] bg-no-repeat bg-fixed min-h-screen bg-position-[calc(50%_+_var(--app-sidebar-current-width)_/_2)_0px] box-content">
+    <div className="flex flex-col flex-1 items-center m-auto px-4 sm:px-7 py-4 bg-[url('/assets/images/background/pricing-pattern.svg')] bg-no-repeat bg-fixed min-h-screen bg-position-[calc(50%_+_var(--app-sidebar-current-width)_/_2)_0px] max-sm:bg-position-[50%_0px] box-content">
       <div className="w-full">
         <div className="mb-10">
           <PaymentInfoTitle
-            className="max-w-[50%]"
+            className="text-2xl md:max-w-[50%] md:text-3xl"
             title={t("titles.our_plans_and_credits.label")}
           />
         </div>
@@ -65,14 +65,14 @@ export default function Payment() {
         </TabPanel>
       </Tabs>
 
-      <section className="pt-8 relative m-auto w-full lg:max-w-(--breakpoint-xl) min-w-5xl">
-        <div className="grid w-full grid-cols-2">
+      <section className="pt-8 relative m-auto w-full lg:max-w-(--breakpoint-xl) lg:min-w-5xl">
+        <div className="grid w-full grid-cols-1 md:grid-cols-2">
           <PricingCustomSolution />
           <PricingContactForm />
         </div>
       </section>
 
-      <section className="pt-8 relative m-auto w-full lg:max-w-(--breakpoint-xl) min-w-5xl">
+      <section className="pt-8 relative m-auto w-full lg:max-w-(--breakpoint-xl) lg:min-w-5xl">
         <PaymentInfo />
       </section>
     </div>

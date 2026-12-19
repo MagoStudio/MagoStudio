@@ -318,6 +318,9 @@ const SceneCard = ({
       amount: Math.round((sceneDurationSeconds ?? 5) * 204)
     })}
     hasShotChangedSinceRender={example.hasShotChangedSinceRender ?? true}
+    isStoryboardBeingReadForScene={false}
+    isScenePreviewUpToDate={false}
+    isScenePreviewDryRunAwaitingFirstAnswer={false}
     changedPaths={example.changedPaths}
     onSaveSceneShots={doNothing}
     onSaveTags={doNothing}
@@ -325,6 +328,7 @@ const SceneCard = ({
     characterNamesWithoutVoice={[]}
     untaggedSpeakers={[]}
     onRetryRender={doNothing}
+    onPressPreviewScene={doNothing}
     onPinVersion={doNothing}
     storyboard={
       example.sceneStoryboard ??

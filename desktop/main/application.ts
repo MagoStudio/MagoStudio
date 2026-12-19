@@ -66,6 +66,7 @@ import {
   startupComplete
 } from "./startupDiagnostics";
 import { LocalI2vPromptAdapter } from "./vlm/localI2vPromptAdapter";
+import { enhanceLocalPrompt } from "./vlm/textPromptEnhancement";
 import { VlmService } from "./vlm/vlmService";
 
 const databaseManager = new DatabaseManager();
@@ -86,16 +87,17 @@ const vlmService = new VlmService(projectRepository, librarySettings);
 // The backend describes every upload and render.
 const describeImageLater = (assetId: string) =>
   vlmService.describeAssetLater(assetId);
+const runLocalTextPrompt = async (prompt: string) =>
+  new ComfyScriptProjectClient(
+    await librarySettings.getComfyEndpoint(),
+    await librarySettings.getScriptTextModel()
+  ).runPromptAdaptation(prompt);
 const i2vPromptAdapter = new LocalI2vPromptAdapter({
   getAsset: (assetId) => projectRepository.getAsset(assetId),
   describeImage: (assetId) => vlmService.describeImageAsset(assetId),
   captionVideo: async (assetId) =>
     (await vlmService.captionAsset(assetId)).prompt,
-  runTextPrompt: async (prompt) =>
-    new ComfyScriptProjectClient(
-      await librarySettings.getComfyEndpoint(),
-      await librarySettings.getScriptTextModel()
-    ).runPromptAdaptation(prompt)
+  runTextPrompt: runLocalTextPrompt
 });
 const textModelBridge = new TextModelBridge();
 const localScriptProjectService = new LocalScriptProjectService(
@@ -105,8 +107,7 @@ const localScriptProjectService = new LocalScriptProjectService(
   () => librarySettings.getScriptTextModel(),
   (sourcePath, kind) => vlmService.describeEntityImage(sourcePath, kind),
   textModelBridge.run,
-  (input) => vlmService.evaluateShotVideo(input),
-  (prompt) => vlmService.estimateCrowdSize(prompt)
+  (input) => vlmService.evaluateShotVideo(input)
 );
 const localScriptChatService = new LocalScriptChatService(
   new ScriptChatMessageRepository(databaseManager),
@@ -433,7 +434,11 @@ void app
     registerImageRenderHandlers(imageRenderService, cloudRenderJobRepository);
     registerMediaHandlers(videoFrameService);
     registerCloudStorageHandlers();
-    registerVlmHandlers(vlmService, i2vPromptAdapter);
+    registerVlmHandlers(vlmService, i2vPromptAdapter, (input) =>
+      enhanceLocalPrompt(input, runLocalTextPrompt, (projectId) =>
+        scriptProjectSnapshotRepository.get(projectId)
+      )
+    );
 
     registerLocalSetupHandlers({
       settings: librarySettings,
@@ -455,7 +460,9 @@ void app
     );
     registerScriptProjectHandlers({
       repository: scriptProjectSnapshotRepository,
+      describeStoryImage: (assetId) => vlmService.describeImageAsset(assetId),
       service: localScriptProjectService,
+      projects: projectRepository,
       chat: localScriptChatService,
       databaseManager,
       settings: librarySettings

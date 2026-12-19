@@ -187,19 +187,6 @@ export const sequentialShotConfig = (
   return [config, null];
 };
 
-/** The specs a shot has actually finished rendering, read off its versions. */
-export const renderedFingerprints = (
-  cutShot: JsonRecord | undefined
-): Set<string> =>
-  new Set(
-    records(cutShot?.versions)
-      .filter(
-        (version) =>
-          version.ready === true && typeof version.fingerprint === "string"
-      )
-      .map((version) => String(version.fingerprint))
-  );
-
 export const shotSpecsInFlight = (
   plans: JsonRecord[]
 ): Map<string, Set<string>> => {
@@ -231,6 +218,7 @@ export interface ShotRunRequest {
   outputSize?: unknown[];
   sequenceIds?: number[];
   timelineIds?: string[];
+  rerollTimelineIds?: string[];
   sequential?: { default?: unknown; shots?: Record<string, unknown> };
   /** The project's `settings.visual_style`; part of every shot's spec when set. */
   visualStyle?: string;
@@ -251,6 +239,8 @@ export interface PlannedShot {
 export interface ShotRunPlan {
   preview: JsonRecord;
   planned: PlannedShot[];
+  /** A ready version with the requested inputs, when the current cut plays a different one. */
+  matchingTakes: Map<string, string>;
   /** The plan-level settings the run renders with (prompt_rewrite translated). */
   videoSettings: JsonRecord;
   /** Set when a shot's length is outside the engine's window: a real run is refused. */
@@ -355,6 +345,7 @@ export const planShotRun = ({
   const blockedIds = new Set<string>();
   const runIds = new Set<string>();
   const planned: PlannedShot[] = [];
+  const matchingTakes = new Map<string, string>();
 
   for (const shot of ordered) {
     if (!wanted(shot)) continue;
@@ -471,7 +462,18 @@ export const planShotRun = ({
     };
     const spec = shotSpec(renderShot, shotSettings, outputSize, sequentialSpec);
     const value = fingerprint(spec);
-    if (renderedFingerprints(cutByTimeline.get(timelineId)).has(value)) {
+    const clip = cutByTimeline.get(timelineId);
+    const matches = records(clip?.versions).filter(
+      (version) => version.ready === true && version.fingerprint === value
+    );
+    if (!request.rerollTimelineIds?.includes(timelineId) && matches.length) {
+      const current = shotPin(clip);
+      const latest = matches.at(-1)?.asset_id;
+      if (
+        typeof latest === "string" &&
+        !matches.some((version) => version.asset_id === current)
+      )
+        matchingTakes.set(timelineId, latest);
       skipped.push({
         ...reference,
         reason: "already rendered with these inputs"
@@ -540,6 +542,7 @@ export const planShotRun = ({
       sequential_ignored: sequentialIgnored
     },
     planned,
+    matchingTakes,
     videoSettings,
     durationError: durationBlocked.length
       ? `shot ${textOf(durationBlocked[0]!.key ?? durationBlocked[0]!.sequence_id)}: ${textOf(durationBlocked[0]!.reason)}`

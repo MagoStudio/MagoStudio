@@ -188,21 +188,23 @@ export class ProjectRepository {
   async list(): Promise<LocalProjectListItem[]> {
     if (!this.manager.isOpen()) return [];
     const database = this.manager.get();
-    const projectRows = (
+    const activeProjects = (
       await database
         .select()
         .from(projects)
         .where(eq(projects.active, true))
         .orderBy(desc(projects.updatedAt))
     ).filter((project) => !isLocalFolderDummyProject(project));
-
-    if (!projectRows.length) return [];
     const settingsById = new Map(
-      projectRows.map((project) => [
+      activeProjects.map((project) => [
         project.id,
         this.readProjectData(project.settingsJson, project.id, "settings", true)
       ])
     );
+    const projectRows = activeProjects.filter(
+      (project) => settingsById.get(project.id)?.local_story_pending !== true
+    );
+    if (!projectRows.length) return [];
     const projectIds = projectRows.map((project) => project.id);
     const scriptIds = projectIds.filter(
       (id) => settingsById.get(id)?.type === "script_to_shots"
@@ -329,6 +331,42 @@ export class ProjectRepository {
         type: readProjectType(projectSettings.type)
       };
     });
+  }
+
+  async listStories() {
+    const items = await this.manager
+      .get()
+      .select({
+        project_id: projects.id,
+        name: projects.name,
+        updated: projects.updatedAt
+      })
+      .from(projects)
+      .where(
+        and(
+          eq(projects.active, true),
+          sql`json_extract(${projects.settingsJson}, '$.local_story.id') is not null`
+        )
+      )
+      .orderBy(desc(projects.updatedAt));
+    return items.map(({ updated, ...item }) => ({
+      ...item,
+      updated_at: updated.toISOString()
+    }));
+  }
+
+  async saveStory(projectId: string, story: object, sheetModel?: string) {
+    const settings = sql`json_set(json_remove(${projects.settingsJson}, '$.local_story_pending'), '$.local_story', json(${JSON.stringify(story)}))`;
+    await this.manager
+      .get()
+      .update(projects)
+      .set({
+        settingsJson: sheetModel
+          ? sql`json_set(${settings}, '$.sheet_render_model', ${sheetModel})`
+          : settings,
+        updatedAt: new Date()
+      })
+      .where(and(eq(projects.id, projectId), eq(projects.active, true)));
   }
 
   async listAll(): Promise<LocalProject[]> {

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
   RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FL2V_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FLASH_FL2V_SHOT_RENDER_ENGINE,
   RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
   RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   ShotRenderEngine
@@ -13,7 +15,8 @@ import { estimateRunmuxSeedance2_5ShotRenderCredits } from "./estimateRunmuxSeed
 describe("estimateRunmuxSeedance2_5ShotRenderCredits", () => {
   describe.each<ShotRenderEngine>([
     RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
-    RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE
+    RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+    RUNMUX_SEEDANCE_2_5_FL2V_SHOT_RENDER_ENGINE
   ])("on %s", (shotEngine) => {
     it.each([
       [480, 10, 1246],
@@ -36,7 +39,8 @@ describe("estimateRunmuxSeedance2_5ShotRenderCredits", () => {
 
   describe.each<ShotRenderEngine>([
     RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
-    RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
+    RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+    RUNMUX_SEEDANCE_2_5_FLASH_FL2V_SHOT_RENDER_ENGINE
   ])("on %s", (shotEngine) => {
     it.each([
       [480, 10, 815],

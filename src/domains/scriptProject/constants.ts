@@ -1,4 +1,8 @@
 import { RenderMode } from "@hooks/types";
+import {
+  HAPPY_WAN_MAX_DURATION_SECONDS,
+  HAPPY_WAN_MIN_DURATION_SECONDS
+} from "@models/video/happyWanLimits";
 import { VideoEngine } from "@models/video/types";
 import { Project } from "@schemas/project";
 import {
@@ -22,8 +26,18 @@ export {
   type SheetRenderModel
 } from "../../../desktop/shared/sheetRenderModels";
 
-/** For a project that saved no model, or saved the retired GPT Image 2. */
-export const DEFAULT_SHEET_RENDER_MODEL: SheetRenderModel = "gpt_image_2_6_t2i";
+export const DEFAULT_SHEET_RENDER_MODEL: SheetRenderModel =
+  "gpt_image_2_5_azure_t2i";
+
+export const SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL: Record<
+  SheetRenderModel,
+  string
+> = {
+  gpt_image_2_5_azure_t2i: "gpt_image_2_5_azure",
+  gpt_image_2_6_t2i: "gpt_image_2_6",
+  seedream_5_pro_t2i: "seedream_5_pro",
+  nanobanana_2_t2i: "nanobanana_2"
+};
 
 /** Desktop-only sheet models. Kept outside SHEET_RENDER_MODELS so the vanilla
  * cloud build never offers a local ComfyUI model to web users. */
@@ -74,6 +88,14 @@ export const RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE =
 export const RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE =
   "runmux_ark_seedance_2_5_flash";
 
+export const RUNMUX_SEEDANCE_2_5_FL2V_SHOT_RENDER_ENGINE =
+  "runmux_seedance_2_5_fl2v";
+
+export const RUNMUX_SEEDANCE_2_5_FLASH_FL2V_SHOT_RENDER_ENGINE =
+  "runmux_seedance_2_5_flash_fl2v";
+
+export const HAPPY_WAN_SHOT_RENDER_ENGINE = "happy_wan";
+
 export const SHOT_RENDER_ENGINES = [
   VideoEngine.minimax_reference,
   MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
@@ -81,15 +103,24 @@ export const SHOT_RENDER_ENGINES = [
   RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
-  RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
+  RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FL2V_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FLASH_FL2V_SHOT_RENDER_ENGINE,
+  HAPPY_WAN_SHOT_RENDER_ENGINE
 ] as const;
 
 export type ShotRenderEngine = (typeof SHOT_RENDER_ENGINES)[number];
 
+export const SCENE_PREVIEW_SHOT_RENDER_ENGINE =
+  VideoEngine.minimax_reference satisfies ShotRenderEngine;
+
 export const TEXT_TO_VIDEO_PROJECT_ENGINES = [
   RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
   RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
-  MINIMAX_H3_MAX_SHOT_RENDER_ENGINE
+  MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
+  HAPPY_WAN_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FLASH_FL2V_SHOT_RENDER_ENGINE,
+  RUNMUX_SEEDANCE_2_5_FL2V_SHOT_RENDER_ENGINE
 ] as const;
 
 export const SELECTABLE_SHOT_RENDER_ENGINES = [
@@ -97,7 +128,8 @@ export const SELECTABLE_SHOT_RENDER_ENGINES = [
   RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
-  RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
+  RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+  HAPPY_WAN_SHOT_RENDER_ENGINE
 ] as const satisfies readonly ShotRenderEngine[];
 
 export type SelectableShotRenderEngine =
@@ -106,13 +138,15 @@ export type SelectableShotRenderEngine =
 export const RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINES: ReadonlySet<ShotRenderEngine> =
   new Set([
     RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
-    RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE
+    RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
+    RUNMUX_SEEDANCE_2_5_FLASH_FL2V_SHOT_RENDER_ENGINE
   ]);
 
 export const RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINES: ReadonlySet<ShotRenderEngine> =
   new Set([
     RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
     RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
+    RUNMUX_SEEDANCE_2_5_FL2V_SHOT_RENDER_ENGINE,
     ...RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINES
   ]);
 
@@ -133,6 +167,15 @@ export const SEEDANCE_2_5_SHOT_RENDER_ENGINES: ReadonlySet<ShotRenderEngine> =
   new Set([
     VideoEngine.seedance_2_5,
     ...RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINES
+  ]);
+
+export const SHOT_RENDER_ENGINES_PLANNED_LIKE_SEEDANCE_2_5: ReadonlySet<ShotRenderEngine> =
+  new Set([...SEEDANCE_2_5_SHOT_RENDER_ENGINES, HAPPY_WAN_SHOT_RENDER_ENGINE]);
+
+export const SHOT_RENDER_ENGINES_WITH_ENDPOINT_EXCLUSIVE_FRAME_RANGES: ReadonlySet<ShotRenderEngine> =
+  new Set([
+    ...SHOT_RENDER_ENGINES_PLANNED_LIKE_SEEDANCE_2_5,
+    MINIMAX_H3_MAX_SHOT_RENDER_ENGINE
   ]);
 
 export const UNRECORDED_RENDER_SHOT_RENDER_ENGINE: ShotRenderEngine =
@@ -169,7 +212,13 @@ export const SHOT_RENDER_ENGINE_LABEL_KEY_BY_ENGINE: Record<
   [RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE]:
     "script_project.shot_render_engine_runmux_seedance_2_5_flash.label",
   [RUNMUX_ARK_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE]:
-    "script_project.shot_render_engine_runmux_ark_seedance_2_5_flash.label"
+    "script_project.shot_render_engine_runmux_ark_seedance_2_5_flash.label",
+  [RUNMUX_SEEDANCE_2_5_FL2V_SHOT_RENDER_ENGINE]:
+    "script_project.shot_render_engine_runmux_seedance_2_5_fl2v.label",
+  [RUNMUX_SEEDANCE_2_5_FLASH_FL2V_SHOT_RENDER_ENGINE]:
+    "script_project.shot_render_engine_runmux_seedance_2_5_flash_fl2v.label",
+  [HAPPY_WAN_SHOT_RENDER_ENGINE]:
+    "script_project.shot_render_engine_happy_wan.label"
 };
 
 export const STORYBOARD_SHEET_NAME = "Storyboard";
@@ -220,6 +269,8 @@ export const SCRIPT_PROJECT_RESOLUTIONS = [
 export type ScriptProjectResolutionId =
   (typeof SCRIPT_PROJECT_RESOLUTIONS)[number]["id"];
 
+export const SCENE_PREVIEW_RESOLUTION_ID: ScriptProjectResolutionId = "480p";
+
 export const DEFAULT_ASPECT_RATIO_ID: ScriptProjectAspectRatioId = "9:16";
 
 export const DEFAULT_RESOLUTION_ID: ScriptProjectResolutionId = "720p";
@@ -241,10 +292,18 @@ export const SHOT_DURATION_BOUNDS_SECONDS = { minSeconds: 5, maxSeconds: 15 };
 
 export const MINIMUM_SCENE_SHOT_DURATION_SECONDS = 1;
 
-export const getShotDurationBounds = (shotEngine?: ShotRenderEngine) =>
-  shotEngine !== undefined && SEEDANCE_2_5_SHOT_RENDER_ENGINES.has(shotEngine)
+export const getShotDurationBounds = (shotEngine?: ShotRenderEngine) => {
+  if (shotEngine === HAPPY_WAN_SHOT_RENDER_ENGINE) {
+    return {
+      minSeconds: HAPPY_WAN_MIN_DURATION_SECONDS,
+      maxSeconds: HAPPY_WAN_MAX_DURATION_SECONDS
+    };
+  }
+  return shotEngine !== undefined &&
+    SEEDANCE_2_5_SHOT_RENDER_ENGINES.has(shotEngine)
     ? { minSeconds: 4, maxSeconds: 30 }
     : SHOT_DURATION_BOUNDS_SECONDS;
+};
 
 export const SHOT_DURATION_OPTIONS = [
   { seconds: 5 },
@@ -289,7 +348,23 @@ export const DEFAULT_LOCAL_H3_MODEL: LocalH3Model = "base";
  * exact spec a live plan is already rendering is held until that version lands. */
 export const SKIP_REASON_RENDER_IN_PROGRESS = "render already in progress";
 
+export const SKIP_REASON_ALREADY_RENDERED =
+  "already rendered with these inputs";
+
 export const SKIP_REASON_DROPPED = "dropped";
+
+export const SKIP_REASON_STORYBOARD_STAGING_BEING_READ =
+  "storyboard staging still being read";
+
+export const SKIP_REASON_PREVIOUS_SCENE_STORYBOARD_STAGING_BEING_READ =
+  "previous shot's storyboard staging still being read";
+
+export const STORYBOARD_READING_SKIP_REASONS = new Set([
+  SKIP_REASON_STORYBOARD_STAGING_BEING_READ,
+  SKIP_REASON_PREVIOUS_SCENE_STORYBOARD_STAGING_BEING_READ
+]);
+
+export const STORYBOARD_STAGING_READ_POLL_INTERVAL_MS = 3000;
 
 export const SHOT_DRAG_ITEM_TYPE = "application/x-mago-shot-timeline-id";
 

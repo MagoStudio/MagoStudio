@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  SheetRenderModel,
   STORYBOARD_DEFAULT_STYLE_PROMPT,
   STORYBOARD_REFERENCE_DESCRIPTION
 } from "./constants";
@@ -27,6 +28,7 @@ export type SceneStoryboardRequest = {
 export const useGenerateSceneStoryboard = ({
   projectId,
   sheetsTimelineId,
+  renderModel,
   projectOutputSize,
   sheetGroups,
   storyboardSheetGroups,
@@ -34,6 +36,7 @@ export const useGenerateSceneStoryboard = ({
 }: {
   projectId: string;
   sheetsTimelineId: string | null;
+  renderModel: SheetRenderModel;
   projectOutputSize: [number, number];
   sheetGroups: SheetGroup[];
   storyboardSheetGroups: SheetGroup[];
@@ -162,6 +165,7 @@ export const useGenerateSceneStoryboard = ({
     });
     try {
       await renderShotStoryboard({
+        renderModel,
         sheetsTimelineId,
         shotTimelineId: timelineId,
         prompt: buildStoryboardPrompt({

@@ -41,6 +41,10 @@ export enum VideoEngine {
   seedance_2_i2v_fast = "seedance_2_i2v_fast",
   runmux_seedance_2_5 = "runmux_seedance_2_5",
   runmux_seedance_2_5_flash = "runmux_seedance_2_5_flash",
+  happy_wan = "happy_wan",
+  topaz_precision = "topaz_precision",
+  runmux_seedance_2_5_fl2v = "runmux_seedance_2_5_fl2v",
+  runmux_seedance_2_5_flash_fl2v = "runmux_seedance_2_5_flash_fl2v",
   happy_horse_1 = "happy_horse_1",
   wan_animate_2_2 = "wan_animate_2_2",
   wan_vace_2_1 = "wan_vace_2_1",
@@ -57,6 +61,7 @@ export enum VideoEngine {
 export const VIDEO_ONLY_ENGINES = new Set<VideoEngine>([
   VideoEngine.V7_0_0,
   VideoEngine.V8_0_0,
+  VideoEngine.topaz_precision,
   VideoEngine.v1_0_0_upscaler,
   VideoEngine.v2_0_0_esrgan_upscaler,
   VideoEngine.ltx_2_3_spatial_upscaler
@@ -64,6 +69,7 @@ export const VIDEO_ONLY_ENGINES = new Set<VideoEngine>([
 
 export const QUALITY_RETRY_UNSUPPORTED_ENGINES = new Set<VideoEngine>([
   VideoEngine.V7_0_0,
+  VideoEngine.topaz_precision,
   VideoEngine.v1_0_0_upscaler,
   VideoEngine.v2_0_0_esrgan_upscaler,
   VideoEngine.ltx_2_3_spatial_upscaler
@@ -228,6 +234,7 @@ interface ModeAvailability {
 }
 
 interface VideoModelCapabilities {
+  supportsReferenceAudioSources?: boolean;
   wireSourceRoles?: SourceImageType[];
   supportsFacemeshBlending?: boolean;
   supportsBulkRendering?: boolean;

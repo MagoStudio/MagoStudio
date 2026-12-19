@@ -60,7 +60,7 @@ export function BulkRenderingDraftVideoStep({
   draftShotVideoSettings: BulkRenderingDraftShotVideoSettingsState;
   draftValidationErrorsByShotId: Record<string, SettingValidationError[]>;
   isTeamMember: boolean;
-  estimatedCredits: number;
+  estimatedCredits: number | undefined;
   isGenerateDisabled: boolean;
   isGenerating: boolean;
   isUnlimitedModeActive: boolean;
@@ -68,7 +68,6 @@ export function BulkRenderingDraftVideoStep({
   onGenerate: () => void;
 }) {
   const { t } = useTranslation();
-  const formattedEstimatedCredits = toFixed(estimatedCredits);
   const isFirstFrameSupplied = draftShotFirstFrameSource.isFirstFrameSupplied;
   const shots = shotIds.map((shotId) => ({
     id: shotId,
@@ -298,9 +297,10 @@ export function BulkRenderingDraftVideoStep({
           onPress={onGenerate}
         >
           {t("bulk_rendering.draft_video_step_generate_button.label")}
-          {!isUnlimitedModeActive && (
+          {!isUnlimitedModeActive && estimatedCredits !== undefined && (
             <CreditCoin
-              count={formattedEstimatedCredits}
+              count={toFixed(estimatedCredits)}
+              isFree={estimatedCredits === 0}
               disabled={isGenerateDisabled}
               marginLeft
               monochrome

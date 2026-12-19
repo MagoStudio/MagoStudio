@@ -1,29 +1,50 @@
-import { RUNMUX_TEXT_TO_VIDEO_MAX_REFERENCE_IMAGES } from "@models/video/buildRunmuxSeedance2_5TextToVideoModel";
+import { isFirstLastFrameVideoEngine } from "@domains/renders/utils/isFirstLastFrameVideoEngine";
 import { z } from "zod";
 
+import {
+  GENERATE_VIDEO_MAX_REFERENCE_AUDIO_CLIP_COUNT,
+  GENERATE_VIDEO_MODELS
+} from "../constants";
+
+import { findGenerateVideoMaxReferenceImageCountForModel } from "./findGenerateVideoMaxReferenceImageCountForModel";
 import { generateVideoFormSchema } from "./generateVideoFormSchema";
 import { resolveGenerateVideoDurationSecondsForModel } from "./resolveGenerateVideoDurationSecondsForModel";
 import { resolveGenerateVideoResolutionForModel } from "./resolveGenerateVideoResolutionForModel";
-import { restoreImageTagsInMinimaxPrompt } from "./restoreImageTagsInMinimaxPrompt";
+import { restoreReferenceTagsInGenerateVideoPrompt } from "./restoreReferenceTagsInGenerateVideoPrompt";
+import { selectGenerateVideoSourcesForModel } from "./selectGenerateVideoSourcesForModel";
+
+const GENERATE_VIDEO_MAX_REFERENCE_IMAGE_COUNT = Math.max(
+  ...GENERATE_VIDEO_MODELS.map(findGenerateVideoMaxReferenceImageCountForModel)
+);
 
 const source = z.object({
   asset_id: z.string().min(1),
-  type: z.literal("reference_frame")
+  type: z.enum([
+    "reference_frame",
+    "first_frame",
+    "last_frame",
+    "reference_audio"
+  ])
 });
 const clipboardSchema = z.object({
   mago_engine: generateVideoFormSchema.shape.model,
   prompt: z.string(),
   resolution: generateVideoFormSchema.shape.resolution,
   durationInSeconds: generateVideoFormSchema.shape.durationSeconds,
-  aspect_ratio: generateVideoFormSchema.shape.aspectRatio,
+  aspect_ratio: generateVideoFormSchema.shape.aspectRatio.optional(),
   safe_mode: z.boolean().nullish(),
+  draft: z.boolean().nullish(),
+  prime: z.boolean().nullish(),
   sources: z
     .array(source)
-    .max(RUNMUX_TEXT_TO_VIDEO_MAX_REFERENCE_IMAGES)
+    .max(
+      GENERATE_VIDEO_MAX_REFERENCE_IMAGE_COUNT +
+        GENERATE_VIDEO_MAX_REFERENCE_AUDIO_CLIP_COUNT
+    )
     .optional(),
   image_ids: z
     .array(z.string().min(1))
-    .max(RUNMUX_TEXT_TO_VIDEO_MAX_REFERENCE_IMAGES)
+    .max(GENERATE_VIDEO_MAX_REFERENCE_IMAGE_COUNT)
     .nullish()
 });
 
@@ -32,12 +53,21 @@ export function readGenerateVideoClipboard(
   mayDisableSafety: boolean
 ) {
   const settings = clipboardSchema.parse(input);
+  const pastedSources = selectGenerateVideoSourcesForModel(
+    settings.sources ??
+      (settings.image_ids ?? []).map((asset_id) => ({
+        asset_id,
+        type: "reference_frame" as const
+      })),
+    settings.mago_engine
+  );
   return {
     form: {
       model: settings.mago_engine,
-      prompt: restoreImageTagsInMinimaxPrompt({
+      prompt: restoreReferenceTagsInGenerateVideoPrompt({
         model: settings.mago_engine,
-        prompt: settings.prompt
+        prompt: settings.prompt,
+        attachedSources: pastedSources
       }),
       resolution: resolveGenerateVideoResolutionForModel({
         model: settings.mago_engine,
@@ -47,14 +77,14 @@ export function readGenerateVideoClipboard(
         model: settings.mago_engine,
         durationSeconds: settings.durationInSeconds
       }),
-      aspectRatio: settings.aspect_ratio,
-      isSafetyOn: !mayDisableSafety || (settings.safe_mode ?? true)
+      ...(settings.aspect_ratio &&
+        !isFirstLastFrameVideoEngine(settings.mago_engine) && {
+          aspectRatio: settings.aspect_ratio
+        }),
+      isSafetyOn: !mayDisableSafety || (settings.safe_mode ?? true),
+      isDraftModeOn: settings.draft ?? false,
+      isHappyWanPrimeSelected: settings.prime ?? false
     },
-    sources:
-      settings.sources ??
-      (settings.image_ids ?? []).map((asset_id) => ({
-        asset_id,
-        type: "reference_frame" as const
-      }))
+    sources: pastedSources
   };
 }

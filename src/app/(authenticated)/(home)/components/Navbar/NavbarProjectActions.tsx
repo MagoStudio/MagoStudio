@@ -2,8 +2,10 @@
 
 import { Icon } from "@components/Icon";
 import { ROUTES } from "@config/constants";
+import { useIsSelectedProjectATextToVideoProject } from "@domains/project/useIsSelectedProjectATextToVideoProject";
 import { useProject } from "@domains/project/useProject";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
+import { isGenerateVideoProjectPathname } from "@home/generate-video/utils/isGenerateVideoProjectPathname";
 import { useAddVideo } from "@hooks/useAddVideo";
 import { useIsTeamMember } from "@hooks/userLocalStorage/useIsTeamMember";
 import { cn } from "@utils";
@@ -13,6 +15,7 @@ import { useTranslation } from "react-i18next";
 
 import { isLocalApp } from "@/platform/localDesktop";
 
+import { NavbarNewShotButton } from "./NavbarNewShotButton";
 import { ProjectStatsPopover } from "./ProjectStatsPopover";
 
 const CloudProjectStats: React.FC<{ projectId: string; className: string }> = ({
@@ -38,13 +41,19 @@ export const NavbarProjectActions: React.FC<Props> = ({
   const pathname = usePathname();
   const selectedProjectId = useSelectedProjectId();
   const { triggerAddVideo } = useAddVideo();
+  const isSelectedProjectATextToVideoProject =
+    useIsSelectedProjectATextToVideoProject();
 
   const isProjectPage =
     pathname?.startsWith(ROUTES.PROJECT) &&
     !pathname?.startsWith(ROUTES.PROJECT_TIMELINE);
   const isProjectTimelinePage = pathname?.startsWith(ROUTES.PROJECT_TIMELINE);
+  const isGenerateVideoProjectPage = isGenerateVideoProjectPathname(
+    pathname ?? ""
+  );
   const showActions =
-    !!selectedProjectId && (isProjectPage || isProjectTimelinePage);
+    !!selectedProjectId &&
+    (isProjectPage || isProjectTimelinePage || isGenerateVideoProjectPage);
 
   const { data: project } = useProject(
     showActions ? selectedProjectId : undefined
@@ -63,14 +72,18 @@ export const NavbarProjectActions: React.FC<Props> = ({
   return (
     <>
       <div className={cellClass}>
-        <AriaButton
-          type="button"
-          aria-label={t("actions.add_video.label")}
-          onPress={triggerAddVideo}
-          className="shrink-0 size-6 flex items-center justify-center rounded bg-element-primary text-glyph-secondary cursor-pointer transition-colors outline-hidden data-[hovered]:text-glyph-primary"
-        >
-          <Icon iconSet="16" iconName="upload" className="h-4 w-4" />
-        </AriaButton>
+        {isSelectedProjectATextToVideoProject ? (
+          <NavbarNewShotButton />
+        ) : (
+          <AriaButton
+            type="button"
+            aria-label={t("actions.add_video.label")}
+            onPress={triggerAddVideo}
+            className="shrink-0 size-6 flex items-center justify-center rounded bg-element-primary text-glyph-secondary cursor-pointer transition-colors outline-hidden data-[hovered]:text-glyph-primary"
+          >
+            <Icon iconSet="16" iconName="upload" className="h-4 w-4" />
+          </AriaButton>
+        )}
       </div>
       {origin === "local" && (
         <div className={cellClass}>

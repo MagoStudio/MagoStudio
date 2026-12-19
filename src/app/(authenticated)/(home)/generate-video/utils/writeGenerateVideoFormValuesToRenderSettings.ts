@@ -17,7 +17,9 @@ export const writeGenerateVideoFormValuesToRenderSettings = <
     resolution,
     durationSeconds,
     aspectRatio,
-    isSafetyOn
+    isSafetyOn,
+    isDraftModeOn,
+    isHappyWanPrimeSelected
   }: GenerateVideoFormValues
 ): StoredRenderSettings => {
   const engine = GENERATE_VIDEO_MODEL_DEFINITION_BY_MODEL[model].name;
@@ -31,7 +33,9 @@ export const writeGenerateVideoFormValuesToRenderSettings = <
       resolution,
       durationInSeconds: durationSeconds,
       aspect_ratio: aspectRatio,
-      safe_mode: isSafetyOn
+      safe_mode: isSafetyOn,
+      draft: isDraftModeOn,
+      prime: isHappyWanPrimeSelected
     }
   };
 };

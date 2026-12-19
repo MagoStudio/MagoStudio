@@ -11,6 +11,7 @@ describe("doesModelSupportTagsInPrompt", () => {
     VideoEngine.runmux_seedance_2_5,
     VideoEngine.runmux_seedance_2_5_flash,
     VideoEngine.minimax_h3_max,
+    VideoEngine.happy_wan,
     VideoEngine.kling_o1,
     VideoEngine.kling_o3_edit_pro
   ])("returns true for tags-in-prompt engine %s", (engine) => {
@@ -24,6 +25,7 @@ describe("doesModelSupportTagsInPrompt", () => {
     VideoEngine.runmux_seedance_2_5,
     VideoEngine.runmux_seedance_2_5_flash,
     VideoEngine.minimax_h3_max,
+    VideoEngine.happy_wan,
     VideoEngine.kling_o1,
     VideoEngine.kling_o3_edit_pro
   ]);

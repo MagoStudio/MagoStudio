@@ -8,8 +8,8 @@ import { useSnapWholeSecondFrameRange } from "@domains/renders/useSnapWholeSecon
 import { toRangeLength } from "@domains/renders/utils/frameDurationLimits";
 import { useShotMaxFrames } from "@domains/shot/useShotMaxFrames";
 import { useFpsForShot } from "@domains/videoPlayer/useFpsForShot";
+import { useSeekShotTimelineToFrame } from "@domains/videoPlayer/useSeekShotTimelineToFrame";
 import { trackingWithProjectId } from "@hooks/tracking/trackingUtils";
-import { isPlayingAtom } from "@store/atoms";
 import { invalidRangeAtom, trackRangeAtom } from "@store/atoms/trackRangeAtom";
 import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -37,7 +37,7 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
   const { isUnlimitedModeActive } = useIsUnlimitedModeActive();
   const shotMaxFrames = useShotMaxFrames();
 
-  const isPlaying = useAtomValue(isPlayingAtom);
+  const { stopShotTimelinePlayback } = useSeekShotTimelineToFrame();
 
   const selectedProjectId = useSelectedProjectId();
   const planMaxFrameRange = usePlanMaxFrameRange();
@@ -139,7 +139,7 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
   }, []);
 
   const stepField = (isMin: boolean, direction: number) => {
-    if (isPlaying || disabled) return;
+    if (disabled) return;
     const step = snapRange ? Math.round(fps) : 1;
     const current = parseInputValue(getValues(isMin ? "rangeMin" : "rangeMax"));
     onRangeChange({ newInputValue: current + direction * step, isMin });
@@ -171,12 +171,13 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
             <Input
               {...field}
               id="range-input-min"
-              disabled={isPlaying || disabled}
+              disabled={disabled}
               endCaption="f"
               max={shotMaxFrames - minRangeLength}
               min={0}
               onKeyDown={(e) => handleKeyDown(e, true)}
               onFocus={() => {
+                stopShotTimelinePlayback();
                 trackingWithProjectId.timelineActions.frameRange(
                   "min",
                   selectedProjectId,
@@ -211,12 +212,13 @@ export const RangeInput: React.FC<Props> = ({ disabled }) => {
             <Input
               {...field}
               id="range-input-max"
-              disabled={isPlaying || disabled}
+              disabled={disabled}
               endCaption="f"
               max={shotMaxFrames}
               min={minRangeLength}
               onKeyDown={(e) => handleKeyDown(e, false)}
               onFocus={() => {
+                stopShotTimelinePlayback();
                 trackingWithProjectId.timelineActions.frameRange(
                   "max",
                   selectedProjectId,

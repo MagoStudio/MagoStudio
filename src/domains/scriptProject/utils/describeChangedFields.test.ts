@@ -15,18 +15,32 @@ describe("describeChangedFields", () => {
     ]);
   });
 
-  it("names the render speed and visual style the way their controls do", () => {
+  it("names the model and visual style the way their controls do", () => {
     expect(
       describeChangedFields(["settings.engine", "settings.visual_style"])
     ).toEqual([
       {
-        labelKey: "script_project.changed_render_speed.label",
+        labelKey: "script_project.changed_model.label",
         rawPath: "settings.engine"
       },
       {
         labelKey: "script_project.changed_visual_style.label",
         rawPath: "settings.visual_style"
       }
+    ]);
+  });
+
+  it("names every field a change of model brings along", () => {
+    expect(
+      describeChangedFields([
+        "settings.generate_audio",
+        "storyboard",
+        "storyboard_staging"
+      ]).map(({ labelKey }) => labelKey)
+    ).toEqual([
+      "script_project.changed_sound.label",
+      "script_project.changed_storyboard.label",
+      "script_project.changed_storyboard.label"
     ]);
   });
 

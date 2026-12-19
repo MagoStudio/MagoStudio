@@ -17,6 +17,7 @@ export type GenerateProjectShotsRequest = {
   /** The same filter, by timeline id — the only way to target one shot of an atomic cast,
    * where every beat of a scene shares that scene's sequence id. */
   timelineIds?: string[];
+  isScenePreview?: boolean;
 };
 
 export const postGenerateProjectShots = async ({
@@ -25,7 +26,8 @@ export const postGenerateProjectShots = async ({
   outputSize,
   videoSettings,
   sequenceIds,
-  timelineIds
+  timelineIds,
+  isScenePreview
 }: GenerateProjectShotsRequest): Promise<ShotGenerateResult> => {
   const response = await backendApiClient.post(
     `/projects/${projectId}/shots/generate`,
@@ -37,6 +39,7 @@ export const postGenerateProjectShots = async ({
       },
       ...(sequenceIds ? { sequence_ids: sequenceIds } : {}),
       ...(timelineIds ? { timeline_ids: timelineIds } : {}),
+      ...(isScenePreview ? { preview: true } : {}),
       dry_run: isDryRun
     }
   );

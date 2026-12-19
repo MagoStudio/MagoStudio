@@ -1,16 +1,17 @@
 import { backendApiClient } from "@/lib/backend-api-client";
+import { getLocalDesktopApi } from "@/platform/localDesktop";
 
 import { EnhancePromptRequestBody, EnhancedPrompt } from "../interface";
 import { TextModelRoute } from "../useTextModelRoute";
 
 /** On the desktop app, `route` "cloud" sends it to Mago cloud's Gemini instead of
- *  the local VLM; the request and response are the same either way. */
+ *  the local text model; the request and response are the same either way. */
 export const postEnhancePrompt = async (
   requestBody: EnhancePromptRequestBody,
   route: TextModelRoute
 ) => {
-  if (typeof window !== "undefined" && window.mago && route === "local") {
-    return window.mago.vlm.enhancePrompt({
+  if (route === "local") {
+    return getLocalDesktopApi().vlm.enhancePrompt({
       query: requestBody.query,
       version: requestBody.version
     });

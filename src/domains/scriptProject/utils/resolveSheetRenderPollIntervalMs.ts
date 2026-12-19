@@ -38,6 +38,11 @@ export const resolveSheetRenderPollIntervalMs = ({
   ) {
     return FRESH_RENDER_POLL_INTERVAL_MS;
   }
+  const isAnySheetImageDescriptionPending = (projectState?.keys ?? []).some(
+    (group) => group.images.some((image) => image.description_pending)
+  );
+  if (isAnySheetImageDescriptionPending) return FRESH_RENDER_POLL_INTERVAL_MS;
+
   const renderingSheetImageStartTimes = (projectState?.keys ?? []).flatMap(
     (group) =>
       group.images

@@ -84,10 +84,13 @@ const findManifestFileByFilename = (filename: string) =>
       model.targetPath.split("/").pop()?.toLowerCase() ===
       modelBasename(filename).toLowerCase()
   );
-const modelFileMetadata = (filename: string) => {
+const modelFileMetadata = (filename: string, actualSha256?: string | null) => {
+  const manifest = findManifestFileByFilename(filename);
+  if (actualSha256 && manifest?.previousVersion?.sha256 === actualSha256)
+    return manifest.previousVersion;
   const preset = findMiniMaxH3Speedup(filename);
   return (
-    findManifestFileByFilename(filename) ??
+    manifest ??
     (preset &&
       LEGACY_H3_SPEEDUP_DOWNLOADS.get(MINIMAX_H3_SPEEDUPS[preset].filename))
   );
@@ -473,7 +476,17 @@ export class ModelSettingsService {
                 choicePath && (hasRecordedFileCheck || storedChoiceHash)
                   ? await stat(choicePath).catch(() => null)
                   : null;
-              const choiceManifestEntry = modelFileMetadata(filename);
+              const actualSha256 =
+                storedChoiceHash &&
+                choiceInfo &&
+                storedChoiceHash.size === choiceInfo.size &&
+                storedChoiceHash.modified === choiceInfo.mtimeMs
+                  ? storedChoiceHash.sha256
+                  : null;
+              const choiceManifestEntry = modelFileMetadata(
+                filename,
+                actualSha256
+              );
               const currentFile = choiceInfo
                 ? { size: choiceInfo.size, modified: choiceInfo.mtimeMs }
                 : null;
@@ -495,13 +508,7 @@ export class ModelSettingsService {
                     ? (component.downloadUrl ?? null)
                     : null),
                 expectedSha256: choiceManifestEntry?.sha256 ?? null,
-                actualSha256:
-                  storedChoiceHash &&
-                  choiceInfo &&
-                  storedChoiceHash.size === choiceInfo.size &&
-                  storedChoiceHash.modified === choiceInfo.mtimeMs
-                    ? storedChoiceHash.sha256
-                    : null,
+                actualSha256,
                 missingNodes: missingNodesForFile(filename),
                 formatCheckOutcome,
                 latestFileCheck: summarizeLatestFileCheck(
@@ -541,7 +548,6 @@ export class ModelSettingsService {
           selectedFile,
           loader === "MiniMaxH3PDDAccApply" ? selectedFile : undefined
         );
-        const expected = modelFileMetadata(selectedFile);
         const selectedFileOperationKey = operationKey(
           request.model,
           variant.id,
@@ -550,6 +556,14 @@ export class ModelSettingsService {
         );
         const info = file ? await stat(file) : null;
         const hash = file ? stored.hashes?.[file] : null;
+        const actualSha256 =
+          hash &&
+          info &&
+          hash.size === info.size &&
+          hash.modified === info.mtimeMs
+            ? hash.sha256
+            : null;
+        const expected = modelFileMetadata(selectedFile, actualSha256);
         const currentFile = info
           ? { size: info.size, modified: info.mtimeMs }
           : null;
@@ -582,13 +596,7 @@ export class ModelSettingsService {
               ? (component.downloadUrl ?? null)
               : null),
           expectedSha256: expected?.sha256 ?? null,
-          actualSha256:
-            hash &&
-            info &&
-            hash.size === info.size &&
-            hash.modified === info.mtimeMs
-              ? hash.sha256
-              : null,
+          actualSha256,
           status: !this.hosts.get(endpoint)?.available
             ? ("unknown" as const)
             : file || filenames.includes(selectedFile)
@@ -836,7 +844,10 @@ export class ModelSettingsService {
             [file]: { size: after.size, modified: after.mtimeMs, sha256 }
           }
         }));
-        const expectedSha256OfHashedFile = modelFileMetadata(filename)?.sha256;
+        const expectedSha256OfHashedFile = modelFileMetadata(
+          filename,
+          sha256
+        )?.sha256;
         result = {
           status:
             expectedSha256OfHashedFile && sha256 !== expectedSha256OfHashedFile
@@ -1381,18 +1392,22 @@ export class ModelSettingsService {
         );
         const info = absolute ? await stat(absolute).catch(() => null) : null;
         const hash = absolute ? stored.hashes?.[absolute] : null;
+        const actualSha256 =
+          info &&
+          hash &&
+          hash.size === info.size &&
+          hash.modified === info.mtimeMs
+            ? hash.sha256
+            : null;
+        const expected = file.sha256
+          ? modelFileMetadata(filename, actualSha256)
+          : file;
         return {
           targetPath: file.targetPath,
           path: absolute,
-          sourceUrl: file.url ?? null,
-          expectedSha256: file.sha256 ?? null,
-          actualSha256:
-            info &&
-            hash &&
-            hash.size === info.size &&
-            hash.modified === info.mtimeMs
-              ? hash.sha256
-              : null,
+          sourceUrl: expected?.url ?? null,
+          expectedSha256: expected?.sha256 ?? null,
+          actualSha256,
           status: !this.hosts.get(endpoint)?.available
             ? "unknown"
             : absolute || stored.host?.files[category]?.includes(filename)

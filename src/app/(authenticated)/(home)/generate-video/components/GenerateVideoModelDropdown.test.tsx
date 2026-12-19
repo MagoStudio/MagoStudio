@@ -25,6 +25,13 @@ describe("GenerateVideoModelDropdown", () => {
 
     expect(
       (await screen.findAllByRole("option")).map((option) => option.textContent)
-    ).toEqual(["Seedance 2.5 Flash", "Seedance 2.5", "MiniMax H3 Max"]);
+    ).toEqual([
+      "Seedance 2.5 Flash",
+      "Seedance 2.5",
+      "MiniMax H3 Max",
+      "HappyWan",
+      "Seedance 2.5 Flash · First/Last frame",
+      "Seedance 2.5 · First/Last frame"
+    ]);
   });
 });

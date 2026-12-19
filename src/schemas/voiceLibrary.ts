@@ -73,6 +73,8 @@ export const LibraryVoiceSchema = z.object({
   asset_id: z.string(),
   name: z.string(),
   character_layer_id: z.string().nullable().optional(),
+  character_name: z.string().nullable().optional(),
+  project_name: z.string().nullable().optional(),
   voice_id: z.string().nullable().optional(),
   source: z.string().nullable().optional(),
   status: z.string().nullable().optional(),

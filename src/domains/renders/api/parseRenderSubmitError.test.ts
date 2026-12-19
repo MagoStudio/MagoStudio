@@ -20,6 +20,19 @@ const axiosError = (status: number, data: unknown): AxiosError => {
 };
 
 describe("parseRenderSubmitError", () => {
+  it("recognises an unavailable image model and leaves unrelated 503s alone", () => {
+    expect(
+      parseRenderSubmitError(
+        axiosError(503, {
+          error: "Render model 'gpt_image_2_5_azure' is not available"
+        })
+      ).kind
+    ).toBe(RenderSubmitErrorKind.ImageModelUnavailable);
+    expect(
+      parseRenderSubmitError(axiosError(503, { error: "Unavailable" })).kind
+    ).toBe(RenderSubmitErrorKind.Unknown);
+  });
+
   it("classifies 429 daily limit", () => {
     expect(
       parseRenderSubmitError(
@@ -42,6 +55,14 @@ describe("parseRenderSubmitError", () => {
         axiosError(403, { detail: "Unlimited mode not available on this plan" })
       ).kind
     ).toBe(RenderSubmitErrorKind.ModeNotAvailable);
+  });
+
+  it("keeps a shared resource access denial out of billing-mode handling", () => {
+    expect(
+      parseRenderSubmitError(
+        axiosError(403, { error: "Access forbidden to the shared resource" })
+      ).kind
+    ).toBe(RenderSubmitErrorKind.Unknown);
   });
 
   it("classifies 400 subscription not active", () => {

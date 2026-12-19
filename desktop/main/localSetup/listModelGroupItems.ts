@@ -6,6 +6,7 @@ import {
   type LocalModelGroupId,
   type SelectedModelGroupVariants
 } from "../../shared/localModelGroups";
+import type { ModelFileRevision } from "../../shared/localModelManifest";
 import { LOCAL_NODE_PACK_PINS } from "../../shared/localNodePackPins";
 
 import { resolveStarterEnginePaths } from "./resolveStarterEnginePaths";
@@ -24,6 +25,7 @@ export type ModelGroupItem =
       name: string;
       sha256: string;
       bytes: number;
+      alternateVersion?: ModelFileRevision;
       downloadUrl: string;
       absolutePath: string;
     };
@@ -69,6 +71,7 @@ export const listModelGroupItems = ({
         name: path.basename(file.targetPath),
         sha256: file.sha256,
         bytes: file.bytes,
+        alternateVersion: file.previousVersion,
         downloadUrl: file.url,
         absolutePath: path.join(comfyDirectory, file.targetPath)
       };

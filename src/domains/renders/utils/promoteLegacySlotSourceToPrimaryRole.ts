@@ -1,4 +1,8 @@
-import { SourceImage, SourceImageType } from "@domains/renders/types";
+import {
+  RenderSourceType,
+  SourceImage,
+  SourceImageType
+} from "@domains/renders/types";
 
 const LEGACY_SLOT_ROLES = new Set<SourceImageType>([
   "reference_frame",
@@ -8,7 +12,7 @@ const LEGACY_SLOT_ROLES = new Set<SourceImageType>([
 export const promoteLegacySlotSourceToPrimaryRole = (
   sources: SourceImage[],
   primarySourceSlotRoles: SourceImageType[],
-  supportedSourceRoles: Set<SourceImageType>,
+  supportedSourceRoles: ReadonlySet<RenderSourceType>,
   keyFrameIndex: number
 ): SourceImage[] => {
   if (primarySourceSlotRoles.length === 0) return sources;

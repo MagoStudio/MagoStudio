@@ -53,6 +53,8 @@ export const ScriptTab: React.FC<Props> = ({
   const textAccess = useScriptTextAccess();
   const { data: project } = useProject(projectId);
   const isLocalProject = project?.origin === "local";
+  const ensureTextAccess =
+    project?.origin === "cloud" ? undefined : textAccess.ensureAccess;
 
   const {
     agentScriptDraft,
@@ -71,7 +73,7 @@ export const ScriptTab: React.FC<Props> = ({
 
   const { messages, isWaitingForReply, sendMessage } = useScriptChat({
     projectId,
-    beforeSend: textAccess.ensureAccess,
+    beforeSend: ensureTextAccess,
     scriptBoxText: agentScriptDraft,
     onScriptWritten: applyAgentScript,
     onRefusal: setChatDraft,
@@ -85,7 +87,7 @@ export const ScriptTab: React.FC<Props> = ({
     useProjectOutputSize(projectId);
 
   const { mutate: castScript, isPending: isCastingScript } =
-    useCastProjectScript(textAccess.ensureAccess);
+    useCastProjectScript(ensureTextAccess);
 
   const { data: scriptVersions } = useProjectScriptVersions(projectId);
   const latestCastSummary = scriptVersions?.versions.at(-1)?.summary;
@@ -148,7 +150,7 @@ export const ScriptTab: React.FC<Props> = ({
                 loading={isCastingInFlight || textAccess.isChecking}
                 data-testid="script-project-generate-from-script"
                 onPress={async () => {
-                  if (!(await textAccess.ensureAccess())) return;
+                  if (ensureTextAccess && !(await ensureTextAccess())) return;
                   castScript(
                     {
                       projectId,

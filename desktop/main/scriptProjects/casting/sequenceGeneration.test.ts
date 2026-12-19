@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { packedBreakdownShots, type Beat } from "./sequenceGeneration";
+import {
+  packRenderSequences,
+  packedBreakdownShots,
+  type Beat
+} from "./sequenceGeneration";
 
 const beat = (key: string, sequenceId: number, shortS: number): Beat => ({
   key,
@@ -67,4 +71,23 @@ describe("packedBreakdownShots target length", () => {
     expect(packed).toHaveLength(4);
     expect(plannedTotalS).toBe(20);
   });
+});
+
+it("cuts to a present listener without repeating the line or voicing it twice", () => {
+  const dialogue = [
+    { speaker: "Amara", speaker_token: "amara", line: "Are you ready?" },
+    {
+      speaker: "Ben",
+      speaker_token: "ben",
+      line: "We have to wait until the last train has crossed the bridge and all the station lights go out."
+    },
+    { speaker: "Amara", speaker_token: "amara", line: "Okay." }
+  ];
+  const scenes = packRenderSequences([
+    { ...beat("1", 1, 10), character_tokens: ["amara", "ben"], dialogue }
+  ]);
+  expect(scenes.flatMap((x) => x.dialogue)).toEqual(dialogue);
+  expect(scenes.map((x) => x.video_prompt).join(" ")).toContain(
+    "Amara listens to Ben and reacts in silence"
+  );
 });

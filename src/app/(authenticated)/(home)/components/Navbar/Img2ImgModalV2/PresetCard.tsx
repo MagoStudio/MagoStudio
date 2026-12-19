@@ -5,11 +5,14 @@ import React from "react";
 import { useFormContext } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
-import { Img2ImgSchema, Img2ImgType } from "./schemas";
+import {
+  DEFAULT_IMAGE_EDIT_MODEL,
+  Img2ImgSchema,
+  Img2ImgType
+} from "./schemas";
 
 type Preset = {
   titleKey: string;
-  modelKey: "gpt_image_2_6";
   promptKey: string;
   recommendedModelKey: string;
 };
@@ -17,21 +20,18 @@ type Preset = {
 export const PRESETS: Preset[] = [
   {
     titleKey: "titles.img2img_empty_state.preset_cinematic_illustrated.title",
-    modelKey: "gpt_image_2_6",
     promptKey: "titles.img2img_empty_state.preset_cinematic_illustrated.prompt",
     recommendedModelKey:
       "titles.img2img_empty_state.preset_cinematic_illustrated.recommended_model"
   },
   {
     titleKey: "titles.img2img_empty_state.preset_change_weather.title",
-    modelKey: "gpt_image_2_6",
     promptKey: "titles.img2img_empty_state.preset_change_weather.prompt",
     recommendedModelKey:
       "titles.img2img_empty_state.preset_change_weather.recommended_model"
   },
   {
     titleKey: "titles.img2img_empty_state.preset_clean_plate.title",
-    modelKey: "gpt_image_2_6",
     promptKey: "titles.img2img_empty_state.preset_clean_plate.prompt",
     recommendedModelKey:
       "titles.img2img_empty_state.preset_clean_plate.recommended_model"
@@ -49,7 +49,7 @@ export const PresetCard: React.FC<Props> = ({ preset }) => {
   const handleReuse = () => {
     const prompt = t(preset.promptKey);
     const defaultValues = Img2ImgSchema.parse({
-      model: preset.modelKey,
+      model: DEFAULT_IMAGE_EDIT_MODEL,
       prompt
     });
     reset(defaultValues);

@@ -20,8 +20,8 @@ export const useRenderSettingFieldError = (
   allValues: Img2ImgSettings | VideoSettings | undefined
 ): string | undefined => {
   const areErrorsRevealed = useAtomValue(areRenderSettingsErrorsRevealedAtom);
-  const { sourcesAtom } = useRenderSettingsAtoms();
-  const sources = useAtomValue(sourcesAtom);
+  const { sourceImagesAtom } = useRenderSettingsAtoms();
+  const sources = useAtomValue(sourceImagesAtom);
   const modelOwningTheseSettings = resolveVideoModelOwningSettings(allValues);
 
   if (!areErrorsRevealed || !modelOwningTheseSettings) return undefined;

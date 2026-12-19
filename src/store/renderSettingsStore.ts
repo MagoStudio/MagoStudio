@@ -2,9 +2,11 @@
 
 import { useUser } from "@clerk/react";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
-import { SourceImage } from "@domains/renders/types";
+import { RenderSource } from "@domains/renders/types";
 import { getEngineFamily } from "@domains/renders/utils/getEngineFamily";
 import { isMaskModel } from "@domains/renders/utils/isMaskModel";
+import { isSourceAudio } from "@domains/renders/utils/isSourceAudio";
+import { isSourceImage } from "@domains/renders/utils/isSourceImage";
 import {
   parseRenderDataForFrontend,
   parseSourcesForFrontend,
@@ -14,6 +16,7 @@ import { promoteKeyFrameToReferenceFrame } from "@domains/renders/utils/promoteK
 import { promoteLegacySlotSourceToPrimaryRole } from "@domains/renders/utils/promoteLegacySlotSourceToPrimaryRole";
 import { promoteReferenceFrameToKeyFrame } from "@domains/renders/utils/promoteReferenceFrameToKeyFrame";
 import { promoteReferenceFrameToMotionReference } from "@domains/renders/utils/promoteReferenceFrameToMotionReference";
+import { transformSourceImagesKeepingAudio } from "@domains/renders/utils/transformSourceImagesKeepingAudio";
 import { useSelectedShotId } from "@domains/shot/useSelectedShotId";
 import { type Tool, useTool } from "@hooks/tool/useTool";
 import { DEFAULT_PRESET } from "@models/preset";
@@ -65,14 +68,14 @@ interface SelectedPresetState {
 interface RenderSettingsStorage {
   selectedModelName: VideoEngine;
   values: VideoSettings;
-  sources: SourceImage[];
+  sources: RenderSource[];
   selectedPreset?: SelectedPresetState;
 }
 
 const migrateLegacySources = (
   values: VideoSettings,
-  existing?: SourceImage[]
-): SourceImage[] => {
+  existing?: RenderSource[]
+): RenderSource[] => {
   return existing?.length
     ? existing
     : parseSourcesForFrontend({ render_settings: { magov2: values } });
@@ -81,14 +84,19 @@ const migrateLegacySources = (
 const readSourcesForModel = (
   model: VideoModelDefinition,
   values: VideoSettings,
-  existing?: SourceImage[]
-): SourceImage[] =>
-  promoteLegacySlotSourceToPrimaryRole(
-    migrateLegacySources(values, existing),
-    getPrimarySourceSlotRoles(model),
-    modelSupportedSourceRoles(model),
-    typeof values.keyframe_index === "number" ? values.keyframe_index : 0
-  );
+  existing?: RenderSource[]
+): RenderSource[] => {
+  const migratedSources = migrateLegacySources(values, existing);
+  return [
+    ...promoteLegacySlotSourceToPrimaryRole(
+      migratedSources.filter(isSourceImage),
+      getPrimarySourceSlotRoles(model),
+      modelSupportedSourceRoles(model),
+      typeof values.keyframe_index === "number" ? values.keyframe_index : 0
+    ),
+    ...migratedSources.filter(isSourceAudio)
+  ];
+};
 
 const getDefaultStorage = (
   defaultModel: VideoModelDefinition
@@ -240,7 +248,10 @@ export function useRenderSettingsAtoms() {
           modelUsesReferenceFrameSlot(newModel) &&
           !modelUsesKeyFrameSlot(newModel);
         const promotedSources = shouldPromoteToReferenceFrame
-          ? promoteKeyFrameToReferenceFrame(migratedSources)
+          ? transformSourceImagesKeepingAudio(
+              migratedSources,
+              promoteKeyFrameToReferenceFrame
+            )
           : migratedSources;
         const supportedSourceRoles = modelSupportedSourceRoles(newModel);
         const nextSources = promotedSources.filter((entry) =>
@@ -270,13 +281,15 @@ export function useRenderSettingsAtoms() {
         if (!currentModel) {
           return enrichVideoSettingsFromSources(
             values,
-            migrateLegacySources(values, storage.sources),
+            migrateLegacySources(values, storage.sources).filter(isSourceImage),
             []
           );
         }
         return enrichVideoSettingsFromSources(
           values,
-          readSourcesForModel(currentModel, values, storage.sources),
+          readSourcesForModel(currentModel, values, storage.sources).filter(
+            isSourceImage
+          ),
           sourceRolesFillingPrimarySlot(currentModel)
         );
       },
@@ -298,7 +311,7 @@ export function useRenderSettingsAtoms() {
           storage.sources
         );
       },
-      (get, set, nextSources: SourceImage[]) => {
+      (get, set, nextSources: RenderSource[]) => {
         const storage = get(storageAtom);
         set(storageAtom, {
           ...storage,
@@ -306,6 +319,10 @@ export function useRenderSettingsAtoms() {
           sources: nextSources
         });
       }
+    );
+
+    const sourceImagesAtom = atom((get) =>
+      get(sourcesAtom).filter(isSourceImage)
     );
 
     const updateValueAtom = atom(
@@ -388,39 +405,19 @@ export function useRenderSettingsAtoms() {
         set,
         payload: {
           values: VideoSettings;
-          sources?: SourceImage[];
+          sources?: RenderSource[];
           presetId?: string;
           targetTool: Tool;
+          videoModelsOfProjectType: VideoModelDefinition[];
         }
       ) => {
-        const storage = get(storageAtom);
         const {
           values: newValues,
           sources: incomingFromCaller,
           presetId,
-          targetTool
+          targetTool,
+          videoModelsOfProjectType
         } = payload;
-
-        let detectedModelName = storage.selectedModelName;
-        let detectedModel: VideoModelDefinition | undefined;
-
-        if (newValues.mago_engine) {
-          const foundModel = RENDER_MODELS.find(
-            (m) => m.name === newValues.mago_engine
-          );
-          if (foundModel) {
-            detectedModelName = foundModel.name as VideoEngine;
-            detectedModel = foundModel;
-          }
-        }
-
-        const transformedValues = detectedModel?.formatValuesForFrontend
-          ? detectedModel.formatValuesForFrontend(newValues)
-          : newValues;
-
-        if (detectedModelName === VideoEngine.V4_1_0) {
-          detectedModelName = VideoEngine.V4_0_0;
-        }
 
         const targetMode = toolToStorageMode(targetTool);
         const targetStorageAtom = getStorageAtom(
@@ -429,8 +426,37 @@ export function useRenderSettingsAtoms() {
           selectedShotId,
           targetMode
         );
-
         const targetStorage = get(targetStorageAtom);
+
+        const reusedEngine = newValues.mago_engine;
+        const modelOfReusedEngine = reusedEngine
+          ? videoModelsOfProjectType.find((m) => m.name === reusedEngine)
+          : undefined;
+        const isReusedEngineOutsideProjectType =
+          !!reusedEngine && !modelOfReusedEngine;
+        const firstModelOfProjectType = videoModelsOfProjectType.at(0);
+        const detectedModel: VideoModelDefinition | undefined =
+          modelOfReusedEngine ??
+          (isReusedEngineOutsideProjectType
+            ? firstModelOfProjectType
+            : undefined);
+        const valuesForDetectedModel =
+          isReusedEngineOutsideProjectType && detectedModel
+            ? { ...newValues, mago_engine: detectedModel.name }
+            : newValues;
+
+        let detectedModelName =
+          (detectedModel?.name as VideoEngine | undefined) ??
+          targetStorage.selectedModelName;
+
+        const transformedValues = detectedModel?.formatValuesForFrontend
+          ? detectedModel.formatValuesForFrontend(valuesForDetectedModel)
+          : valuesForDetectedModel;
+
+        if (detectedModelName === VideoEngine.V4_1_0) {
+          detectedModelName = VideoEngine.V4_0_0;
+        }
+
         const parsedData = parseRenderDataForFrontend({
           render_settings: { magov2: transformedValues }
         });
@@ -456,16 +482,23 @@ export function useRenderSettingsAtoms() {
         const promotedSources = !shouldPromoteKeyFrameSlot
           ? incomingSources
           : keyFrameSlotRole === "motion_reference"
-            ? promoteReferenceFrameToMotionReference(incomingSources)
-            : promoteReferenceFrameToKeyFrame(
+            ? transformSourceImagesKeepingAudio(
                 incomingSources,
-                typeof transformedValues.keyframe_index === "number"
-                  ? transformedValues.keyframe_index
-                  : 0
+                promoteReferenceFrameToMotionReference
+              )
+            : transformSourceImagesKeepingAudio(
+                incomingSources,
+                (sourceImages) =>
+                  promoteReferenceFrameToKeyFrame(
+                    sourceImages,
+                    typeof transformedValues.keyframe_index === "number"
+                      ? transformedValues.keyframe_index
+                      : 0
+                  )
               );
         const selectedModel =
           detectedModel ??
-          RENDER_MODELS.find((m) => m.name === detectedModelName) ??
+          videoModelsOfProjectType.find((m) => m.name === detectedModelName) ??
           getDefaultModelForMode(targetMode);
         const supportedSourceRoles = modelSupportedSourceRoles(selectedModel);
         const nextSources = promotedSources.filter((entry) =>
@@ -583,8 +616,9 @@ export function useRenderSettingsAtoms() {
           } as VideoSettings;
         }
 
-        const promotedSources = promoteKeyFrameToReferenceFrame(
-          migrateLegacySources(renderStorage.values, renderStorage.sources)
+        const promotedSources = transformSourceImagesKeepingAudio(
+          migrateLegacySources(renderStorage.values, renderStorage.sources),
+          promoteKeyFrameToReferenceFrame
         );
         const supportedSourceRoles = modelSupportedSourceRoles(inpaintingModel);
         const nextSources = promotedSources.filter((entry) =>
@@ -606,6 +640,7 @@ export function useRenderSettingsAtoms() {
       selectedModelAtom,
       renderSettingsValuesAtom,
       sourcesAtom,
+      sourceImagesAtom,
       updateValueAtom,
       resetToDefaultsAtom,
       loadSettingsAtom,

@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   cast: vi.fn(),
   reportFailure: vi.fn(),
   scriptOpen: true,
+  origin: "local",
   chatOptions: {} as {
     onOtherError?: (
       error: unknown,
@@ -28,6 +29,9 @@ const mocks = vi.hoisted(() => ({
     ) => void;
   },
   castOptions: {} as { onError?: (error: unknown, request: object) => void }
+}));
+vi.mock("@domains/project/useProject", () => ({
+  useProject: () => ({ data: { origin: mocks.origin } })
 }));
 vi.mock("@domains/scriptProject/useAgentScriptDraft", () => ({
   useAgentScriptDraft: () => ({
@@ -140,6 +144,7 @@ describe("Script tab text setup modal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.scriptOpen = true;
+    mocks.origin = "local";
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ "mago-cloud": false, "local-comfy": true })
@@ -182,6 +187,20 @@ describe("Script tab text setup modal", () => {
     expect(screen.getByTestId("script-project-agent-script")).toHaveValue(
       "My script"
     );
+  });
+
+  it("sends Cloud Director chat and casting without probing local models", async () => {
+    mocks.origin = "cloud";
+    const bridge = installBridge();
+    renderTab();
+    enterMessage();
+    await waitFor(() => expect(mocks.postMessage).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByTestId("script-project-generate-from-script"));
+    await waitFor(() => expect(mocks.cast).toHaveBeenCalledOnce());
+    expect(bridge.comfy.scriptSetupStatus).not.toHaveBeenCalled();
+    expect(
+      screen.queryByTestId("script-agent-sign-in-dialog")
+    ).not.toBeInTheDocument();
   });
 
   it("allows local chat and casting when Qwen is ready", async () => {

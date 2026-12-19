@@ -12,8 +12,11 @@ export interface SwitcherProps<T> {
   onOptionClick: (option: SwitcherOption<T>) => void;
   isOptionSelected: (option: SwitcherOption<T>) => boolean;
   className?: string;
+  selectedOptionClassName?: string;
   containerClassName?: string;
   fullWidth?: boolean;
+  isDisabled?: boolean;
+  ariaLabel?: string;
 }
 
 function SwitcherComponent<T>(
@@ -22,14 +25,19 @@ function SwitcherComponent<T>(
     options,
     isOptionSelected,
     className,
+    selectedOptionClassName,
     containerClassName,
-    fullWidth
+    fullWidth,
+    isDisabled,
+    ariaLabel
   }: SwitcherProps<T>,
   ref: React.ForwardedRef<HTMLDivElement>
 ) {
   return (
     <div
       ref={ref}
+      role={ariaLabel ? "group" : undefined}
+      aria-label={ariaLabel}
       className={cn(
         "bg-surface-on-image rounded-lg p-1 border border-element-tertiary",
         fullWidth ? "w-full" : "w-fit",
@@ -47,8 +55,11 @@ function SwitcherComponent<T>(
               "h-6 min-w-[42px] py-0.5 px-1.5 rounded text-glyph-secondary text-[13px] leading-5 border-none whitespace-nowrap outline-none focus-visible:outline-none",
               fullWidth && "flex-1",
               isOptionSelected(option) && "bg-element-tertiary",
-              className
+              "data-[disabled]:text-glyph-disabled",
+              className,
+              isOptionSelected(option) && selectedOptionClassName
             )}
+            isDisabled={isDisabled}
             onPress={() => onOptionClick(option)}
             key={`${option.label}-${index}`}
           >

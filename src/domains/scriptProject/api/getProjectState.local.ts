@@ -14,6 +14,17 @@ export const getProjectState = async (
   options: { preferCache?: boolean } = {}
 ): Promise<ProjectState> => {
   const desktop = getLocalDesktopApi();
+  // A signed-in Story may have no desktop project mirror yet.
+  if (
+    desktop.account.mode === "cloud" &&
+    desktop.projects?.get &&
+    !(await desktop.projects.get(projectId))
+  ) {
+    const response = await backendApiClient.get(
+      "/projects/" + projectId + "/state"
+    );
+    return ProjectStateSchema.parse(response.data);
+  }
   const isLocal = await isLocalScriptProject(projectId);
   const cached = (await readScriptProjectSnapshot(projectId))?.state;
   // A local project's SQLite snapshot is its source of truth, not a cache of

@@ -118,7 +118,7 @@ describe("useCloudAdaptableI2vPromptFromLocal", () => {
       .mockRejectedValueOnce(
         new Error(`reference asset ${missingCloudAssetId} not found`)
       )
-      .mockResolvedValueOnce({ prompt: "adapted" });
+      .mockResolvedValueOnce("adapted");
     renderSubject();
 
     await cloud.rewritePrompt?.("a prompt");

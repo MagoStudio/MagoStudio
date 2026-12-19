@@ -1,7 +1,13 @@
 import { MenuItem } from "@components/MenuItem";
 import { MenuItemButton } from "@components/MenuItemButton";
 import { MenuItemText } from "@components/MenuItemText";
+import { useProject } from "@domains/project/useProject";
+import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useSelectedProjectType } from "@domains/project/useSelectedProjectType";
+import { getTrackAssetData } from "@domains/track/utils/getTrackAssetData";
+import { getTrackAssetId } from "@domains/track/utils/getTrackAssetId";
+import { getTrackReferenceAudioSources } from "@domains/track/utils/getTrackReferenceAudioSources";
+import { getTrackReferenceImageIds } from "@domains/track/utils/getTrackReferenceImageIds";
 import { getTrackRenderSettings } from "@domains/track/utils/getTrackRenderSettings";
 import { getTrackSources } from "@domains/track/utils/getTrackSources";
 import { useIsTeamMember } from "@hooks/userLocalStorage";
@@ -24,6 +30,17 @@ export const CopyRenderSettingsMenuItem: React.FC<
   const { showToast } = useToast();
   const isTeamMember = useIsTeamMember();
   const renderSettings = getTrackRenderSettings(track);
+  const sourceDraftId = getTrackAssetData(track)?.source_draft_asset_id;
+  const projectId = useSelectedProjectId();
+  const { data: sourceDraft } = useProject(
+    sourceDraftId ? projectId : undefined,
+    (project) =>
+      project.timelines
+        ?.find((shot) => shot.id === track.timeline_id)
+        ?.layers.find(
+          (candidate) => getTrackAssetId(candidate) === sourceDraftId
+        )
+  );
   const selectedProjectType = useSelectedProjectType();
   const projectTypeStamp = selectedProjectType && {
     projectType: selectedProjectType
@@ -36,10 +53,23 @@ export const CopyRenderSettingsMenuItem: React.FC<
   const handleCopy = async () => {
     onClose();
     if (!renderSettings) return;
+    const trackSourceImages =
+      getTrackSources(track)?.images ??
+      (sourceDraftId
+        ? getTrackReferenceImageIds(track, sourceDraft).map((asset_id) => ({
+            asset_id,
+            type: "reference_frame" as const
+          }))
+        : undefined);
+    const trackSourceAudios = getTrackReferenceAudioSources(track, sourceDraft);
+    const hasTrackSources =
+      trackSourceImages !== undefined || trackSourceAudios.length > 0;
     const payload = textToVideo
       ? {
           ...renderSettings,
-          sources: getTrackSources(track)?.images ?? undefined,
+          sources: hasTrackSources
+            ? [...(trackSourceImages ?? []), ...trackSourceAudios]
+            : undefined,
           ...projectTypeStamp
         }
       : { ...renderSettings, ...projectTypeStamp };

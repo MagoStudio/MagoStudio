@@ -14,6 +14,12 @@ import { backendApiClient } from "@/lib/backend-api-client";
 import { getLocalDesktopApi } from "@/platform/localDesktop";
 import { readProviderPreferences } from "@/platform/providerPreferences";
 
+import {
+  FREE_STORY_IMAGE_MODEL,
+  WIDE_ENVIRONMENT_RENDER_MODEL,
+  WIDE_ENVIRONMENT_OUTPUT_SIZE
+} from "../../../desktop/shared/sheetRenderModels";
+
 import { DEFAULT_SHEET_IMAGE_FILE_TYPE, SheetRenderModel } from "./constants";
 import { DEFAULT_OUTPUT_SIZE } from "./utils/buildOutputSize";
 import { readStoredSheetRenderModel } from "./utils/isSheetRenderModel";
@@ -39,6 +45,7 @@ export const SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL: Record<
   string
 > = {
   seedream_5_pro_t2i: "seedream_5_pro",
+  gpt_image_2_5_azure_t2i: "gpt_image_2_5_azure",
   gpt_image_2_6_t2i: "gpt_image_2_6",
   gpt_image_2_t2i: "gpt_image_2",
   nanobanana_2_t2i: "nanobanana_2"
@@ -164,10 +171,15 @@ const renderTarget = async (input: CloudSheetTarget): Promise<void> => {
   const plannedSize = Array.isArray(plannedSpec?.output_size)
     ? plannedSpec.output_size
     : input.outputSize;
-  const [width, height] = plannedSize;
+  const wide =
+    target.kind === "environment" &&
+    plannedSpec?.environment_reference === "wide";
+  const [width, height] = wide ? WIDE_ENVIRONMENT_OUTPUT_SIZE : plannedSize;
   // As on the cloud, the first reference is the input image, the
   // rest ride as reference_images, and the render goes to the edit sibling.
-  const sheetModel = input.existingCloudClip?.model ?? input.renderModel;
+  const sheetModel =
+    input.existingCloudClip?.model ??
+    (wide ? WIDE_ENVIRONMENT_RENDER_MODEL : input.renderModel);
   const isEdit = localSourceIds.length > 0 || Boolean(target.master_token);
   const renderModel = isEdit
     ? SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL[sheetModel]
@@ -188,6 +200,9 @@ const renderTarget = async (input: CloudSheetTarget): Promise<void> => {
     return findRenderClip(
       await cloudApi.post<unknown>("/assets/img2img/render", {
         timeline_id: destination.timelineId,
+        ...(target.kind === "environment"
+          ? { environment_reference: wide ? "wide" : "plate" }
+          : {}),
         sheet_token: token,
         sheet_name: textValue(target.name, token),
         ...(typeof target.kind === "string" ? { sheet_kind: target.kind } : {}),
@@ -258,9 +273,10 @@ const renderTarget = async (input: CloudSheetTarget): Promise<void> => {
           ? {
               renderSpec: {
                 ...plannedSpec,
-                ...(plannedSpec.render_model
+                ...(wide || plannedSpec.render_model
                   ? { render_model: sheetModel }
                   : {}),
+                ...(wide ? { output_size: [width, height] } : {}),
                 ...(masterAssetId ? { master_asset_id: masterAssetId } : {})
               }
             }
@@ -277,10 +293,25 @@ const FINISHED_STEP_STATUSES = ["COMPLETED", "SKIPPED"];
  * concurrently, design variants after the masters they edit. A key whose
  * cloud clip was already submitted is polled rather than paid for again.
  */
-export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
+const runningPlans = new Map<string, Promise<void>>();
+export const executeCloudSheetPlan = (planId: string): Promise<void> => {
+  const active = runningPlans.get(planId);
+  if (active) return active;
+  const run = runCloudSheetPlan(planId).finally(() =>
+    runningPlans.delete(planId)
+  );
+  runningPlans.set(planId, run);
+  return run;
+};
+const runCloudSheetPlan = async (planId: string): Promise<void> => {
   const desktop = getLocalDesktopApi();
   let plan = await desktop.scriptProjects.getPlan(planId);
-  if (!plan || plan.local_executor !== CLOUD_SHEET_EXECUTOR) return;
+  if (
+    !plan ||
+    plan.local_executor !== CLOUD_SHEET_EXECUTOR ||
+    !["RUNNING", "PENDING"].includes(String(plan.status))
+  )
+    return;
   if (
     plan.status === "PENDING" ||
     records(plan.local_targets).some((target) => target.role === "storyboard")
@@ -308,6 +339,21 @@ export const executeCloudSheetPlan = async (planId: string): Promise<void> => {
   const renderModel = readStoredSheetRenderModel(settings.render_model);
   if (!renderModel) {
     await fail(firstToken, "Unknown Mago Cloud image model");
+    return;
+  }
+  if (
+    settings.story_free_images &&
+    (renderModel !== FREE_STORY_IMAGE_MODEL ||
+      records(plan.local_targets).some(
+        (target) =>
+          (target._local_spec as JsonRecord | undefined)
+            ?.environment_reference === "wide"
+      ))
+  ) {
+    await fail(
+      firstToken,
+      "This Story requires free GPT Image 2.5. Turn off wide environment rendering to continue."
+    );
     return;
   }
   if (!canUseCloudSheetModels()) {

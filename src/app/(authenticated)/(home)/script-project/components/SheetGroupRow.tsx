@@ -11,8 +11,10 @@ import {
   DRAFT_SAVING_ACTION_ATTRIBUTE,
   isFocusMovingToDraftSavingAction
 } from "@domains/scriptProject/utils/isFocusMovingToDraftSavingAction";
+import { isWideEnvironmentVersion } from "@domains/scriptProject/utils/isWideEnvironmentVersion";
 import { SheetImageVersionSettings } from "@domains/scriptProject/utils/readSheetImageVersionSettings";
 import { resolveSheetRenderBlockedReasonKey } from "@domains/scriptProject/utils/resolveSheetRenderBlockedReasonKey";
+import { useReusableLibraryVoices } from "@domains/voiceLibrary/useReusableLibraryVoices";
 import { useLibraryVoice } from "@domains/voiceLibrary/useVoiceDesign";
 import { buildVoiceSignatureFromStockVoice } from "@domains/voiceLibrary/utils/buildVoiceSignatureFromStockVoice";
 import { useDraftValue } from "@hooks/useDraftValue";
@@ -31,6 +33,7 @@ import {
 } from "./CharacterVoiceDialogContent";
 import { CrowdHeadcountField } from "./CrowdHeadcountField";
 import { ElevenLabsVoiceLibrary } from "./ElevenLabsVoiceLibrary";
+import { MyVoicesPanel } from "./MyVoicesPanel";
 import { RenderCostLabel, ScriptProjectRenderCost } from "./RenderCostLabel";
 import { RenderingBadge } from "./RenderingBadge";
 import {
@@ -39,6 +42,7 @@ import {
 } from "./SheetGroupReferences";
 import { SheetImageCard } from "./SheetImageCard";
 import { SheetImageInputsButton } from "./SheetImageInputsButton";
+import { resolveInitialVoiceSourceMode } from "./utils/resolveInitialVoiceSourceMode";
 import { resolveSheetImageFrameAspectClassName } from "./utils/resolveSheetImageFrameAspectClassName";
 import { VoiceDesignPanel } from "./VoiceDesignPanel";
 import { VoiceSamplePanel } from "./VoiceSamplePanel";
@@ -130,22 +134,24 @@ export const SheetGroupRow: React.FC<Props> = ({
     useState<VoiceSignature | null>(null);
   const savedLibraryVoiceAssetId =
     savedVoiceSignature?.library_voice_asset_id ?? null;
-  const { data: savedLibraryVoice } = useLibraryVoice(
-    isVoiceDialogOpen ? savedLibraryVoiceAssetId : null
-  );
-  const voiceSourceModeBySavedVoiceSource: Partial<
-    Record<string, VoiceSourceMode>
-  > = {
-    designed: "design",
-    cloned: "sample"
-  };
-  const savedVoiceSourceMode =
-    voiceSourceModeBySavedVoiceSource[savedLibraryVoice?.source ?? ""] ??
-    "library";
+  const { data: savedLibraryVoice, isPending: isSavedLibraryVoiceLoading } =
+    useLibraryVoice(isVoiceDialogOpen ? savedLibraryVoiceAssetId : null);
+  const { reusableLibraryVoices, areReusableLibraryVoicesLoading } =
+    useReusableLibraryVoices({ isEnabled: isVoiceDialogOpen });
+  const isInitialVoiceSourceModeLoading =
+    areReusableLibraryVoicesLoading ||
+    (!!savedLibraryVoiceAssetId && isSavedLibraryVoiceLoading);
+  const initialVoiceSourceMode = resolveInitialVoiceSourceMode({
+    savedVoiceSignature,
+    savedLibraryVoice,
+    characterLayerId: group.layer_id,
+    hasReusableLibraryVoices: reusableLibraryVoices.length > 0,
+    isInitialVoiceSourceModeLoading
+  });
   const [pickedVoiceSourceMode, setPickedVoiceSourceMode] =
     useState<VoiceSourceMode | null>(null);
   const voiceSourceMode: VoiceSourceMode =
-    pickedVoiceSourceMode ?? savedVoiceSourceMode;
+    pickedVoiceSourceMode ?? initialVoiceSourceMode;
   const openVoiceDialog = () => {
     setDraftVoiceSignature(savedVoiceSignature);
     setPickedVoiceSourceMode(null);
@@ -254,7 +260,16 @@ export const SheetGroupRow: React.FC<Props> = ({
   const hasPinnedResultOrVoiceRow = !!pinnedImage || isCharacterVoiceAvailable;
   const hasPinnedResultAndVoice = !!pinnedImage && isCharacterVoiceAvailable;
   const hasOtherVersions = unpinnedImages.length > 0;
-  const doesSheetGroupFollowProjectFormat = group.kind === "environment";
+  const isEnvironmentSheetGroup = group.kind === "environment";
+  const doesSheetGroupFollowProjectFormat = isEnvironmentSheetGroup;
+  const isWideEnvironmentVersionOfThisGroup = (image: SheetImage) =>
+    isEnvironmentSheetGroup && isWideEnvironmentVersion(image);
+  const unpinnedWideEnvironmentVersions = unpinnedImages.filter(
+    isWideEnvironmentVersionOfThisGroup
+  );
+  const unpinnedVersionsInFrameGrid = unpinnedImages.filter(
+    (image) => !isWideEnvironmentVersionOfThisGroup(image)
+  );
   const renderSheetImageCard = (image: SheetGroup["images"][number]) => (
     <SheetImageCard
       key={image.asset_id}
@@ -265,12 +280,14 @@ export const SheetGroupRow: React.FC<Props> = ({
       imageFrameAspectClassName={resolveSheetImageFrameAspectClassName({
         isPinned: group.selected_asset_id === image.asset_id,
         isProjectOutputLandscape,
-        doesSheetGroupFollowProjectFormat
+        doesSheetGroupFollowProjectFormat,
+        isWideEnvironmentVersion: isWideEnvironmentVersionOfThisGroup(image)
       })}
       isNewTagShown={isNewTagShownOnSheetImage(image)}
       onViewed={() => onSheetImageViewed(image.asset_id)}
       versionInputsButton={
         <SheetImageInputsButton
+          projectId={projectId}
           image={image}
           seedDescription={groupSeedDescription}
           versionName={image.name ?? image.asset_id}
@@ -376,14 +393,21 @@ export const SheetGroupRow: React.FC<Props> = ({
           <Text component="h4" variant="xs" weight="semibold">
             {t("script_project.all_versions.label")}
           </Text>
-          <div
-            className={cn(
-              "grid gap-2",
-              isProjectOutputLandscape ? "grid-cols-3" : "grid-cols-4"
-            )}
-          >
-            {unpinnedImages.map(renderSheetImageCard)}
-          </div>
+          {unpinnedWideEnvironmentVersions.length > 0 && (
+            <div className="grid grid-cols-1 gap-2">
+              {unpinnedWideEnvironmentVersions.map(renderSheetImageCard)}
+            </div>
+          )}
+          {unpinnedVersionsInFrameGrid.length > 0 && (
+            <div
+              className={cn(
+                "grid gap-2",
+                isProjectOutputLandscape ? "grid-cols-3" : "grid-cols-4"
+              )}
+            >
+              {unpinnedVersionsInFrameGrid.map(renderSheetImageCard)}
+            </div>
+          )}
         </>
       )}
 
@@ -536,6 +560,18 @@ export const SheetGroupRow: React.FC<Props> = ({
                   }
                 }
                 onSelectStockVoice={chooseDraftStockVoice}
+              />
+            )}
+            {voiceSourceMode === "mine" && (
+              <MyVoicesPanel
+                selectedLibraryVoiceAssetId={
+                  draftVoiceSignature?.library_voice_asset_id ?? null
+                }
+                isInitialVoiceSourceModeLoading={
+                  isInitialVoiceSourceModeLoading
+                }
+                isDisabled={isBusy || !group.enabled}
+                onChooseVoice={setDraftVoiceSignature}
               />
             )}
             {voiceSourceMode === "design" && (

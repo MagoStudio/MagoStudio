@@ -39,3 +39,8 @@ export const assetPromptGeneratedInCloud = {
   byId: (assetId: string | undefined) =>
     ["assetPromptGeneratedInCloud", assetId] as const
 };
+
+export const referenceAudioClip = {
+  all: ["referenceAudioClip"] as const,
+  byId: (assetId: string) => [...referenceAudioClip.all, assetId] as const
+};

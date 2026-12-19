@@ -1,3 +1,4 @@
+import { useDraftRenderOptions } from "@domains/renders/useDraftRenderOptions";
 import { isCopiedRenderSettingsFromProjectType } from "@domains/renders/utils/isCopiedRenderSettingsFromProjectType";
 import { TEXT_TO_VIDEO_PROJECT_TYPE } from "@domains/scriptProject/constants";
 import { useIsRunmuxSafeModeOptOutAvailableForUser } from "@domains/scriptProject/useIsRunmuxSafeModeOptOutAvailableForUser";
@@ -14,6 +15,10 @@ import { useAvailableGenerateVideoModels } from "../hooks/useAvailableGenerateVi
 import { useGenerateVideoFormValues } from "../hooks/useGenerateVideoFormValues";
 import { buildGenerateVideoRenderSettings } from "../utils/buildGenerateVideoRenderSettings";
 import { readGenerateVideoClipboard } from "../utils/readGenerateVideoClipboard";
+import {
+  replaceGenerateVideoSourcesOfModel,
+  selectGenerateVideoSourcesForModel
+} from "../utils/selectGenerateVideoSourcesForModel";
 import { writeGenerateVideoFormValuesToRenderSettings } from "../utils/writeGenerateVideoFormValuesToRenderSettings";
 
 export const GenerateVideoSettingsHeader: React.FC = () => {
@@ -24,6 +29,7 @@ export const GenerateVideoSettingsHeader: React.FC = () => {
   const setSettings = useSetAtom(storageAtom);
   const mayDisableSafety = useIsRunmuxSafeModeOptOutAvailableForUser();
   const availableModels = useAvailableGenerateVideoModels();
+  const { data: draftRenderOptions } = useDraftRenderOptions();
   const { copiedRenderSettings, setCopiedRenderSettings } =
     useCopiedRenderSettings();
   const copy = useCopyToClipboard();
@@ -32,10 +38,16 @@ export const GenerateVideoSettingsHeader: React.FC = () => {
   async function copySettings() {
     const payload = {
       ...buildGenerateVideoRenderSettings(generateVideoFormValues, {
-        isRunmuxSafeModeOptOutAvailableForUser: mayDisableSafety
+        isRunmuxSafeModeOptOutAvailableForUser: mayDisableSafety,
+        draftRenderOptions
       }),
+      ...(generateVideoFormValues.isDraftModeOn && { draft: true }),
+      resolution: generateVideoFormValues.resolution,
       prompt: generateVideoFormValues.prompt,
-      sources,
+      sources: selectGenerateVideoSourcesForModel(
+        sources,
+        generateVideoFormValues.model
+      ),
       projectType: TEXT_TO_VIDEO_PROJECT_TYPE
     };
     setCopiedRenderSettings(payload);
@@ -82,8 +94,15 @@ export const GenerateVideoSettingsHeader: React.FC = () => {
         return;
       }
       setSettings((current) => ({
-        ...writeGenerateVideoFormValuesToRenderSettings(current, form),
-        sources: pastedSources
+        ...writeGenerateVideoFormValuesToRenderSettings(current, {
+          ...generateVideoFormValues,
+          ...form
+        }),
+        sources: replaceGenerateVideoSourcesOfModel(
+          current.sources ?? sources,
+          pastedSources,
+          form.model
+        )
       }));
       paste.showMessage(t("notifications.pasted.description"), "success");
     } catch {

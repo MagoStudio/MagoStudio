@@ -2,6 +2,8 @@ import { VideoEngine } from "@models/video/types";
 import { describe, expect, it } from "vitest";
 
 import {
+  HAPPY_WAN_SHOT_RENDER_ENGINE,
+  MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
   RUNMUX_ARK_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,
   ShotRenderEngine
@@ -28,7 +30,8 @@ describe.each<ShotRenderEngine>([
         buildShotVideoSettings({
           shotEngine,
           frameRange: buildShotFrameRange(projectFrames),
-          maxQualityRetries: 3
+          maxQualityRetries: 3,
+          isHappyWanPrimeSelected: true
         })
       ).toEqual({
         engine: shotEngine,
@@ -38,4 +41,39 @@ describe.each<ShotRenderEngine>([
       });
     }
   );
+});
+
+describe("HappyWan run settings", () => {
+  it.each([true, false])(
+    "sends whole seconds, no quality retries and prime %s",
+    (isHappyWanPrimeSelected) => {
+      expect(
+        buildShotVideoSettings({
+          shotEngine: HAPPY_WAN_SHOT_RENDER_ENGINE,
+          frameRange: buildShotFrameRange(132),
+          maxQualityRetries: 3,
+          isHappyWanPrimeSelected
+        })
+      ).toEqual({
+        engine: HAPPY_WAN_SHOT_RENDER_ENGINE,
+        prompt_rewrite: "mago",
+        frame_range: [0, 144],
+        max_quality_retries: 0,
+        prime: isHappyWanPrimeSelected
+      });
+    }
+  );
+});
+
+describe("Prime on other engines", () => {
+  it("is never sent", () => {
+    expect(
+      buildShotVideoSettings({
+        shotEngine: MINIMAX_H3_MAX_SHOT_RENDER_ENGINE,
+        frameRange: buildShotFrameRange(96),
+        maxQualityRetries: 3,
+        isHappyWanPrimeSelected: true
+      })
+    ).not.toHaveProperty("prime");
+  });
 });

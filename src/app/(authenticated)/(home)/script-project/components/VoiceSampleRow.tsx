@@ -13,7 +13,9 @@ import {
 type Props = {
   sample: VoiceSampleListItem;
   isDisabled: boolean;
+  isSamplePlaying: boolean;
   onPlaySample: () => void;
+  onStopSample: () => void;
   onRemoveSample: () => void;
   "data-testid"?: string;
 };
@@ -21,7 +23,9 @@ type Props = {
 export const VoiceSampleRow = ({
   sample,
   isDisabled,
+  isSamplePlaying,
   onPlaySample,
+  onStopSample,
   onRemoveSample,
   "data-testid": testId
 }: Props) => {
@@ -67,13 +71,22 @@ export const VoiceSampleRow = ({
         <IconActionButton
           size="xs"
           variant="transparent"
-          icon={<Icon iconSet="16" iconName="volume-up" />}
-          aria-label={t(
-            "script_project.voice.sample.play_sample_button.ariaLabel",
-            { fileName: sample.fileName }
-          )}
+          icon={
+            <Icon
+              iconSet="16"
+              iconName={isSamplePlaying ? "stop" : "volume-up"}
+            />
+          }
+          aria-label={
+            isSamplePlaying
+              ? t("script_project.voice.stop_voice_button.ariaLabel")
+              : t("script_project.voice.sample.play_sample_button.ariaLabel", {
+                  fileName: sample.fileName
+                })
+          }
+          aria-pressed={isSamplePlaying}
           isDisabled={isDisabled}
-          onPress={onPlaySample}
+          onPress={isSamplePlaying ? onStopSample : onPlaySample}
         />
       )}
       <IconActionButton

@@ -11,10 +11,6 @@ import { extendTailwindMerge } from "tailwind-merge";
 
 const HTTP_STATUS_PRECONDITION_FAILED = 412;
 const HTTP_STATUS_UNPROCESSABLE_ENTITY = 422;
-const MOBILE_ASPECT_RATIO_MIN = 1.3;
-const MOBILE_ASPECT_RATIO_MAX = 2.5;
-const TABLET_BREAKPOINT = 768;
-const DESKTOP_BREAKPOINT = 1024;
 
 const namedZIndexTokens = [
   "tooltip",
@@ -186,57 +182,6 @@ export const translateErrorMessage = (
 export function isMacOS(): boolean {
   if (typeof window === "undefined") return false;
   return /Mac/i.test(navigator.userAgent);
-}
-
-export function isMobileDevice(): boolean {
-  if (typeof window === "undefined") return false;
-
-  const ua = navigator.userAgent;
-
-  const mobileRegex =
-    /Android.*Mobile|iPhone|iPod|BlackBerry|IEMobile|Opera Mini|Windows Phone/i;
-  const tabletRegex = /iPad|Android(?!.*Mobile)|Tablet/i;
-  const isMobileUA = mobileRegex.test(ua);
-  const isTabletUA = tabletRegex.test(ua);
-
-  const isWindows = /Windows/i.test(ua);
-  const isMac = /Mac/i.test(ua);
-  const isLinux = /Linux/i.test(ua);
-  const isDesktopOS = isWindows || isMac || isLinux;
-
-  const hasTouch =
-    "ontouchstart" in window ||
-    (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) ||
-    // @ts-ignore: msMaxTouchPoints is not in the type
-    (navigator.msMaxTouchPoints && navigator.msMaxTouchPoints > 0);
-
-  const screenWidth = window.screen.width;
-  const screenHeight = window.screen.height;
-  const windowWidth = window.innerWidth;
-
-  const aspectRatio =
-    Math.max(screenWidth, screenHeight) / Math.min(screenWidth, screenHeight);
-  const isMobileAspectRatio =
-    aspectRatio > MOBILE_ASPECT_RATIO_MIN &&
-    aspectRatio < MOBILE_ASPECT_RATIO_MAX;
-
-  const isSmallScreen = windowWidth < TABLET_BREAKPOINT;
-  const isMediumScreen =
-    windowWidth >= TABLET_BREAKPOINT && windowWidth < DESKTOP_BREAKPOINT;
-
-  if (isMobileUA || isTabletUA) {
-    return true;
-  }
-
-  if (isDesktopOS && hasTouch) {
-    return isSmallScreen && isMobileAspectRatio;
-  }
-
-  if (!isDesktopOS && (isSmallScreen || isMediumScreen)) {
-    return true;
-  }
-
-  return isSmallScreen;
 }
 
 const getTrackRange = (track: Layer): [number, number] | null => {

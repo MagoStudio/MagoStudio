@@ -4,7 +4,7 @@ import { Switcher } from "@components/Switcher";
 import { Text } from "@components/Text";
 import { useTranslation } from "react-i18next";
 
-export type VoiceSourceMode = "library" | "design" | "sample";
+export type VoiceSourceMode = "library" | "mine" | "design" | "sample";
 
 type Props = {
   characterName: string;
@@ -29,6 +29,7 @@ export const CharacterVoiceDialogContent = ({
 }: Props) => {
   const { t } = useTranslation();
   const voiceSourceOptions: { label: string; value: VoiceSourceMode }[] = [
+    { label: t("script_project.voice.source.mine"), value: "mine" },
     { label: t("script_project.voice.source.library"), value: "library" },
     { label: t("script_project.voice.source.design"), value: "design" },
     { label: t("script_project.voice.source.sample"), value: "sample" }

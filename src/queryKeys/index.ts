@@ -6,6 +6,7 @@ import {
   imageAsset,
   imageAssetBatch,
   measuredImageSize,
+  referenceAudioClip,
   videoAsset,
   videoDurationSeconds,
   videoHasAudioTrack
@@ -27,7 +28,7 @@ import {
   timelineList
 } from "./project";
 import { queue } from "./queue";
-import { autoPrompt, img2imgStatus } from "./render";
+import { autoPrompt, draftRenderOptions, img2imgStatus } from "./render";
 import {
   projectCut,
   projectScriptVersions,
@@ -36,6 +37,7 @@ import {
   scriptChatMessages,
   sheetImageInputs
 } from "./scriptProject";
+import { cachedShortFile, shorts, shortVideoFile } from "./shorts";
 import { voiceLibrary, voicePreviewUrl } from "./voiceLibrary";
 
 export const queryKeys = {
@@ -51,6 +53,9 @@ export const queryKeys = {
   projectSoundtrack,
   sheetImageInputs,
   scriptChatMessages,
+  shorts,
+  shortVideoFile,
+  cachedShortFile,
   queue,
   balance,
   prices,
@@ -70,9 +75,11 @@ export const queryKeys = {
   assetPromptGeneratedInCloud,
   imageAssetBatch,
   measuredImageSize,
+  referenceAudioClip,
   assetLibraryItems,
   img2imgStatus,
   autoPrompt,
+  draftRenderOptions,
   magoState,
   version,
   voiceLibrary,

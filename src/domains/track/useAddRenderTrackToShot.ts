@@ -1,5 +1,5 @@
 import { trackingUtils } from "@hooks/tracking/trackingUtils";
-import { LayerType } from "@schemas/layer";
+import { Layer, LayerType } from "@schemas/layer";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { queryKeys } from "@/queryKeys";
@@ -16,16 +16,18 @@ export const useAddRenderTrackToShot = (projectId: string | undefined) => {
 
   const addRenderTrackToShot = async ({
     shotId,
-    trackName
+    trackName,
+    data
   }: {
     shotId: string;
     trackName: string;
+    data?: Layer["data"];
   }) => {
     const newRenderTrack = await postTrackMutation({
       shotId,
       trackName,
       trackType: LayerType.RENDER,
-      data: { renderEngine: "magov2" },
+      data: { ...data, renderEngine: "magov2" },
       parentTrackOrder: RENDER_TRACK_PARENT_ORDER
     });
 

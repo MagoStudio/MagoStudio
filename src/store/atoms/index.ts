@@ -22,6 +22,8 @@ export * from "./bulkRenderingFlowAtom";
 export * from "./addVideoRequestAtom";
 export * from "./activeTimelineDownloadsAtom";
 export * from "./debugInfoModalOpenAtom";
+export * from "./freePreviewPaywallAtom";
+export * from "./mcpConnectModalOpenAtom";
 export * from "./newUsersPaywallAtom";
 export * from "./navbarPanelAtoms";
 export * from "./projectsSelectionAtom";

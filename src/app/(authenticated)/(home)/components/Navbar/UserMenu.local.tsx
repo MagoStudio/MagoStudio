@@ -1,11 +1,11 @@
 "use client";
-
 import { useComfyLaunchStatus } from "@app/components/LaunchComfyButton/hooks/useComfyLaunchStatus";
 import { refreshModelSettings } from "@app/components/LocalSetupWizard/utils/refreshModelSettings";
 import { Icon } from "@components/Icon";
 import { Modal } from "@components/Modal";
 import { TabMenuRegular } from "@components/TabMenuRegular";
 import { Text } from "@components/Text";
+import { useMcpConnectModal } from "@hooks/useMcpConnectModal";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button as AriaButton } from "react-aria-components/Button";
@@ -51,6 +51,7 @@ const LOCAL_SETTINGS_TAB_PANEL_CLASS_NAME =
 
 export function UserMenu() {
   const { t } = useTranslation();
+  const { open: openMcpConnectModal } = useMcpConnectModal();
   const queryClient = useQueryClient();
   const { user } = useUser();
   const { signOut } = useClerk();
@@ -439,6 +440,18 @@ export function UserMenu() {
             id={LOCAL_SETTINGS_TAB_IDS.account}
             className={LOCAL_SETTINGS_TAB_PANEL_CLASS_NAME}
           >
+            {isCloudAccountActive() && (
+              <button
+                type="button"
+                className="text-sm underline"
+                onClick={() => {
+                  setOpen(false);
+                  openMcpConnectModal();
+                }}
+              >
+                {t("mcp_connect.menu_item.label")}
+              </button>
+            )}
             <LocalSettingsAccountTab
               isCloudAccountActive={isCloudAccountActive()}
               signedInEmailAddress={user?.emailAddresses[0]?.emailAddress}

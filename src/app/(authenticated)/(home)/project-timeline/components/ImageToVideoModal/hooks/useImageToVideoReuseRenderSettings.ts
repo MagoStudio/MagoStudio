@@ -1,5 +1,6 @@
 import { useImageAsset } from "@domains/asset/useImageAsset";
 import { getTrackRenderSettings } from "@domains/track/utils/getTrackRenderSettings";
+import { useVideoModelsOfSelectedProjectType } from "@home/hooks/useVideoModelsOfSelectedProjectType";
 import { Layer } from "@schemas/layer";
 import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
 import { useSetAtom } from "jotai";
@@ -19,6 +20,7 @@ export const useImageToVideoReuseRenderSettings = (
     });
   const { loadSettingsAtom } = useRenderSettingsAtoms();
   const loadSettings = useSetAtom(loadSettingsAtom);
+  const videoModelsOfProjectType = useVideoModelsOfSelectedProjectType();
 
   const isStartImageAssetResolved =
     !resolvedStartImageAssetId || !isStartImageAssetLoading;
@@ -34,7 +36,8 @@ export const useImageToVideoReuseRenderSettings = (
     loadSettings({
       values: prefillSettings,
       sources: [],
-      targetTool: "image-to-video"
+      targetTool: "image-to-video",
+      videoModelsOfProjectType
     });
   };
 

@@ -11,6 +11,15 @@ const mocks = vi.hoisted(() => ({
   fetchProject: vi.fn()
 }));
 
+vi.mock("@domains/shot/useSelectedShotId", () => ({
+  useSelectedShotId: () => ({ selectedShotId: "shot" })
+}));
+vi.mock("@platform/identity", () => ({
+  useUser: () => ({ user: { id: "local", emailAddresses: [] } })
+}));
+vi.mock("@domains/renders/useDraftRenderOptions", () => ({
+  useDraftRenderOptions: () => ({})
+}));
 vi.mock("@/platform/localDesktop", () => ({ isLocalApp: true }));
 vi.mock("@domains/project/fetchProject", () => ({
   fetchProject: mocks.fetchProject
@@ -68,7 +77,9 @@ describe("Generate Video after a failed local submission", () => {
         new Error("Local render could not be submitted or reloaded")
       );
       mocks.fetchProject.mockResolvedValue({
-        timelines: [{ id: "shot", layers: [{ id: "take", clips }] }]
+        timelines: [
+          { id: "shot", layers: [{ id: "take", active: true, clips }] }
+        ]
       });
       const queryClient = new QueryClient();
       const wrapper = ({ children }: PropsWithChildren) => (
@@ -85,7 +96,9 @@ describe("Generate Video after a failed local submission", () => {
           resolution: "720p",
           aspectRatio: "16:9",
           durationSeconds: 5,
-          isSafetyOn: true
+          isSafetyOn: true,
+          isDraftModeOn: false,
+          isHappyWanPrimeSelected: false
         })
       );
 

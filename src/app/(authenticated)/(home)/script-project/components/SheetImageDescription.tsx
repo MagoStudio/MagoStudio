@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { SheetImageDescriptionBody } from "./SheetImageDescriptionBody";
 
 type Props = {
+  projectId: string | undefined;
   assetId: string;
   description: string | null | undefined;
   hasDescription: boolean;
@@ -18,6 +19,7 @@ type Props = {
 };
 
 export const SheetImageDescription: React.FC<Props> = ({
+  projectId,
   assetId,
   description,
   hasDescription,
@@ -28,7 +30,7 @@ export const SheetImageDescription: React.FC<Props> = ({
 }) => {
   const { t } = useTranslation();
   const { mutate: editDescription, isPending: isSavingDescription } =
-    useEditAssetDescription();
+    useEditAssetDescription(projectId);
   const [draftDescription, setDraftDescription] = useState<string | null>(null);
 
   const savedDescription = hasDescription ? (description ?? "") : "";

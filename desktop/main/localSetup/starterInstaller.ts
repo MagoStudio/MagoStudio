@@ -34,12 +34,13 @@ import { extractStarterArchive } from "./extractStarterArchive";
 import { hashFile } from "./hashFile";
 import {
   inspectLocalModelGroups,
-  isModelGroupItemOnDisk,
+  installedModelGroupHashes,
   type InspectedModelGroup
 } from "./inspectLocalModelGroups";
 import { inspectLocalModelGroupsForInstall } from "./inspectLocalModelGroupsForInstall";
 import { installNodePackRequirements } from "./installNodePackRequirements";
 import type { ModelGroupItem } from "./listModelGroupItems";
+import { matchInstalledModelFile } from "./matchInstalledModelFile";
 import { readVideoMemoryBytesOnce } from "./readVideoMemoryBytesOnce";
 import { resolveNodePackBackupsFolder } from "./resolveNodePackBackupsFolder";
 import { resolveStarterEnginePaths } from "./resolveStarterEnginePaths";
@@ -49,6 +50,7 @@ import { swapInNodePack } from "./swapInNodePack";
 const NODE_PACK_ARCHIVE_SHA256_PREFIX_LENGTH = 12;
 
 type StarterEnginePaths = ReturnType<typeof resolveStarterEnginePaths>;
+type ModelFileItem = Extract<ModelGroupItem, { kind: "model-file" }>;
 
 type StarterInstallerDependencies = {
   confirmModelCopy: (bytes: number) => Promise<boolean>;
@@ -320,7 +322,8 @@ export class StarterInstaller {
       groupsInspectedWithEngine ??
       (await inspectLocalModelGroups(this.settings)).groups;
     const completedPaths = new Set<string>();
-    const modelsToCopy: Extract<ModelGroupItem, { kind: "model-file" }>[] = [];
+    const modelsToCopy: ModelFileItem[] = [];
+    const recordedGroups = await this.settings.getInstalledModelGroups();
     let hasInstalledNodePack = false;
     for (const group of groups) {
       if (!modelGroupIds.includes(group.groupId)) continue;
@@ -331,22 +334,21 @@ export class StarterInstaller {
           await this.installNodePack(item, fileIndex, paths, signal);
           hasInstalledNodePack = true;
         } else {
-          await this.download(fileIndex, signal, item.sha256);
-          modelsToCopy.push(item);
+          const verified = await this.download(fileIndex, signal, item);
+          modelsToCopy.push(verified ?? item);
         }
         completedPaths.add(item.absolutePath);
       }
       await this.settings.recordInstalledModelGroup(
         group.groupId,
-        // Only files in the selected installation belong in its install record.
-        // Some items may have been supplied by another running ComfyUI.
-        (
-          await Promise.all(
-            group.items.map(async (item) => {
-              return (await isModelGroupItemOnDisk(item)) ? item.sha256 : null;
-            })
-          )
-        ).filter((hash): hash is string => hash !== null)
+        await installedModelGroupHashes(
+          group,
+          [
+            ...modelsToCopy.map((item) => item.sha256),
+            ...(recordedGroups[group.groupId] ?? [])
+          ],
+          signal
+        )
       );
     }
     if (this.settings.getComfyEndpoint && modelsToCopy.length > 0) {
@@ -502,8 +504,8 @@ export class StarterInstaller {
   private async download(
     index: number,
     signal: AbortSignal,
-    sha256?: string
-  ): Promise<void> {
+    model?: ModelFileItem
+  ): Promise<ModelFileItem | undefined> {
     signal.throwIfAborted();
     const file = this.state.files[index];
     await mkdir(path.dirname(file.destination), { recursive: true });
@@ -511,19 +513,28 @@ export class StarterInstaller {
     if (existing) {
       file.state = "verifying";
       this.state.phase = "verifying";
-      if (
-        existing.size !== file.bytes ||
-        (sha256 && (await hashFile(file.destination, signal)) !== sha256)
-      ) {
-        await rename(
-          file.destination,
-          file.destination + `.invalid-${Date.now()}`
-        );
-      } else {
-        file.downloadedBytes = file.bytes;
+      const verified = model
+        ? await matchInstalledModelFile(
+            model,
+            {
+              path: file.destination,
+              size: existing.size,
+              mtimeMs: existing.mtimeMs,
+              ctimeMs: existing.ctimeMs
+            },
+            signal
+          )
+        : undefined;
+      if (verified || (!model && existing.size === file.bytes)) {
+        file.bytes = existing.size;
+        file.downloadedBytes = existing.size;
         file.state = "done";
-        return;
+        return verified;
       }
+      await rename(
+        file.destination,
+        file.destination + `.invalid-${Date.now()}`
+      );
     }
     file.state = "downloading";
     this.state.phase = "downloading";
@@ -538,11 +549,12 @@ export class StarterInstaller {
           this.state.phase = "verifying";
         }
       },
-      sha256
+      model?.sha256
     );
     if ((await stat(file.destination)).size !== file.bytes)
       throw new Error(`Unexpected size for ${file.name}. Retry to repair.`);
     file.downloadedBytes = file.bytes;
     file.state = "done";
+    return model;
   }
 }

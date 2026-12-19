@@ -6,6 +6,7 @@ import { CrossviewCameraView } from "@home/components/renderSettingsComponents/C
 import { EditFirstFrameInput } from "@home/components/renderSettingsComponents/EditFirstFrameInput/EditFirstFrameInput";
 import { FileUploaderWithStylizeButton } from "@home/components/renderSettingsComponents/FileUploaderWithStylizeButton";
 import { FrameAndMaskInput } from "@home/components/renderSettingsComponents/FrameAndMaskInput/FrameAndMaskInput";
+import { HappyWanQualitySwitcher } from "@home/components/renderSettingsComponents/HappyWanQualitySwitcher";
 import { MaskInput } from "@home/components/renderSettingsComponents/MaskInput/MaskInput";
 import { MaskModeSelector } from "@home/components/renderSettingsComponents/MaskModeSelector";
 import { MaskPromptInput } from "@home/components/renderSettingsComponents/MaskPromptInput";
@@ -56,6 +57,7 @@ export const availableUiComponents = {
   SwitchInput: SwitchInput,
   OnOffSwitcherInput: OnOffSwitcherInput,
   RunmuxSafetySwitcher: RunmuxSafetySwitcher,
+  HappyWanQualitySwitcher: HappyWanQualitySwitcher,
   CheckboxOrNumberInput: CheckboxOrNumberInput,
   RangeToStartEndInput: RangeToStartEndInput,
   SelectInput: SelectInput,

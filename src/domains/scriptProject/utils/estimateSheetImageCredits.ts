@@ -1,5 +1,9 @@
 import { GPT_IMAGE_2_6_CREDITS_PER_IMAGE } from "@home/components/Navbar/Img2ImgModalV2/schemas/gptImage26.schema";
 
+import {
+  WIDE_ENVIRONMENT_RENDER_MODEL,
+  WIDE_ENVIRONMENT_OUTPUT_SIZE
+} from "../../../../desktop/shared/sheetRenderModels";
 import { SheetRenderModel } from "../constants";
 
 /** Mirrors the backend's per-image prices. Every reference
@@ -32,11 +36,19 @@ const estimateNanobanana2T2iCredits = (longEdgePx: number): number =>
   ).credits;
 
 export const estimateSheetImageCredits = (
-  renderModel: SheetRenderModel,
-  outputSize: [number, number]
+  selectedModel: SheetRenderModel,
+  outputSize: [number, number],
+  wideEnvironment = false
 ): number => {
-  const [widthPx, heightPx] = outputSize;
+  const renderModel = wideEnvironment
+    ? WIDE_ENVIRONMENT_RENDER_MODEL
+    : selectedModel;
+  const [widthPx, heightPx] = wideEnvironment
+    ? WIDE_ENVIRONMENT_OUTPUT_SIZE
+    : outputSize;
   const totalPixels = widthPx * heightPx;
+
+  if (renderModel === "gpt_image_2_5_azure_t2i") return 0;
 
   if (renderModel === "gpt_image_2_6_t2i") {
     return GPT_IMAGE_2_6_CREDITS_PER_IMAGE;

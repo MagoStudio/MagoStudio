@@ -7,6 +7,10 @@ import { queryKeys } from "@/queryKeys";
 import { postBulkRendersRunCancel } from "../api/postBulkRendersRunCancel";
 import { isBulkRendersRunStatusTerminal } from "../utils/isBulkRendersRunStatusTerminal";
 
+export const CANCEL_BULK_RENDERS_RUN_MUTATION_KEY = [
+  "cancelBulkRendersRun"
+] as const;
+
 const HTTP_BAD_REQUEST = 400;
 
 const CANCEL_REFUSED_STATE_MESSAGE_PATTERN =
@@ -41,6 +45,7 @@ export const useCancelBulkRendersRun = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: CANCEL_BULK_RENDERS_RUN_MUTATION_KEY,
     mutationFn: async ({
       bulkRunId
     }: CancelBulkRendersRunInput): Promise<CancelBulkRendersRunOutcome> => {

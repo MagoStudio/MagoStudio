@@ -9,6 +9,7 @@ import { ROUTES } from "@config/constants";
 import { cacheClear } from "@domains/asset/utils/cacheStorage";
 import { usePortalSession } from "@hooks/payment/usePortalSession";
 import { useDebugInfoModal } from "@hooks/useDebugInfoModal";
+import { useMcpConnectModal } from "@hooks/useMcpConnectModal";
 import { useIsRawTeamMember } from "@hooks/userLocalStorage/useIsRawTeamMember";
 import { cn } from "@utils";
 import Link from "next/link";
@@ -19,6 +20,7 @@ export function UserMenu() {
   const { openUserProfile, signOut } = useClerk();
   const { t } = useTranslation();
   const { open: openDebugInfo } = useDebugInfoModal();
+  const { open: openMcpConnectModal } = useMcpConnectModal();
   const isTeamMember = useIsRawTeamMember();
 
   const { mutate: openPortalSession, isPending: isLoadingPortal } =
@@ -99,6 +101,11 @@ export function UserMenu() {
                 {t("titles.billing_info.label")}
               </Text>
             )}
+          </MenuItemButton>
+        </MenuItem>
+        <MenuItem>
+          <MenuItemButton onClick={openMcpConnectModal}>
+            <Text variant="sm">{t("mcp_connect.menu_item.label")}</Text>
           </MenuItemButton>
         </MenuItem>
         <MenuItem>

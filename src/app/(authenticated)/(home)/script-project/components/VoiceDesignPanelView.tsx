@@ -27,10 +27,12 @@ export type VoiceDesignPanelViewProps = {
   isPinnedPreviewSelectedForCharacter: boolean;
   isChooseVoiceRequestPending: boolean;
   choosingGeneratedVoiceId: string | null;
+  playingGeneratedVoiceId: string | null;
   onDescriptionChange: (description: string) => void;
   onEnhanceSelectedChange: (isEnhanceSelected: boolean) => void;
   onGenerateVoices: () => void;
   onPlayPreview: (preview: VoiceDesignPreview) => void;
+  onStopPreview: () => void;
   onChooseVoice: (
     version: VoiceDesignVersion,
     preview: VoiceDesignPreview
@@ -50,10 +52,12 @@ export const VoiceDesignPanelView = ({
   isPinnedPreviewSelectedForCharacter,
   isChooseVoiceRequestPending,
   choosingGeneratedVoiceId,
+  playingGeneratedVoiceId,
   onDescriptionChange,
   onEnhanceSelectedChange,
   onGenerateVoices,
   onPlayPreview,
+  onStopPreview,
   onChooseVoice
 }: VoiceDesignPanelViewProps) => {
   const { t } = useTranslation();
@@ -196,11 +200,18 @@ export const VoiceDesignPanelView = ({
                   isChooseVoiceRequestPending &&
                   choosingGeneratedVoiceId === preview.generated_voice_id
                 }
+                isPreviewPlaying={
+                  playingGeneratedVoiceId === preview.generated_voice_id
+                }
                 playPreviewAriaLabel={t(
                   "script_project.voice.design.play_preview_button.ariaLabel",
                   { number: index + 1 }
                 )}
+                stopPreviewAriaLabel={t(
+                  "script_project.voice.stop_voice_button.ariaLabel"
+                )}
                 onPlayPreview={() => onPlayPreview(preview)}
+                onStopPreview={onStopPreview}
                 data-testid={`voice-design-preview-${version.number}-${index + 1}`}
               />
             ))}

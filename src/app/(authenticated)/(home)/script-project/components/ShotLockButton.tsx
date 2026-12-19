@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 type Props = {
   isShotLocked: boolean;
   isLockPending: boolean;
+  isDisabled?: boolean;
   onToggleLocked: () => void;
   testId: string;
 };
@@ -13,6 +14,7 @@ type Props = {
 export const ShotLockButton: React.FC<Props> = ({
   isShotLocked,
   isLockPending,
+  isDisabled = false,
   onToggleLocked,
   testId
 }) => {
@@ -34,7 +36,7 @@ export const ShotLockButton: React.FC<Props> = ({
           size="xs"
           icon={<Icon iconSet="16" iconName="lock" />}
           aria-pressed={isShotLocked}
-          isDisabled={isLockPending}
+          isDisabled={isLockPending || isDisabled}
           loading={isLockPending}
           aria-label={t("script_project.shot_lock_button.ariaLabel")}
           onPress={onToggleLocked}

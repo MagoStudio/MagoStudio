@@ -1,4 +1,3 @@
-import { RUNMUX_TEXT_TO_VIDEO_MAX_REFERENCE_IMAGES } from "@models/video/buildRunmuxSeedance2_5TextToVideoModel";
 import { getImageTagSlots } from "@models/video/getImageTagSlots";
 
 export type ReferenceImageTagError = {
@@ -11,10 +10,12 @@ export type ReferenceImageTagError = {
 
 export const findReferenceImageTagErrorInPrompt = ({
   prompt,
-  referenceImageAssetIds
+  referenceImageAssetIds,
+  maxReferenceImageCount
 }: {
   prompt: string;
   referenceImageAssetIds: string[];
+  maxReferenceImageCount: number;
 }): ReferenceImageTagError | null => {
   const taggedSlots = getImageTagSlots(prompt);
 
@@ -23,12 +24,12 @@ export const findReferenceImageTagErrorInPrompt = ({
     const isSupportedSlot =
       String(slotNumber) === slot &&
       slotNumber >= 1 &&
-      slotNumber <= RUNMUX_TEXT_TO_VIDEO_MAX_REFERENCE_IMAGES;
+      slotNumber <= maxReferenceImageCount;
     if (!isSupportedSlot) {
       return {
         translationKey: "generate_video_page.reference_images.tag_out_of_range",
         translationValues: {
-          maxReferenceImageCount: RUNMUX_TEXT_TO_VIDEO_MAX_REFERENCE_IMAGES,
+          maxReferenceImageCount,
           slot
         }
       };

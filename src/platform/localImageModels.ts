@@ -3,6 +3,7 @@ import type { LocalImageModelName } from "../../desktop/shared/contracts";
 const LOCAL_IMAGE_MODELS = [
   "gpt_image_2",
   "gpt_image_2_6",
+  "gpt_image_2_5_azure",
   "seedream_5_pro",
   "qwen",
   "nanobanana_pro",

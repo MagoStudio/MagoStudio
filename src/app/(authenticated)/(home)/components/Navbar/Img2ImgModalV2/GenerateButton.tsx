@@ -119,10 +119,11 @@ export const GenerateButton: React.FC<GenerateButtonProps> = ({
         {!isLocalRender && !isOnboardingActive && (
           <CreditCoin
             count={generationCost}
+            isFree={generationCost === 0}
             disabled={isGenerateButtonDisabled}
             marginLeft
-            color={hasEnoughCreditsForImg2img ? "glyph-primary" : "glyph-error"}
-            icon={hasEnoughCreditsForImg2img ? "default" : "out"}
+            color={paymentGatesDisabled ? "glyph-error" : "glyph-primary"}
+            icon={paymentGatesDisabled ? "out" : "default"}
           />
         )}
       </MainButton>

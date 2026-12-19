@@ -424,6 +424,12 @@
     },
     "expand": {
       "label": "Fäll ut sidofältet"
+    },
+    "open_menu": {
+      "label": "Öppna menyn"
+    },
+    "close_menu": {
+      "label": "Stäng menyn"
     }
   },
   "project_types": {
@@ -552,6 +558,9 @@
       "simultaneous_note": {
         "label": "– max. 3 samtidigt"
       }
+    },
+    "monthly_credits": {
+      "label": "{{credits}} krediter varje månad"
     }
   },
   "queue_panel": {
@@ -1453,13 +1462,13 @@
     },
     "renders_count": {
       "label": "{{count}} rendering",
-      "label_one": "{{count}} rendering",
-      "label_other": "{{count}} renderingar"
+      "label_other": "{{count}} renderingar",
+      "label_one": "{{count}} rendering"
     },
     "shots_count": {
       "label": "{{count}} shot",
-      "label_one": "{{count}} shot",
-      "label_other": "{{count}} shots"
+      "label_other": "{{count}} shots",
+      "label_one": "{{count}} shot"
     },
     "payment_flow_credits_page_kicker": {
       "label": "renderad video i 1080p"
@@ -1818,7 +1827,13 @@
     "frames_action": "Byt bildruta",
     "frames_key": "Pil vänster/höger",
     "compare_action": "Välj och jämför flera spår",
-    "compare_key": "{{modifierKey}}+klicka på spåret"
+    "compare_key": "{{modifierKey}}+klicka på spåret",
+    "free_price": {
+      "label": "Gratis"
+    },
+    "mock_zero_credits_override": {
+      "label": "Simulera 0 krediter"
+    }
   },
   "notifications": {
     "cloud_sign_in_failed": {
@@ -2016,11 +2031,11 @@
     "upload_button_file_corrupted": {
       "description": "Filen är skadad"
     },
-    "upload_button_too_many_images": {
-      "description": "Du kan lägga till högst {{max}} bilder i det här fältet."
-    },
     "upload_button_file_read_error": {
       "description": "Det gick inte att läsa filen. Filen kan vara för stor"
+    },
+    "upload_button_too_many_images": {
+      "description": "Du kan lägga till högst {{max}} bilder i det här fältet."
     },
     "two_angle_uploader_missing_image": {
       "description": "Lägg till en andra bild för att skapa ett element"
@@ -2369,6 +2384,9 @@
     },
     "upload_button_notification_audio_file_format": {
       "description": "We don't support this file format yet. You can use MP3, WAV, M4A, FLAC or OGG"
+    },
+    "image_model_unavailable": {
+      "description": "Bildmodellen är inte tillgänglig."
     }
   },
   "bulk_upload": {
@@ -3700,7 +3718,8 @@
       "source": {
         "library": "Choose from the library",
         "design": "Create",
-        "sample": "Upload a sample"
+        "sample": "Upload a sample",
+        "mine": "Mina röster"
       },
       "sample": {
         "label": "Voice samples",
@@ -3776,6 +3795,17 @@
           "ariaLabel": "Play voice {{number}}"
         },
         "request_failed": "The request failed. Try again."
+      },
+      "my_voices": {
+        "title": "Mina röster",
+        "designed_voice_subtitle": "Skapad från en beskrivning",
+        "cloned_voice_subtitle": "Klonad från ljudprov",
+        "project_name_suffix": "- {{projectName}}",
+        "play_preview_button": {
+          "ariaLabel": "Spela upp rösten för {{name}}"
+        },
+        "no_voices": "Inga röster än. Röster du skapar eller klonar i dina projekt visas här.",
+        "voices_unavailable": "Det gick inte att läsa in rösterna. Försök igen senare."
       }
     },
     "generate_asset_version_button": {
@@ -4026,6 +4056,84 @@
     },
     "regenerate_scene_voices_button": {
       "label": "Regenerate voices"
+    },
+    "preview_shots_button": {
+      "label": "Förhandsgranska i 480p",
+      "free_badge": "Gratis",
+      "only_voices_changed": "Bara rösterna har ändrats. Det finns ingen ny video att visa.",
+      "voice_only_scenes_skipped": "Scener som bara behöver nya röster hoppas över.",
+      "scene_outside_preview_length": "Förhandsgranskning kräver {{minSeconds}} till {{maxSeconds}} sekunder per scen. Ändra scenens längd.",
+      "no_scene_inside_preview_length": "Förhandsgranskning kräver {{minSeconds}} till {{maxSeconds}} sekunder per scen. Ingen ändrad scen har rätt längd.",
+      "scenes_outside_preview_length": "Scener kortare än {{minSeconds}} eller längre än {{maxSeconds}} sekunder hoppas över."
+    },
+    "changed_sound": {
+      "label": "ljudet"
+    },
+    "changed_storyboard": {
+      "label": "bildmanuset"
+    },
+    "wide_environment_toggle": {
+      "cloud_label": "Bred miljö (Seedream 5 Pro, {{credits}} krediter per bild)",
+      "label": "Bred miljö"
+    },
+    "wide_environment_save_failed": {
+      "label": "Inställningen för bred miljö sparades inte."
+    },
+    "sheet_render_model_gpt_image_2_5_azure_t2i": {
+      "label": "GPT Image 2.5 (gratis)"
+    },
+    "version_preview": {
+      "label": "Förhandsgranska"
+    },
+    "shot_render_engine_runmux_seedance_2_5_fl2v": {
+      "label": "Seedance 2.5 · Första och sista bildrutan"
+    },
+    "shot_render_engine_runmux_seedance_2_5_flash_fl2v": {
+      "label": "Seedance 2.5 Flash · Första och sista bildrutan"
+    },
+    "shot_render_engine_happy_wan": {
+      "label": "HappyWan"
+    },
+    "happy_wan_quality_input": {
+      "label": "Kvalitet",
+      "high_option": {
+        "label": "Hög"
+      },
+      "ultra_option": {
+        "label": "Ultra"
+      }
+    },
+    "shot_render_paused_for_credits": {
+      "label": "Pausad · slut på krediter"
+    },
+    "shot_render_paused": {
+      "label": "Pausad"
+    },
+    "version_paused": {
+      "label": "Pausad"
+    },
+    "cancel_paused_shot_button": {
+      "label": "Avbryt"
+    },
+    "cancel_paused_shot_confirmation": {
+      "description_one": "Avbryt den pausade renderingen av {{count}} scen? Det går inte att ångra.",
+      "description_other": "Avbryt den pausade renderingen av {{count}} scener? Det går inte att ångra."
+    },
+    "cancel_paused_shot_confirmation_keep_button": {
+      "label": "Behåll"
+    },
+    "cancel_paused_shot_confirmation_submit_button": {
+      "label": "Avbryt rendering"
+    },
+    "cancel_paused_shot_run_no_longer_paused": {
+      "description": "Renderingen är inte längre pausad och avbröts därför inte. Du kan stoppa den under massrendering."
+    },
+    "resume_paused_shot_button": {
+      "label_one": "Återuppta {{count}} scen",
+      "label_other": "Återuppta {{count}} scener"
+    },
+    "resume_paused_shot_engine_unavailable": {
+      "description": "Rendering är inte tillgänglig just nu. Försök igen om några minuter."
     }
   },
   "bulk_rendering": {
@@ -4076,13 +4184,13 @@
     },
     "first_frame_upload_modal_title": {
       "label": "Laddar upp {{count}} objekt",
-      "label_one": "Laddar upp {{count}} objekt",
-      "label_other": "Laddar upp {{count}} objekt"
+      "label_other": "Laddar upp {{count}} objekt",
+      "label_one": "Laddar upp {{count}} objekt"
     },
     "first_frame_upload_modal_description": {
       "label": "Uppladdat: {{uploadedCount}} av {{count}} bild, fel: {{errorCount}}",
-      "label_one": "Uppladdat: {{uploadedCount}} av {{count}} bild, fel: {{errorCount}}",
-      "label_other": "Uppladdat: {{uploadedCount}} av {{count}} bilder, fel: {{errorCount}}"
+      "label_other": "Uppladdat: {{uploadedCount}} av {{count}} bilder, fel: {{errorCount}}",
+      "label_one": "Uppladdat: {{uploadedCount}} av {{count}} bild, fel: {{errorCount}}"
     },
     "first_frame_upload_modal_cancel_all_button": {
       "label": "Avbryt uppladdning av alla filer"
@@ -4909,6 +5017,10 @@
       "images_one": "{{formattedCount}} image",
       "images_other": "{{formattedCount}} images",
       "price_per_second": "{{currency}}{{price}} per second"
+    },
+    "free_script_preview": {
+      "description": "Gratis videoförhandsgranskningar",
+      "tooltip": "Förhandsgranska scener obegränsat med de lägsta videoinställningarna"
     }
   },
   "modals": {
@@ -5051,6 +5163,11 @@
     "gpt_image_2_6": {
       "prompt": {
         "tooltip": "Describe the edit you want to apply. Always renders at high quality with high reasoning."
+      }
+    },
+    "gpt_image_2_5_azure": {
+      "prompt": {
+        "tooltip": "Beskriv ändringen. Modellen skapar en bild åt gången."
       }
     }
   },
@@ -6223,7 +6340,11 @@
     "prompt": {
       "label": "Prompt",
       "placeholder": "Describe the shot: subject, action, camera, light.",
-      "default_value": "a serene, ethereal underwater portrait. Depict the woman floating weightlessly in crystal-clear, sunlit turquoise water, wearing a flowing, floor-length pink satin gown drifting around the woman. Surround the woman with floating pink, purple, and white roses scattered underwater and across the surface, maintaining a peaceful, joyful expression on the woman's face as bright sunbeams filter through the water."
+      "default_value": "a serene, ethereal underwater portrait. Depict the woman floating weightlessly in crystal-clear, sunlit turquoise water, wearing a flowing, floor-length pink satin gown drifting around the woman. Surround the woman with floating pink, purple, and white roses scattered underwater and across the surface, maintaining a peaceful, joyful expression on the woman's face as bright sunbeams filter through the water.",
+      "first_last_frame": {
+        "placeholder": "Beskriv rörelsen från första till sista bildrutan och vad som förblir oförändrat.",
+        "tooltip": "Undvik @Image-taggar. Bilderna utgör första och sista bildrutan. Beskriv rörelsen mellan dem. Ange vad som ska vara oförändrat (kamera, bakgrund, ljus). Lägg till ”En enda tagning” om du inte vill ha klipp. Ge rörelsen tillräckligt med tid. Justera bilderna eller längden vid stora förändringar."
+      }
     },
     "resolution": {
       "label": "Resolution"
@@ -6232,7 +6353,8 @@
       "label": "Duration",
       "option": {
         "label": "{{seconds}} s"
-      }
+      },
+      "unit": "s"
     },
     "aspect_ratio": {
       "label": "Aspect ratio"
@@ -6243,7 +6365,8 @@
       "tag_without_image": "Please add @Image{{slot}} or remove it from your prompt",
       "image_without_tag": "Add @Image{{slot}} to your prompt or remove the image",
       "label": "Reference (up to {{maxReferenceImageCount}} images)",
-      "tooltip": "Scenery, style or atmosphere references"
+      "tooltip": "Scenery, style or atmosphere references",
+      "too_many_images": "Modellen tar högst {{maxReferenceImageCount}} referensbilder. Ta bort {{excessReferenceImageCount}} för att generera."
     },
     "generate": {
       "label": "Generate",
@@ -6264,6 +6387,77 @@
     },
     "empty_state": {
       "description": "Describe your shot and press Generate. Your video shows up here."
+    },
+    "new_shot": {
+      "label": "Ny tagning",
+      "default_name": "Tagning {{number}}",
+      "failed": "Det gick inte att skapa tagningen. Försök igen."
+    },
+    "reference_audio": {
+      "reference_label": "Referenser (upp till {{maxReferenceImageCount}} bilder och {{maxReferenceAudioClipCount}} ljudklipp)",
+      "reference_tooltip": "Bilder för miljö, stil eller stämning och ljudklipp som videon följer, till exempel en låt, replik eller ljudeffekt",
+      "list_label": "Ljudklipp",
+      "tag_label": "Ljud {{slot}}",
+      "status": {
+        "uploading": "Laddar uppå",
+        "preparing": "Förbereder…",
+        "ready": "{{seconds}} s",
+        "failed": "Klippet kunde inte användas. Ta bort det och ladda upp det igen."
+      },
+      "play_button": {
+        "ariaLabel": "Spela upp {{fileName}}"
+      },
+      "stop_button": {
+        "ariaLabel": "Stoppa {{fileName}}"
+      },
+      "remove_button": {
+        "ariaLabel": "Ta bort {{fileName}}"
+      },
+      "total": "{{totalSeconds}} s av {{maxTotalSeconds}} s ljud",
+      "total_too_long": "Ljudklippen är totalt {{totalSeconds}} s. Modellen tar högst {{maxTotalSeconds}} s. Använd färre eller kortare klipp.",
+      "total_will_be_trimmed": "Ljudklippen är totalt {{totalSeconds}} s. De kortas till {{maxTotalSeconds}} s.",
+      "clip_limit_reached": "Modellen tar högst {{maxReferenceAudioClipCount}} ljudklipp.",
+      "upload_failed": "Det gick inte att ladda upp {{fileName}}.",
+      "tag_out_of_range": "Använd @Audio1 till @Audio{{maxReferenceAudioClipCount}} i stället för @Audio{{slot}}",
+      "tag_without_clip": "Lägg till @Audio{{slot}} eller ta bort taggen från din prompt",
+      "clip_without_tag": "Lägg till @Audio{{slot}} i din prompt eller ta bort ljudklippet"
+    },
+    "frames": {
+      "first_frame": {
+        "required": "Lägg till en första bildruta för att skapa videon.",
+        "label": "Första bildrutan",
+        "tooltip": "Bilden som videon börjar med"
+      },
+      "last_frame": {
+        "label": "Sista bildrutan (valfri)",
+        "tooltip": "Bilden som videon slutar med. Lämna tomt för att animera första bilden."
+      }
+    },
+    "draft": {
+      "label": "Utkast",
+      "unavailable": "Det gick inte att kontrollera om utkast är tillgängliga. Stäng av Utkast för att generera till ordinarie pris.",
+      "tooltip": "Skapa en billigare förhandsgranskning i 480p. Om du är nöjd kan du rendera i full upplösning med samma inställningar."
+    },
+    "finalize_draft": {
+      "button": {
+        "label": "Slutför",
+        "ariaLabel": "Slutför utkastet {{trackName}}"
+      },
+      "title": "Slutför utkast",
+      "description": "Rendera utkastet igen i full upplösning med samma prompt och referenser. Utkastet går fortfarande att spela upp.",
+      "resolution": {
+        "label": "Slutlig upplösning"
+      },
+      "confirm": {
+        "label": "Slutför"
+      },
+      "track_name": "Slutversion {{draftTrackName}}",
+      "error": {
+        "options": "Det gick inte att läsa in upplösningarna. Försök igen.",
+        "expired": "Utkastet har gått ut. Skapa ett nytt.",
+        "safety_mismatch": "Utkastet har en annan säkerhetsinställning. Skapa ett nytt med den aktuella inställningen.",
+        "unavailable": "Det går inte att slutföra utkastet just nu."
+      }
     }
   },
   "image_project": {
@@ -6326,6 +6520,838 @@
     "empty_state": {
       "title": "No images yet",
       "guidance": "Write a prompt to generate an image, or add an image to edit. Try one of these examples:"
+    }
+  },
+  "image_upload_slot": {
+    "ariaLabel": "{{label}} {{number}}"
+  },
+  "social_media_creator": {
+    "script": {
+      "title": {
+        "label": "Manus"
+      }
+    },
+    "renderSettings": {
+      "ariaLabel": "Renderingsinställningar",
+      "renderAspect": "Bildformat",
+      "renderResolution": "Renderingsupplösning",
+      "crop": "Beskärning",
+      "finalResolution": "Slutlig upplösning",
+      "noCrop": "Ingen beskärning",
+      "noUpscale": "Ingen uppskalning"
+    },
+    "promptOverrides": {
+      "heading": "Promptar",
+      "prompts": {
+        "chat": "Chatt",
+        "story": "Berättelse",
+        "casting": "Rollbesättning"
+      },
+      "isDefault": "Standard",
+      "isEdited": "Redigerad",
+      "edit": "Redigera",
+      "loadFailed": "Det gick inte att läsa in standardpromptarna.",
+      "editorTitle": "Prompt för {{prompt}}",
+      "restoreDefault": "Återställ standard",
+      "cancel": "Avbryt",
+      "save": "Spara",
+      "placeholdersHeading": "Behåll dessa platshållare. Appen fyller i dem vid varje svar i chatten.",
+      "placeholders": {
+        "storyRules": "reglerna för berättelsens aktuella steg (inte filmad än, rollbesättning pågår eller klar)",
+        "state": "filmens aktuella scener, rollfigurer och bifogade bilder"
+      },
+      "placeholderMeaning": "– {{meaning}}",
+      "missingPlaceholders": "Prompten måste innehålla {{placeholders}}.",
+      "emptyPrompt": "Prompten får inte vara tom.",
+      "storyPromptNote": "En ändrad berättelseprompt skriver manuset i ett anrop. För inklistrade manus tar det flera minuter längre än med standardprompten.",
+      "discardWarning": "Om du stänger förlorar du ändringarna i prompten. Det går inte att ångra.",
+      "keepEditing": "Fortsätt redigera",
+      "discard": "Kasta ändringar"
+    },
+    "title": {
+      "label": "Mago Stories"
+    },
+    "home_card": {
+      "description": "Du behöver bara en idé. Vi gör resten."
+    },
+    "generateOnboarding": {
+      "label": "Tryck på Generera för att se resultatet."
+    },
+    "viewOnly": {
+      "scriptEmpty": {
+        "label": "Agenten skriver ditt manus här."
+      },
+      "sceneTitle": {
+        "label": "Scen {{sceneNumber}}"
+      },
+      "sceneNotCast": {
+        "label": "Agenten bygger scenen när materialet är klart."
+      },
+      "visualStyleEmpty": {
+        "label": "Agenten bestämmer bildstilen med hjälp av stämningskartan."
+      }
+    },
+    "newProject": {
+      "label": "Nytt projekt"
+    },
+    "mobile": {
+      "backToProjects": {
+        "label": "Tillbaka till projekten"
+      },
+      "backToHome": {
+        "label": "Tillbaka till startsidan"
+      }
+    },
+    "assetImageViewer": {
+      "open": {
+        "ariaLabel": "Öppna {{name}} i full storlek"
+      },
+      "close": {
+        "ariaLabel": "Stäng bilden"
+      },
+      "download": {
+        "ariaLabel": "Ladda ner bilden"
+      },
+      "previous": {
+        "ariaLabel": "Föregående bild"
+      },
+      "next": {
+        "ariaLabel": "Nästa bild"
+      }
+    },
+    "videoPlayer": {
+      "close": {
+        "ariaLabel": "Stäng videon"
+      },
+      "download": {
+        "ariaLabel": "Ladda ner videon"
+      },
+      "saveVideo": {
+        "ariaLabel": "Spara videon"
+      },
+      "madeIn": "Skapad på {{time}}"
+    },
+    "trends": {
+      "label": "Ingen idé än? Börja med en trend.",
+      "titles": {
+        "first": "Historiska personer som influerare",
+        "second": "Romantisk Harry Potter-manga i juletid",
+        "third": "Såpopera med frukt och grönt"
+      },
+      "prompts": {
+        "first": "Gör en video där en historisk person är influerare. Personen filmar en vlogg om sina morgonrutiner och pratar direkt in i mobilkameran som en modern influerare. Använd stora texter och snabba klipp.",
+        "second": "Gör en romantisk manga i julmiljö där två unga trollkarlar på en magisk internatskola blir kära. Visa blyga blickar, rodnande kinder, levande ljus, snö utanför fönstren, julpynt och stora texter.",
+        "third": "Gör en komisk såpopera där frukter och grönsaker med ansikten spelar en överdrivet dramatisk scen i ett kök. Använd flämtningar, långsamma inzoomningar och melodramatiska repliker."
+      }
+    },
+    "genreQuestion": {
+      "label": "Vilken genre passar berättelsen?",
+      "question": "Genre",
+      "chooseForMe": "Välj åt mig",
+      "ownGenreOption": "Skriv ditt genreförslag",
+      "ownGenrePlaceholder": "Skriv en genre, till exempel mysskräck",
+      "genres": {
+        "historicalEpic": "Historiskt epos",
+        "whimsicalAnimation": "Lekfull animation",
+        "inkLegend": "Legend i tusch"
+      }
+    },
+    "lengthQuestion": {
+      "question": "Längd",
+      "options": {
+        "fifteenSeconds": "15 sekunder",
+        "thirtySeconds": "30 sekunder",
+        "sixtySeconds": "60 sekunder"
+      }
+    },
+    "agentActivity": {
+      "thinking": "Tänker",
+      "writingStory": "Skriver berättelsen",
+      "writingScript": "Skriver manus",
+      "castingScript": "Rollsätter manuset gratis",
+      "workingOutPrice": "Beräknar priset",
+      "connectingAssetsToScenes": "Kopplar materialet till scenerna",
+      "workingOnVideo": "Arbetar med din video",
+      "creatingMoodBoard": "Bestämmer bildstilen",
+      "creatingAssets": "Skapar rollfigurer och platser",
+      "generatingVideo": "Genererar videon",
+      "combiningScenes": "Sätter ihop scenerna till en video",
+      "upscalingVideo": "Skalar upp videon",
+      "lostServerConnection": "Anslutningen till servern bröts tillfälligt"
+    },
+    "manual": {
+      "mode": {
+        "ariaLabel": "Så gör jag din video",
+        "manual": {
+          "label": "Manuellt",
+          "description": "Godkänn varje steg"
+        },
+        "auto": {
+          "label": "Godkänn automatiskt",
+          "description": "Tre stopp för berättelse, manus och bilder"
+        }
+      },
+      "gateQuestion": {
+        "story": "Är du nöjd med berättelsen?",
+        "script": "Är du nöjd med manuset?",
+        "assets": "Är du nöjd med bilderna?"
+      },
+      "changeSuggestion": "Du kan också beskriva ändringarna i fältet nedan. Här är några exempel.",
+      "goAhead": {
+        "story": "Skriv manuset och rita rollfigurerna och platserna",
+        "script": "Rita rollfigurerna och platserna",
+        "assets": "Skapa videon"
+      },
+      "goAheadWithCredits_one": "{{goAhead}} · {{credits}} kredit",
+      "goAheadWithCredits_other": "{{goAhead}} · {{credits}} krediter",
+      "changePlaceholder": "Skriv vad du vill ändra",
+      "examples": {
+        "someone": "huvudpersonen",
+        "story": ["Byt plats", "Ändra rollfigurerna", "Gör det roligare"],
+        "script": [
+          "Korta scen 2",
+          "Ändra vad {{character}} säger",
+          "Lägg till en rollfigur"
+        ],
+        "assets": [
+          "Ändra utseendet på {{character}}",
+          "Använd mitt foto för en rollfigur",
+          "Ge det en animestil"
+        ]
+      },
+      "aboutCredits": "Cirka {{count}} krediter",
+      "continueFailed": "Jag kunde inte fortsätta till nästa steg. Försök igen om en stund.",
+      "story": {
+        "heading": "Här är berättelsen.",
+        "length": "{{seconds}} s"
+      },
+      "script": {
+        "cardSubtitle": "Manus · {{seconds}} s",
+        "cardSubtitleNoLength": "Manus",
+        "open": "Öppna",
+        "readable": "Läsvy",
+        "fullScript": "Hela manuset",
+        "camera": "Kamera",
+        "copy": "Kopiera manus",
+        "copied": "Manuset har kopierats",
+        "close": "Stäng",
+        "whoAndWhere": "Vem och var",
+        "style": "Stil",
+        "showStyle": "Visa alla {{count}} rader",
+        "sceneHeading": "{{number}} · {{place}}, {{timeOfDay}}",
+        "sceneLength": "{{count}} tagningar",
+        "shotTime": "{{start}}–{{end}} s",
+        "quotedLine": "”{{line}}”"
+      },
+      "images": {
+        "heading": "Så använder jag dina bilder",
+        "question": "Hur ska jag använda bilden?",
+        "questionCounter": "{{number}} av {{total}}",
+        "writeInstructions": "Jag skriver egna instruktioner",
+        "change": "Ändra",
+        "changeFailed": "Det gick inte att ändra hur bilden ska användas.",
+        "job": {
+          "use_as_is": "Använd som den är",
+          "draw_from": "Rita efter bilden",
+          "style": "Stil för hela videon",
+          "idea_only": "Bara som idé"
+        },
+        "jobHint": {
+          "use_as_is": "Exakt den här bilden, utan att rita om den",
+          "draw_from": "Omritad i videons stil",
+          "style": "Utseendet på varje bild",
+          "idea_only": "Påverkar berättelsen men visas inte"
+        },
+        "forSubject": "{{job}} → {{subject}}"
+      },
+      "changeCard": {
+        "drawing": "Ritar…",
+        "updated": "Uppdaterad",
+        "failed": "Det här misslyckades",
+        "queued": "Efter aktuell version",
+        "kept": "Din",
+        "before": "Före",
+        "after": "Ny",
+        "scene": "Scen {{number}}"
+      },
+      "microphone": {
+        "speak": "Tala",
+        "stop": "Stoppa",
+        "listening": "Lyssnar…",
+        "problem": {
+          "microphoneNotAllowed": "Jag kan inte använda mikrofonen. Ge webbplatsen åtkomst i webbläsarens adressfält och försök sedan igen.",
+          "nothingHeard": "Jag hörde inget. Försök igen lite närmare mikrofonen.",
+          "noConnection": "Tal till text behöver en anslutning för första nedladdningen. Försök igen om en stund.",
+          "failed": "Tal till text avbröts. Försök igen eller skriv meddelandet."
+        }
+      }
+    },
+    "shorts": {
+      "approveSceneRender": {
+        "label_one": "{{count}} scen är klar för rendering. Generera videon?",
+        "label_other": "Dina {{count}} scener är klara för rendering. Generera videon?"
+      },
+      "notEnoughCreditsToGenerate": {
+        "label_one": "Jag är redo att rendera {{count}} scen men du har inte tillräckligt med krediter.",
+        "label_other": "Jag är redo att rendera dina {{count}} scener men du har inte tillräckligt med krediter."
+      },
+      "runFailed": {
+        "label": "Jag kunde inte slutföra videon. {{reason}}"
+      },
+      "runPaused": {
+        "label": "Videon är pausad. {{reason}}"
+      },
+      "startFailed": {
+        "label": "Jag kunde inte starta videon. Försök igen."
+      },
+      "tryAgainMessage": "Försök igen",
+      "serverUnreachable": {
+        "label": "Jag når inte servern och kan därför inte visa videons status just nu. Jag fortsätter försöka.",
+        "reconnect": "Anslut igen"
+      },
+      "zeroCredits": "Du har 0 krediter.",
+      "addCredits": "Lägg till krediter",
+      "choiceCard": {
+        "label": "Välj ett svar",
+        "typedAnswerPlaceholder": "Skriv ditt svar här",
+        "writeOwnAnswer": "Jag skriver ett eget svar"
+      },
+      "changeTooBig": {
+        "label": "Ändringarna är för stora för det här projektet. Vill du skapa ett nytt?",
+        "newProject": "Nytt projekt",
+        "newProjectChangeLine": "Jag vill ändra följande – {{change}}",
+        "newProjectEarlierChangesHeading": "Tidigare ändringar"
+      }
+    },
+    "timedStatusLines": {
+      "writingScript": {
+        "adjustingGenre": "Justerar genren",
+        "writingScript": "Skriver manus"
+      },
+      "castingScript": {
+        "castingForFree": "Rollsätter manuset gratis",
+        "creatingCharacters": "Skapar rollfigurer",
+        "creatingLocations": "Skapar platser",
+        "creatingProps": "Skapar rekvisita",
+        "creatingShots": "Planerar bildutsnitt och klipp"
+      },
+      "generatingVideo": {
+        "fineTuningPrompts": "Finjusterar videopromptarna",
+        "checkingConsistency": "Kontrollerar kontinuiteten",
+        "checkingLighting": "Kontrollerar ljuset",
+        "generatingVideo": "Genererar videon",
+        "stillGeneratingVideo": "Dricker kaffe. Skojar bara, jag genererar fortfarande din video"
+      }
+    },
+    "videoWait": {
+      "scenesReady_one": "{{readyCount}} av {{count}} scen klar · {{timeLabel}}",
+      "scenesReady_other": "{{readyCount}} av {{count}} scener klara · {{timeLabel}}",
+      "allScenesReady_one": "{{count}} scen är klar.",
+      "allScenesReady_other": "Alla {{count}} scener är klara.",
+      "sceneLabel": "Scen {{sceneNumber}}",
+      "minutesLeft": "Cirka {{count}} min kvar",
+      "underAMinute": "Mindre än en minut kvar",
+      "overPrediction": "Det tar längre tid än vanligt",
+      "canLeave": "Du kan stänga fliken. Renderingen fortsätter och videon finns här när du kommer tillbaka.",
+      "readyTabTitle": "🟢 Din video är klar – Mago.studio"
+    },
+    "agentSteps": {
+      "scriptCheck": {
+        "label": "Kontrollera manuset och tryck på Klar.",
+        "doneMessage": "Klart, jag har kontrollerat manuset."
+      },
+      "moodBoardVisualStyle": {
+        "label": "Jag väljer bildstil för videon. Fortsätta?"
+      },
+      "moodBoardCheck": {
+        "label": "Gillar du stämningskartan? Granska den och gå vidare till materialet.",
+        "doneMessage": "Jag har granskat stämningskartan. Fortsätt till materialet."
+      },
+      "assetsCredits": {
+        "label_one": "Att skapa {{count}} bild kostar {{credits}} krediter. Fortsätta?",
+        "label_other": "Att skapa {{count}} bilder kostar {{credits}} krediter. Fortsätta?"
+      },
+      "episodeName": "Avsnitt {{episodeNumber}}",
+      "newPageMessage": "Jag har lagt till sidan {{pageName}}. Vi gör nästa video där.",
+      "wholeProject": {
+        "projectPriceLabel": "Videon kostar {{credits}} krediter.",
+        "changedShotsPriceLabel_one": "Jag ändrade {{count}} scen. Den nya videon kostar {{credits}} krediter.",
+        "changedShotsPriceLabel_other": "Jag ändrade {{count}} scener. Den nya videon kostar {{credits}} krediter.",
+        "label": "Projektet kostar {{credits}} krediter. Stämningskartan kostar {{moodBoardCredits}}, bilderna {{assetImagesCredits}} och förhandsgranskningen i 480p {{videoCredits}}. Slutvideon i full kvalitet kostar ytterligare {{finalVideoCredits}} krediter. Ska jag generera den?"
+      },
+      "spending": {
+        "assets": "Använder {{credits}} krediter till {{count}} bilder av rollfigurer och platser.",
+        "generate": "Använder {{credits}} krediter för att generera videon.",
+        "freePreview": "Genererar den kostnadsfria förhandsgranskningen i 480p."
+      },
+      "assetsFailed": {
+        "label": "Jag kunde inte skapa bilderna av rollfigurer och platser. Vad vill du göra?",
+        "notEnoughCreditsLabel": "Jag kunde inte skapa bilderna av rollfigurer och platser. Du har {{availableCredits}} krediter och bilderna kräver {{credits}}.",
+        "editMessage": "Materialet kunde inte genereras. Jag redigerar det själv."
+      },
+      "assetsCheck": {
+        "label": "Materialet är klart. Granska det.",
+        "doneMessage": "Klart, jag har granskat materialet."
+      },
+      "scenesCheck": {
+        "label": "Scenerna finns på arbetsytan. Granska dem.",
+        "doneMessage": "Klart, jag har granskat scenerna."
+      },
+      "generateCredits": {
+        "label": "Att generera videon kostar {{credits}} krediter. Fortsätta?"
+      },
+      "download": {
+        "label": "Videon är klar. Vill du ladda ner den?",
+        "editLabel": "Ändra något",
+        "changeQuestion": "Vad vill du ändra? Jag kan ändra en scen, en rollfigur eller en miljö."
+      },
+      "priceLoading": {
+        "label": "Kontrollerar priset…"
+      },
+      "priceFailed": {
+        "label": "Jag kunde inte beräkna videons pris."
+      },
+      "newScriptNotAvailable": {
+        "label": "Jag kan ännu inte skriva ett nytt manus för videon. Nya avsnitt, idéer och rollfigurer får vänta. Du kan be mig ändra scenerna."
+      },
+      "notNowMessage": "Inte nu, jag vill vänta med att använda krediter.",
+      "actions": {
+        "goAhead": "Fortsätt",
+        "notNow": "Inte nu",
+        "done": "Klar",
+        "continueToAssets": "Fortsätt till materialet",
+        "tryAgain": "Försök igen",
+        "generateWholeProject": "Generera hela projektet",
+        "generate": "Generera",
+        "generateWithCredits": "Generera · {{credits}} krediter",
+        "editAssets": "Redigera själv",
+        "checkCredits": "Kontrollera mina krediter",
+        "download": "Ladda ner",
+        "saveVideo": "Spara video",
+        "upscale": "Skala upp till {{resolution}}"
+      }
+    },
+    "visualStyle": {
+      "showExamples": {
+        "label": "Visa exempel",
+        "message": "Visa exempel på stämningskartan med bildstilen {{visualStyle}}"
+      },
+      "goToAssets": {
+        "label": "Gå direkt till att skapa material",
+        "message": "Gå direkt till att skapa material."
+      }
+    },
+    "downloadFailed": {
+      "description": "Videon kunde inte laddas ner. Försök igen."
+    },
+    "projectFailed": {
+      "label": "Mago Stories kunde inte starta. Ladda om sidan om en stund. Om problemet kvarstår kan för många förfrågningar ha skickats. Vänta några minuter."
+    },
+    "viewMode": {
+      "ariaLabel": "Arbetsyta, lista eller tidslinje",
+      "canvas": {
+        "label": "Arbetsyta"
+      },
+      "list": {
+        "label": "Lista"
+      },
+      "timeline": {
+        "label": "Tidslinje"
+      }
+    },
+    "canvasTool": {
+      "select": {
+        "label": "Markera"
+      },
+      "pan": {
+        "label": "Flytta runt på arbetsytan"
+      },
+      "addSceneCard": {
+        "label": "Lägg till scenkort"
+      }
+    },
+    "pages": {
+      "title": {
+        "label": "Sidor"
+      },
+      "railTitle": {
+        "label": "Sidor och material"
+      },
+      "add": {
+        "label": "Lägg till sida"
+      },
+      "collapse": {
+        "label": "Dölj sidor"
+      },
+      "expand": {
+        "label": "Visa sidor"
+      }
+    },
+    "settingsPanel": {
+      "title": {
+        "label": "Bild till video"
+      },
+      "collapse": {
+        "label": "Dölj inställningar"
+      },
+      "expand": {
+        "label": "Visa inställningar"
+      }
+    },
+    "onboardingSticker": {
+      "title": {
+        "label": "Kom igång i fyra steg"
+      },
+      "moodBoard": {
+        "title": {
+          "label": "Steg 1 – Stämningskarta"
+        },
+        "body": {
+          "label": "Ladda upp högst tio bilder för att bestämma projektets bildstil."
+        }
+      },
+      "characters": {
+        "title": {
+          "label": "Steg 2 – Rollfigurer"
+        },
+        "body": {
+          "label": "Beskriv rollfigurerna i text. Vi skapar referensbilder så att de ser likadana ut i alla avsnitt."
+        }
+      },
+      "socialMediaCreator": {
+        "title": {
+          "label": "Steg 3 – Bild till video"
+        },
+        "body": {
+          "label": "Lägg till manuset. Använd samma namn som i steg 2 så att vår AI kan matcha rollfigurerna och dela upp manuset i scener."
+        }
+      },
+      "videoGeneration": {
+        "title": {
+          "label": "Steg 4 – Skapa video"
+        },
+        "body": {
+          "label": "För varje tagning i manuset genererar vi första och sista bildrutan och skapar en video av dem."
+        }
+      }
+    },
+    "moodBoard": {
+      "title": {
+        "label": "Stämningskarta"
+      },
+      "note": {
+        "label": "Släpp upp till tio bilder här för att bestämma stämning och färger."
+      },
+      "inviteToAdd": {
+        "label": "Lägg till bilder på sidan Stämningskarta."
+      }
+    },
+    "characterLibrary": {
+      "title": {
+        "label": "Material"
+      },
+      "inviteToDescribe": {
+        "label": "Beskriv rollfiguren så detaljerat du kan."
+      }
+    },
+    "assets": {
+      "title": {
+        "label": "Projektets sammanhang"
+      }
+    },
+    "videoList": {
+      "emptyState": {
+        "label": "Dina genererade videor visas här."
+      }
+    },
+    "timeline": {
+      "emptyState": {
+        "label": "Dina genererade videor hamnar här i rad."
+      },
+      "emptyPreview": {
+        "label": "Tryck på Generera för att se resultatet."
+      }
+    },
+    "deleteVideo": {
+      "title": {
+        "label": "Vill du ta bort videon?",
+        "label_other": "Vill du ta bort dessa {{count}} videor?",
+        "label_one": "Vill du ta bort dessa {{count}} videor?"
+      },
+      "body": {
+        "label": "{{names}} tas bort från projektet. Det går inte att ångra och krediterna återbetalas inte.",
+        "label_other": "{{names}} tas bort från projektet. Det går inte att ångra och krediterna återbetalas inte.",
+        "label_one": "{{names}} tas bort från projektet. Det går inte att ångra och krediterna återbetalas inte."
+      }
+    },
+    "batch": {
+      "greeting": {
+        "label": "Vad har du för videoidé? Berätta så fixar jag resten."
+      },
+      "addReference": {
+        "label": "Lägg till referens"
+      },
+      "removeImage": {
+        "label": "Ta bort bild"
+      },
+      "attachedImage": {
+        "label": "Bifogad bild"
+      },
+      "attachedImageUnavailable": {
+        "label": "Bilden kan inte visas"
+      },
+      "imagesSentNote_one": "({{count}} bild bifogad)",
+      "imagesSentNote_other": "({{count}} bilder bifogade)",
+      "inputPlaceholder": {
+        "label": "Beskriv din idé eller en ändring"
+      },
+      "send": {
+        "label": "Skicka"
+      },
+      "firstFrame": {
+        "label": "Första bildrutan"
+      },
+      "lastFrame": {
+        "label": "Sista bildrutan"
+      },
+      "clipPromptPlaceholder": {
+        "label": "Skriv prompt"
+      },
+      "socialMediaCreator": {
+        "label": "Bild till video"
+      },
+      "createImageToVideo": {
+        "label": "Skapa video från bild"
+      },
+      "comingSoon": {
+        "label": "Kommer snart"
+      },
+      "uploadingFrames": {
+        "label": "Laddar upp bildrutor…"
+      },
+      "uploadingImage": {
+        "label": "Laddar upp…"
+      },
+      "generatingImage": {
+        "label": "Genererar…"
+      },
+      "thinking": {
+        "label": "Tänker…"
+      },
+      "generateCharacter": {
+        "label": "Generera rollfigur"
+      },
+      "createMoodBoard": {
+        "label": "Skapa stämningskarta"
+      },
+      "characterBuilt": {
+        "label": "Skapade {{name}} med {{count}} vyer på arbetsytan."
+      },
+      "characterFailed": {
+        "label": "Det gick inte att skapa rollfiguren. Försök igen."
+      },
+      "generatingScenes": {
+        "label": "Genererar scenen…"
+      },
+      "generatingViews": {
+        "label": "{{completed}} av {{total}} bilder klara…"
+      },
+      "scenesAdded": {
+        "label": "Lade till {{count}} scen på arbetsytan."
+      },
+      "sceneFailed": {
+        "label": "Det gick inte att generera scenen. Försök igen."
+      },
+      "attachFailed": {
+        "label": "Det gick inte att bifoga bildrutorna. Försök igen."
+      },
+      "failed": {
+        "label": "Det gick inte att nå agenten. Försök igen."
+      },
+      "run": {
+        "label": "Generera video"
+      },
+      "downloadVideos": {
+        "label": "Ladda ner {{count}} video som zip",
+        "label_other": "Ladda ner {{count}} videor som zip",
+        "label_one": "Ladda ner {{count}} videor som zip"
+      },
+      "socialMediaCreatorNeedsScript": {
+        "label": "Skicka manuset till mig."
+      },
+      "socialMediaCreatorBuilt": {
+        "label": "Skapade {{count}} klipp från manuset."
+      },
+      "socialMediaCreatorNextStep": {
+        "label": "Markera klippen på arbetsytan och tryck på {{actionLabel}}."
+      },
+      "socialMediaCreatorFailed": {
+        "label": "Det gick inte att skapa klippen. Försök igen."
+      },
+      "noClipSelected": {
+        "label": "Markera ett klipp på arbetsytan först. Tryck på Skapa video från bild och skicka ditt manus för att skapa ett klipp per scen med båda bildrutorna på plats."
+      },
+      "promptsWritten": {
+        "label": "Skrev en prompt i {{count}} klipp på arbetsytan."
+      },
+      "noRunnableClips": {
+        "label": "Inget klipp är klart för rendering. Varje klipp behöver en första bildruta och en prompt. Dra en bild till en tom plats och skriv en prompt eller tryck på Skapa video från bild och skicka ditt manus så fyller jag i båda."
+      },
+      "runStarted": {
+        "label": "Genererar {{count}} klipp. Det kostar krediter."
+      },
+      "sceneFrameFailed": {
+        "label": "Det gick inte att generera bildrutorna för scen {{sceneNumber}}."
+      },
+      "insufficientCredits": {
+        "label": "Du behöver krediter eller ett abonnemang för att generera en prompt."
+      }
+    },
+    "localStoryName": "Mago Story",
+    "localFeedback": {
+      "rephrase": "Jag kunde inte genomföra ändringen. Formulera om den och försök igen.",
+      "makingChanges": "Genomför dina ändringar.",
+      "noApproval": "Det finns inget att godkänna just nu.",
+      "unattachedImage": "Bilden är inte bifogad till den här berättelsen.",
+      "attachedOnly": "Bara bifogade bilder kan användas som referenser.",
+      "removedScene": "Scenen finns inte längre med i filmen.",
+      "noLaterStage": "Det finns inget senare steg för den här ändringen.",
+      "sceneOrder": "Scenernas ordning har ändrats. Skicka ändringen igen.",
+      "position": "Den scenpositionen finns inte.",
+      "duplicate": "{{token}} finns redan i rollistan.",
+      "unknownToken": "Jag hittade inte {{token}} i rollistan.",
+      "unlock": "Lås upp bilden i rollistan innan du ritar om den.",
+      "imageVersion": "Den bildversionen är inte tillgänglig.",
+      "castReference": "En ny scen behöver minst en referens från rollistan.",
+      "hiddenScene": "Den dolda scenen är inte tillgänglig.",
+      "unavailable": "Scen {{scene}} är inte tillgänglig.",
+      "locked": "Scen {{scene}} är låst.",
+      "unknownMember": "Okänd rollfigur.",
+      "take": "Den tagningen är inte tillgänglig.",
+      "lastScene": "Behåll minst en scen i berättelsen.",
+      "interrupted": "Appen stängdes under det här steget. Fortsätt när dina modeller är redo."
+    },
+    "localEditsBeforeVideo": "Innan videon skapas · {{queued}}   |   Sparade till senare · {{remembered}}",
+    "localEdits": "Köade ändringar · {{queued}}   |   Sparade till senare · {{remembered}}",
+    "localModels": "Text · {{textModel}}   |   Bilder · {{imageModel}}   |   Lokal video · MiniMax H3",
+    "chooseStoryImages": "Installera Qwen Image eller använd GPT Image 2.5 gratis i Mago Cloud. Dina promptar och referensbilder skickas till molnet.",
+    "useFreeStoryImages": "Använd GPT Image 2.5 gratis",
+    "imageChoiceFailed": "Det gick inte att byta bildmodell. Försök igen.",
+    "cloudModels": "Mago Cloud"
+  },
+  "free_preview_paywall": {
+    "title": {
+      "label": "Få obegränsat med gratis förhandsgranskningar"
+    },
+    "subtitle": {
+      "label": "Prenumerera för att förhandsgranska gratis."
+    },
+    "per_month_billed_yearly": {
+      "label": "per månad, faktureras årsvis"
+    },
+    "current_plan": {
+      "label": "Aktuell"
+    },
+    "free_script_preview_bold": {
+      "label": "Obegränsat med gratis förhandsgranskningar"
+    },
+    "free_script_preview_rest": {
+      "label": " av dina scener"
+    },
+    "free": {
+      "subtitle": {
+        "label": "Inget abonnemang"
+      },
+      "no_free_script_preview": {
+        "label": "Ingen gratis förhandsgranskning"
+      }
+    },
+    "basic": {
+      "name": {
+        "label": "Basic"
+      },
+      "subtitle": {
+        "label": "Testa i verktyget"
+      }
+    },
+    "monthly_credits": {
+      "label": "{{credits}} krediter varje månad"
+    }
+  },
+  "mcp_connect": {
+    "menu_item": {
+      "label": "Anslut en AI-assistent (MCP)"
+    },
+    "title": {
+      "label": "Anslut Mago till din AI-assistent"
+    },
+    "intro": {
+      "label": "Låt din AI-assistent skapa bild- och videoprojekt, generera bilder och rendera tagningar på ditt Mago-konto. Allt den skapar visas här."
+    },
+    "server_url": {
+      "label": "MCP-serverns adress"
+    },
+    "copy_server_url": {
+      "label": "Kopiera MCP-serverns adress"
+    },
+    "steps_title": {
+      "label": "Så ansluter du"
+    },
+    "steps": {
+      "open_connectors": {
+        "label": "Lägg till en egen MCP-server eller anslutning i din AI-assistent."
+      },
+      "paste_url": {
+        "label": "Klistra in MCP-serverns adress ovan."
+      },
+      "sign_in": {
+        "label": "Logga in med ditt Mago-konto när du uppmanas och ge åtkomst."
+      }
+    },
+    "account_note": {
+      "label": "Du behöver ett Mago-konto. Renderingarna använder dina Mago-krediter."
+    },
+    "prompt_title": {
+      "label": "Prova den här prompten"
+    },
+    "prompt_hint": {
+      "label": "Klistra in den i din AI-assistent när Mago är anslutet. Byt ut delarna inom vinkelparenteser."
+    },
+    "copy_prompt": {
+      "label": "Kopiera prompt"
+    },
+    "starter_prompt": {
+      "label": "Använd Mago-anslutningen och skapa en 15 sekunder lång video om <din idé>.\n1. Planera tre tagningar på fem sekunder var. Lista rollfigurerna och platserna som behövs.\n2. Skapa ett bildprojekt och generera en bild per rollfigur och plats. Visa varje bild och redigera med generate_image och reference_image_ids tills jag godkänner den.\n3. Skapa ett videoprojekt med en tagning per scen. Rendera med render_take och ange de godkända bilderna som @Image1, @Image2 och så vidare i prompten.\n4. Visa priset före varje steg som kostar krediter. Jag godkänner högst <N> krediter totalt. Fråga mig innan du går över gränsen.\n5. Granska tagningarna med get_frame_sheet, fäst den bästa med select_take och ge mig länken till redigeraren."
+    }
+  },
+  "image_model_picker": {
+    "nanobanana_pro": {
+      "label": "Nano Banana Pro"
+    },
+    "seedream_5_pro": {
+      "label": "Seedream 5.0 Pro"
+    },
+    "qwen": {
+      "label": "Qwen Image Edit +"
+    },
+    "nanobanana_2": {
+      "label": "Nanobanana 2"
+    },
+    "edit": {
+      "description": "Redigera bilden"
+    },
+    "edit_or_stylize": {
+      "description": "Redigera eller stilisera bilden"
+    }
+  },
+  "upscale": {
+    "unpriced": {
+      "description": "Priset för uppskalningen kan inte beräknas än. Vänta tills videon har lästs in och försök igen."
+    }
+  },
+  "topaz_upscaler": {
+    "output_past_4k": {
+      "description": "Den här uppskalningen ger en video som är större än 4K. Topaz stöder högst 4K. Välj en mindre faktor."
     }
   }
 }

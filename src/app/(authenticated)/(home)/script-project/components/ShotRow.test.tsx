@@ -76,6 +76,7 @@ const setup = ({
   sceneStoryboard,
   cutShotUnderTest,
   hasShotChangedSinceRender = true,
+  isStoryboardBeingReadForScene = false,
   doesShotNeedVoices = false,
   changedPaths,
   untaggedSpeakers = []
@@ -91,6 +92,7 @@ const setup = ({
   sceneStoryboard?: SceneStoryboardView;
   cutShotUnderTest?: CutShot;
   hasShotChangedSinceRender?: boolean;
+  isStoryboardBeingReadForScene?: boolean;
   doesShotNeedVoices?: boolean;
   changedPaths?: string[];
   untaggedSpeakers?: UntaggedSpeaker[];
@@ -127,6 +129,9 @@ const setup = ({
       outputSize={[1024, 576]}
       estimateRerenderCost={() => rerenderCost}
       hasShotChangedSinceRender={hasShotChangedSinceRender}
+      isStoryboardBeingReadForScene={isStoryboardBeingReadForScene}
+      isScenePreviewUpToDate={false}
+      isScenePreviewDryRunAwaitingFirstAnswer={false}
       changedPaths={changedPaths}
       onSaveSceneShots={onSaveSceneShots}
       onRetryRender={onRetryRender}
@@ -740,6 +745,16 @@ describe("locked scene", () => {
     ).not.toContain("opacity-50");
   });
 
+  it("names a change of model in words, the storyboard once", () => {
+    const screen = setup({
+      changedPaths: ["settings.engine", "storyboard", "storyboard_staging"]
+    });
+
+    expect(screen.getByTestId("shot-changed-1").textContent).toBe(
+      "You changed: the model, the storyboard"
+    );
+  });
+
   it("drops every notice under the card once locked", () => {
     const sceneWithEveryNotice = {
       cutShotUnderTest: cutShotWithTwoVersions,
@@ -815,6 +830,19 @@ describe("scene with no changes since its last version", () => {
 
     expect(screen.getByTestId("shot-rerender-1")).toBeDisabled();
     expect(screen.getByTestId("shot-generate-no-changes-1")).toBeTruthy();
+  });
+
+  it("shows Generate loading instead of the note while the scene's storyboard is being read", () => {
+    const screen = setup({
+      cutShotUnderTest: cutShotWithOneVersion,
+      hasShotChangedSinceRender: false,
+      isStoryboardBeingReadForScene: true
+    });
+
+    expect(
+      screen.getByTestId("shot-rerender-1").getAttribute("data-loading")
+    ).toBe("true");
+    expect(screen.queryByTestId("shot-generate-no-changes-1")).toBeNull();
   });
 
   it("drops the note once the scene changes", () => {

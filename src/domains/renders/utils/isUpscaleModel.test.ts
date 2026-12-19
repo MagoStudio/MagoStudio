@@ -7,6 +7,7 @@ describe("isUpscaleModel", () => {
   it.each([
     VideoEngine.v1_0_0_upscaler,
     VideoEngine.v2_0_0_esrgan_upscaler,
+    VideoEngine.topaz_precision,
     VideoEngine.V7_0_0
   ])("returns true for upscaler engine %s", (engine) => {
     expect(isUpscaleModel(engine)).toBe(true);

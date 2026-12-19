@@ -5,7 +5,7 @@ import { getLocalDesktopApi } from "@/platform/localDesktop";
 import { installedLocalImageModels } from "../utils/installedLocalImageModels";
 
 const REFRESH_MS = 5000;
-export const useLocalImageModelAvailability = (isLocalProject: boolean) => {
+export const useLocalImageSetup = (isLocalProject: boolean) => {
   const query = useQuery({
     queryKey: ["local-script-setup"],
     queryFn: () => getLocalDesktopApi().comfy.scriptSetupStatus(),
@@ -13,5 +13,11 @@ export const useLocalImageModelAvailability = (isLocalProject: boolean) => {
     retry: false,
     refetchInterval: isLocalProject ? REFRESH_MS : false
   });
-  return installedLocalImageModels(query.data);
+  return {
+    installed: installedLocalImageModels(query.data),
+    checking: isLocalProject && query.isPending
+  };
 };
+
+export const useLocalImageModelAvailability = (isLocalProject: boolean) =>
+  useLocalImageSetup(isLocalProject).installed;

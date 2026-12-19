@@ -101,7 +101,7 @@ export const ImageProjectPrototypeGenerateBar: React.FC<Props> = ({
         <div className="px-3 py-2 border-r border-glyph-invert-main">
           <Text variant="sm" color="glyph-secondary">
             {t("image_project.input_image_required.label", {
-              modelName: ModelSchemaMap[values.model].label
+              modelName: t(ModelSchemaMap[values.model].labelKey)
             })}
           </Text>
         </div>
@@ -120,6 +120,7 @@ export const ImageProjectPrototypeGenerateBar: React.FC<Props> = ({
             {estimatedRenderCredits !== undefined && (
               <CreditCoin
                 count={estimatedRenderCredits}
+                isFree={estimatedRenderCredits === 0}
                 disabled={isGenerateDisabled}
                 marginLeft
                 color="glyph-primary"

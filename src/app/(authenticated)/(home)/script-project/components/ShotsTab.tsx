@@ -6,9 +6,19 @@ import { useLocalSheetModelInstallGate } from "@app/components/LocalSetupWizard/
 import type { RequiredLocalInstall } from "@app/components/LocalSetupWizard/requiredLocalInstall";
 import { SetupMagoStudioButton } from "@app/components/LocalSetupWizard/SetupMagoStudioButton";
 import { Checkbox } from "@components/Checkbox";
+import { MainButton } from "@components/MainButton";
 import { Text } from "@components/Text";
+import { useBulkRendersRunDetailsForRuns } from "@domains/bulkRendersRun/useBulkRendersRunDetailsForRuns";
+import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
 import { useDoesSubscriptionAllowUnsafe } from "@domains/payment/useDoesSubscriptionAllowUnsafe";
+import { useOpenFreePreviewPaywall } from "@domains/payment/useOpenFreePreviewPaywall";
+import { isFreeScenePreviewIncludedInSubscription } from "@domains/payment/utils/isFreeScenePreviewIncludedInSubscription";
 import { useProject } from "@domains/project/useProject";
+import {
+  getShotDurationBounds,
+  HAPPY_WAN_SHOT_RENDER_ENGINE,
+  SCENE_PREVIEW_SHOT_RENDER_ENGINE
+} from "@domains/scriptProject/constants";
 import {
   DEFAULT_LOCAL_H3_MODEL,
   DEFAULT_LOCAL_H3_TEXT_ENCODER,
@@ -21,6 +31,7 @@ import { useAddProjectShot } from "@domains/scriptProject/useAddProjectShot";
 import { useEditProjectShot } from "@domains/scriptProject/useEditProjectShot";
 import { useGenerateProjectShots } from "@domains/scriptProject/useGenerateProjectShots";
 import { useGenerateSceneStoryboard } from "@domains/scriptProject/useGenerateSceneStoryboard";
+import { useHappyWanPrimeQuality } from "@domains/scriptProject/useHappyWanPrimeQuality";
 import { useImageRenderModel } from "@domains/scriptProject/useImageRenderModel";
 import { useKeepStoryboardTagsNonBlocking } from "@domains/scriptProject/useKeepStoryboardTagsNonBlocking";
 import { useManageSceneStoryboards } from "@domains/scriptProject/useManageSceneStoryboards";
@@ -32,16 +43,20 @@ import { useProjectShotsDryRun } from "@domains/scriptProject/useProjectShotsDry
 import { useRecordShotVersionBaseline } from "@domains/scriptProject/useRecordShotVersionBaseline";
 import { useRunmuxSafeMode } from "@domains/scriptProject/useRunmuxSafeMode";
 import { useScriptProjectRenderAccess } from "@domains/scriptProject/useScriptProjectRenderAccess";
+import { useSheetRenderModel } from "@domains/scriptProject/useSheetRenderModel";
 import { useShotRenderEngine } from "@domains/scriptProject/useShotRenderEngine";
 import { buildCutShotByTimelineId } from "@domains/scriptProject/utils/buildCutShotByTimelineId";
+import { buildScenePreviewOutputSize } from "@domains/scriptProject/utils/buildScenePreviewOutputSize";
 import { buildSequentialShotRunOverride } from "@domains/scriptProject/utils/buildSequentialShotRunOverride";
 import { buildSheetImageUrlIndex } from "@domains/scriptProject/utils/buildSheetImageUrlIndex";
 import { buildShotFrameRange } from "@domains/scriptProject/utils/buildShotFrameRange";
 import { buildShotVideoSettings } from "@domains/scriptProject/utils/buildShotVideoSettings";
 import { buildStoryboardSheetToken } from "@domains/scriptProject/utils/buildStoryboardSheetToken";
 import { buildVersionSettingsRestore } from "@domains/scriptProject/utils/buildVersionSettingsRestore";
+import { PausedShotRun } from "@domains/scriptProject/utils/collectPausedShotRuns";
 import { countShotsContributingToCut } from "@domains/scriptProject/utils/countShotsContributingToCut";
 import { describeSceneStoryboard } from "@domains/scriptProject/utils/describeSceneStoryboard";
+import { estimatePausedRunCredits } from "@domains/scriptProject/utils/estimatePausedRunCredits";
 import { estimateSheetImageCredits } from "@domains/scriptProject/utils/estimateSheetImageCredits";
 import { estimateStaleShotsCredits } from "@domains/scriptProject/utils/estimateStaleShotsCredits";
 import { filterCutToActiveScript } from "@domains/scriptProject/utils/filterCutToActiveScript";
@@ -50,6 +65,7 @@ import { findSequentialBlockedLabelKey } from "@domains/scriptProject/utils/find
 import { findSequentialPredecessorShot } from "@domains/scriptProject/utils/findSequentialPredecessorShot";
 import { formatShotTitle } from "@domains/scriptProject/utils/formatShotTitle";
 import { getShotRunRefusalDescriptionKey } from "@domains/scriptProject/utils/getShotRunRefusalDescriptionKey";
+import { groupShotsByPausedRunId } from "@domains/scriptProject/utils/groupShotsByPausedRunId";
 import { hasCharacterReadyVoice } from "@domains/scriptProject/utils/hasCharacterReadyVoice";
 import { haveDialogueVoiceLinksChanged } from "@domains/scriptProject/utils/haveDialogueVoiceLinksChanged";
 import { isPreviousListedShotThePredecessor } from "@domains/scriptProject/utils/isPreviousListedShotThePredecessor";
@@ -68,7 +84,9 @@ import { normaliseSearchQuery } from "@domains/scriptProject/utils/normaliseSear
 import { partitionShotsByDropped } from "@domains/scriptProject/utils/partitionShotsByDropped";
 import { partitionSkippedByRenderProgress } from "@domains/scriptProject/utils/partitionSkippedByRenderProgress";
 import { STORYBOARD_TAG_CATEGORY } from "@domains/scriptProject/utils/planStoryboardSceneTagChanges";
+import { resolveScenePreviewUpToDateTimelineIds } from "@domains/scriptProject/utils/resolveScenePreviewUpToDateTimelineIds";
 import { SceneShotDraftEdits } from "@domains/scriptProject/utils/resolveSceneShotDraftEdits";
+import { resolveSceneTimelineIdsAwaitingStoryboardReading } from "@domains/scriptProject/utils/resolveSceneTimelineIdsAwaitingStoryboardReading";
 import { resolveShotChangedPaths } from "@domains/scriptProject/utils/resolveShotChangedPaths";
 import { resolveShotOutputSize } from "@domains/scriptProject/utils/resolveShotOutputSize";
 import { resolveUnsavedPromptShotRetry } from "@domains/scriptProject/utils/resolveUnsavedPromptShotRetry";
@@ -78,6 +96,7 @@ import { Beat } from "@domains/scriptProject/utils/shotCutListTypes";
 import { withShotTagRemoved } from "@domains/scriptProject/utils/shotTagCategories";
 import { suggestShotHeading } from "@domains/scriptProject/utils/suggestShotHeading";
 import { withPendingShotHiddenEdits } from "@domains/scriptProject/utils/withPendingShotHiddenEdits";
+import { HappyWanQualitySwitcher } from "@home/components/renderSettingsComponents/HappyWanQualitySwitcher";
 import { useLatestRef } from "@hooks/useLatestRef";
 import { useIsTeamMember } from "@hooks/userLocalStorage/useIsTeamMember";
 import { useSceneTimelineVisibilitySetting } from "@hooks/userLocalStorage/useSceneTimelineVisibilitySetting";
@@ -90,6 +109,7 @@ import {
 } from "@schemas/scriptProject";
 import { useToast } from "@store/useToast";
 import { cn } from "@utils";
+import { HttpStatusCode, isAxiosError } from "axios";
 import { Fragment, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -115,7 +135,7 @@ import { ShotDropTarget } from "./ShotDropTarget";
 import { ShotInsertButton } from "./ShotInsertButton";
 import { ShotListRowGap } from "./ShotListRowGap";
 import { ShotRenderEngineDropdown } from "./ShotRenderEngineDropdown";
-import { ShotRow } from "./ShotRow";
+import { SceneRenderDraft, ScenePreviewObstacles, ShotRow } from "./ShotRow";
 import { ShotSequentialSettingsDialog } from "./ShotSequentialSettingsDialog";
 import { ShotStripGap } from "./ShotStripGap";
 import { TabToolbarWithCollapsibleSettings } from "./TabToolbarWithCollapsibleSettings";
@@ -125,6 +145,12 @@ import { ScenesView } from "./utils/scenesView";
 const MINIMAL_MODEL_GROUP_INSTALL: RequiredLocalInstall = {
   kind: "model-group",
   modelGroupId: "minimal"
+};
+
+type ShotRenderSettings = {
+  outputSize: [number, number];
+  videoSettings: ReturnType<typeof buildShotVideoSettings>;
+  isScenePreview?: boolean;
 };
 
 type Props = {
@@ -137,7 +163,12 @@ type Props = {
   renderingShotTimelineIds: Set<string>;
   failedShotTimelineIds: Set<string>;
   canRender: boolean;
-  onRunStarted: (planId: string, shotTimelineIds: string[]) => void;
+  pausedShotRuns?: ReadonlyMap<string, PausedShotRun>;
+  onRunStarted: (
+    planId: string,
+    shotTimelineIds: string[],
+    followUpPlanIds?: string[]
+  ) => void;
 };
 
 export const ShotsTab: React.FC<Props> = ({
@@ -150,9 +181,13 @@ export const ShotsTab: React.FC<Props> = ({
   renderingShotTimelineIds,
   failedShotTimelineIds,
   canRender,
+  pausedShotRuns = new Map(),
   onRunStarted
 }) => {
   const { t } = useTranslation();
+  const { subscription, isLoading: isSubscriptionLoading } =
+    useCurrentSubscription();
+  const openFreePreviewPaywall = useOpenFreePreviewPaywall();
   const { showToast, showErrorToast } = useToast();
   const [isSceneTimelineShown] = useSceneTimelineVisibilitySetting();
   const { data: project } = useProject(projectId);
@@ -192,6 +227,12 @@ export const ShotsTab: React.FC<Props> = ({
     : {};
   const { shotEngine, isSavingShotRenderEngine, setShotRenderEngine } =
     useShotRenderEngine(projectId);
+  const {
+    isHappyWanPrimeSelected,
+    isSavingHappyWanPrimeQuality,
+    setHappyWanPrimeSelected
+  } = useHappyWanPrimeQuality(projectId);
+  const isHappyWanQualityShown = shotEngine === HAPPY_WAN_SHOT_RENDER_ENGINE;
   const isTeamMember = useIsTeamMember();
   const {
     isRunmuxSafeModeEnabled,
@@ -210,7 +251,10 @@ export const ShotsTab: React.FC<Props> = ({
     shotEngine
   });
   const isSavingShotsTabProjectSettings =
-    isSavingShotRenderEngine || isSavingRunmuxSafeMode || isSavingOutputSize;
+    isSavingShotRenderEngine ||
+    isSavingRunmuxSafeMode ||
+    isSavingHappyWanPrimeQuality ||
+    isSavingOutputSize;
   const selectableResolutionIds =
     project && !isLocalProject && scenesView === "video"
       ? listResolutionIdsSelectableForShotEngine(shotEngine)
@@ -222,9 +266,24 @@ export const ShotsTab: React.FC<Props> = ({
     ...buildShotVideoSettings({
       shotEngine,
       frameRange: buildShotFrameRange(shotFrames),
-      maxQualityRetries: shotQualityRetries
+      maxQualityRetries: shotQualityRetries,
+      isHappyWanPrimeSelected
     }),
     ...localH3VideoSettings
+  };
+  const projectShotRenderSettings = {
+    outputSize,
+    videoSettings: shotVideoSettings
+  };
+  const scenePreviewRenderSettings: ShotRenderSettings = {
+    outputSize: buildScenePreviewOutputSize(outputSize),
+    videoSettings: buildShotVideoSettings({
+      shotEngine: SCENE_PREVIEW_SHOT_RENDER_ENGINE,
+      frameRange: buildShotFrameRange(shotFrames),
+      maxQualityRetries: shotQualityRetries,
+      isHappyWanPrimeSelected
+    }),
+    isScenePreview: true
   };
   const [searchQuery, setSearchQuery] = useState("");
   const shotsContentRef = useRef<HTMLDivElement>(null);
@@ -294,9 +353,29 @@ export const ShotsTab: React.FC<Props> = ({
   const staleHiddenShotTimelineIds = new Set(
     resolveWouldRunShotTimelineIds(hiddenShotsDryRun, shotsInActiveScript)
   );
+  const pricedPausedRuns =
+    project && !isLocalProject
+      ? pausedShotRuns
+      : new Map<string, PausedShotRun>();
+  const pausedRunIds = [
+    ...new Set(
+      [...pricedPausedRuns.values()].map(({ pausedRun }) => pausedRun.id)
+    )
+  ];
+  const pausedRunDetails = useBulkRendersRunDetailsForRuns(pausedRunIds);
+  const pausedRunDetailById = new Map(
+    pausedRunIds.map((pausedRunId, pausedRunIndex) => [
+      pausedRunId,
+      pausedRunDetails[pausedRunIndex]
+    ])
+  );
   useRecordShotVersionBaseline(projectId);
   const { mutate: generateShots, isPending: isGeneratingShots } =
-    useGenerateProjectShots();
+    useGenerateProjectShots({
+      onSuccess: (result) => trackRunOrExplainRefusal(result),
+      onError: (error) => explainGenerateError(error)
+    });
+
   const {
     mutate: editShot,
     mutateAsync: editShotAsync,
@@ -316,6 +395,7 @@ export const ShotsTab: React.FC<Props> = ({
   );
   const latestShotsRef = useLatestRef(projectState.shots);
 
+  const { sheetRenderModel } = useSheetRenderModel(projectId);
   const { markSceneAwaitingStoryboard } = useKeepStoryboardTagsNonBlocking({
     projectId,
     scenes: projectState.shots,
@@ -327,6 +407,9 @@ export const ShotsTab: React.FC<Props> = ({
     canGenerateSceneStoryboards: canGenerateSceneStoryboardsFromSheets,
     isSubmittingSceneStoryboard: isSubmittingSceneStoryboardFromSheets
   } = useGenerateSceneStoryboard({
+    renderModel: isSheetRenderModel(sheetRenderModel)
+      ? sheetRenderModel
+      : "gpt_image_2_5_azure_t2i",
     projectId,
     sheetsTimelineId: projectState.sheets_timeline_id,
     projectOutputSize: storedOutputSize,
@@ -490,13 +573,8 @@ export const ShotsTab: React.FC<Props> = ({
   });
   const generateShotFromSavedPrompt = async (
     shot: ShotState,
-    draft: {
-      videoPrompt: string;
-      hasUnsavedPrompt: boolean;
-      dialogue: ShotDialogueTurn[];
-      hasUnsavedDialogue: boolean;
-      durationSeconds?: number;
-    }
+    draft: SceneRenderDraft,
+    shotRenderSettings: ShotRenderSettings
   ) => {
     const linkedDialogue = linkSceneDialogueToVoices(draft.dialogue, shot.tags);
     const hasUnsavedDialogue =
@@ -528,27 +606,21 @@ export const ShotsTab: React.FC<Props> = ({
                   candidateShot.timeline_id === shot.timeline_id
               )
             });
-            void generateShotFromSavedPrompt(retry.shot, {
-              ...draft,
-              ...retry.draft
-            });
+            void generateShotFromSavedPrompt(
+              retry.shot,
+              { ...draft, ...retry.draft },
+              shotRenderSettings
+            );
           }
         });
         return;
       }
     }
 
-    generateShots(
-      {
-        projectId,
-        isDryRun: false,
-        outputSize: outputSize,
-        videoSettings: shotVideoSettings,
-        timelineIds: [shot.timeline_id],
-        sequential: sequentialRunOverride
-      },
-      { onSuccess: trackRunOrExplainRefusal }
-    );
+    generateShotsWithSettings({
+      ...shotRenderSettings,
+      timelineIds: [shot.timeline_id]
+    });
   };
 
   const imageUrlsByAssetId = buildSheetImageUrlIndex(projectState.keys);
@@ -561,10 +633,52 @@ export const ShotsTab: React.FC<Props> = ({
     )
   );
 
-  const staleShotTimelineIds = new Set(
+  const changedShotTimelineIds = new Set(
     resolveWouldRunShotTimelineIds(dryRun, shotsInActiveScript)
   );
+  const staleShotTimelineIds = new Set(
+    [...changedShotTimelineIds].filter(
+      (timelineId) => !pausedShotRuns.has(timelineId)
+    )
+  );
+  const isChangedShotOwnedByPausedRun =
+    changedShotTimelineIds.size > staleShotTimelineIds.size;
+  const sceneTimelineIdsAwaitingStoryboardReading =
+    resolveSceneTimelineIdsAwaitingStoryboardReading(
+      dryRun,
+      shotsInActiveScript
+    );
   const staleShotCount = staleShotTimelineIds.size;
+  const isScenePreviewDryRunWanted =
+    project?.origin === "cloud" && staleShotCount > 0;
+  const { data: scenePreviewDryRun, isPending: isScenePreviewDryRunPending } =
+    useProjectShotsDryRun(
+      projectId,
+      scenePreviewRenderSettings.outputSize,
+      scenePreviewRenderSettings.videoSettings,
+      undefined,
+      isScenePreviewDryRunWanted,
+      undefined,
+      true
+    );
+  const isScenePreviewDryRunAwaitingFirstAnswer =
+    isScenePreviewDryRunWanted && isScenePreviewDryRunPending;
+  const scenePreviewUpToDateTimelineIds = isScenePreviewDryRunWanted
+    ? resolveScenePreviewUpToDateTimelineIds(
+        scenePreviewDryRun,
+        shotsInActiveScript
+      )
+    : new Set<string>();
+  const staleShotsNeedingScenePreview = shotsInActiveScript.filter(
+    (shot) =>
+      staleShotTimelineIds.has(shot.timeline_id) &&
+      !scenePreviewUpToDateTimelineIds.has(shot.timeline_id)
+  );
+  const isEveryStaleShotScenePreviewUpToDate =
+    staleShotCount > 0 && staleShotsNeedingScenePreview.length === 0;
+  const wouldRevoiceTimelineIds = new Set(
+    dryRun?.would_revoice_timeline_ids ?? []
+  );
   const revoiceTimelineIds = new Set(
     isLocalProject ? [] : (dryRun?.would_revoice_timeline_ids ?? [])
   );
@@ -575,6 +689,19 @@ export const ShotsTab: React.FC<Props> = ({
       staleShotTimelineIds.has(shot.timeline_id) &&
       isShotDurationOutOfBounds(shot, shotFrames, shotEngine)
   );
+  const staleShotTimelineIdsInsidePreviewRange = staleShotsNeedingScenePreview
+    .filter(
+      (shot) =>
+        !isShotDurationOutOfBounds(
+          shot,
+          shotFrames,
+          SCENE_PREVIEW_SHOT_RENDER_ENGINE
+        )
+    )
+    .map((shot) => shot.timeline_id);
+  const scenePreviewLengthRange = getShotDurationBounds(
+    SCENE_PREVIEW_SHOT_RENDER_ENGINE
+  );
   const staleShotCredits = estimateStaleShotsCredits({
     staleShots: shotsInActiveScript.filter((shot) =>
       staleShotTimelineIds.has(shot.timeline_id)
@@ -583,8 +710,30 @@ export const ShotsTab: React.FC<Props> = ({
     outputSize,
     projectShotFrames: shotFrames,
     attemptsPerShot: shotQualityRetries + 1,
-    sheetGroups: projectState.keys
+    sheetGroups: projectState.keys,
+    isHappyWanPrimeSelected
   });
+  const estimatedCreditsToFinishByPausedRunId = new Map(
+    [...groupShotsByPausedRunId(projectState.shots, pricedPausedRuns)].map(
+      ([pausedRunId, pausedShots]) => [
+        pausedRunId,
+        estimatePausedRunCredits({
+          pausedShotTimelineIds: pausedShots.map((shot) => shot.timeline_id),
+          pausedRunInputData: pausedRunDetailById.get(pausedRunId)?.input_data,
+          sheetGroups: projectState.keys
+        }) ??
+          estimateStaleShotsCredits({
+            staleShots: pausedShots,
+            shotEngine,
+            outputSize,
+            projectShotFrames: shotFrames,
+            attemptsPerShot: shotQualityRetries + 1,
+            sheetGroups: projectState.keys,
+            isHappyWanPrimeSelected
+          })
+      ]
+    )
+  );
   const blockedShotCount = (dryRun?.blocked ?? []).length;
   const skippedShotsInActiveScript = (dryRun?.skipped ?? []).filter(
     (entry) =>
@@ -608,6 +757,16 @@ export const ShotsTab: React.FC<Props> = ({
     searchQuery
   );
   const isSearching = normaliseSearchQuery(searchQuery).length > 0;
+  const isFreeScenePreviewIncludedInCurrentSubscription =
+    isFreeScenePreviewIncludedInSubscription(subscription);
+  const isFreeScenePreviewLockedBehindSubscription =
+    !isSubscriptionLoading && !isFreeScenePreviewIncludedInCurrentSubscription;
+  const isGenerateShotsButtonDisabled =
+    (staleShotCount === 0 && revoiceTimelineIds.size === 0) ||
+    isGeneratingShots ||
+    hasOutOfBoundsStaleShot;
+  const isGenerateShotsPriceLoading =
+    isDryRunFetching || isSavingShotRenderEngine || isSavingOutputSize;
   const lastListedShotInActiveScript = matchingShots.findLast(
     (shot) => !shot.dropped
   );
@@ -627,23 +786,111 @@ export const ShotsTab: React.FC<Props> = ({
     }
   };
 
-  const generateStaleShotsOnceSetupIsConfirmed = async () => {
-    const isLocalSetupConfirmed =
-      !isLocalProject ||
-      (await confirmLocalShotsSetupBeforeRender(readinessSelection));
-    if (!isLocalSetupConfirmed) return;
-    generateShots(
-      {
-        projectId,
-        isDryRun: false,
-        outputSize: outputSize,
-        videoSettings: shotVideoSettings,
-        sequential: sequentialRunOverride
-      },
-      { onSuccess: trackRunOrExplainRefusal }
-    );
+  const runFreeScenePreview = (startScenePreview: () => void) => {
+    if (isFreeScenePreviewLockedBehindSubscription) {
+      openFreePreviewPaywall();
+      return;
+    }
+    if (!isFreeScenePreviewIncludedInCurrentSubscription) return;
+    startScenePreview();
   };
 
+  const explainScenePreviewObstacle = (messageKey: string) =>
+    showToast({ message: t(messageKey, scenePreviewLengthRange) });
+
+  const previewStaleShots = () => {
+    if (staleShotCount === 0) {
+      explainScenePreviewObstacle(
+        "script_project.preview_shots_button.only_voices_changed"
+      );
+      return;
+    }
+    const skippedSceneMessages: string[] = [];
+    if (revoiceTimelineIds.size > 0) {
+      skippedSceneMessages.push(
+        t("script_project.preview_shots_button.voice_only_scenes_skipped")
+      );
+    }
+    const previewableSceneCount = staleShotTimelineIdsInsidePreviewRange.length;
+    if (previewableSceneCount < staleShotsNeedingScenePreview.length) {
+      skippedSceneMessages.push(
+        t(
+          previewableSceneCount === 0
+            ? "script_project.preview_shots_button.no_scene_inside_preview_length"
+            : "script_project.preview_shots_button.scenes_outside_preview_length",
+          scenePreviewLengthRange
+        )
+      );
+    }
+    if (skippedSceneMessages.length > 0) {
+      showToast({ message: skippedSceneMessages.join(" ") });
+    }
+    if (previewableSceneCount === 0) return;
+    generateShotsWithSettings({
+      ...scenePreviewRenderSettings,
+      timelineIds: staleShotTimelineIdsInsidePreviewRange
+    });
+  };
+
+  const previewScene = (
+    shot: ShotState,
+    draft: SceneRenderDraft,
+    {
+      isOnlyRegeneratingVoices,
+      isSceneLengthOutsidePreviewRange
+    }: ScenePreviewObstacles
+  ) => {
+    if (isOnlyRegeneratingVoices) {
+      explainScenePreviewObstacle(
+        "script_project.preview_shots_button.only_voices_changed"
+      );
+      return;
+    }
+    if (isSceneLengthOutsidePreviewRange) {
+      explainScenePreviewObstacle(
+        "script_project.preview_shots_button.scene_outside_preview_length"
+      );
+      return;
+    }
+    void generateShotFromSavedPrompt(shot, draft, scenePreviewRenderSettings);
+  };
+
+  const generateShotsWithSettings = (
+    shotRenderSettings: ShotRenderSettings & { timelineIds?: string[] }
+  ) =>
+    generateShots({
+      projectId,
+      isDryRun: false,
+      sequential: sequentialRunOverride,
+      ...shotRenderSettings
+    });
+
+  const explainGenerateError = (error: unknown) => {
+    const wereNewVoicesRefusedForLackOfCredits =
+      isAxiosError(error) &&
+      error.response?.status === HttpStatusCode.PaymentRequired;
+    if (wereNewVoicesRefusedForLackOfCredits) {
+      showErrorToast({
+        message: t(
+          "script_project.regenerate_voices_insufficient_credits.description"
+        )
+      });
+    }
+  };
+
+  const generateStaleShotsOnceSetupIsConfirmed = async () => {
+    if (
+      isLocalProject &&
+      !(await confirmLocalShotsSetupBeforeRender(readinessSelection))
+    )
+      return;
+    generateShotsWithSettings({
+      ...projectShotRenderSettings,
+      timelineIds: isChangedShotOwnedByPausedRun
+        ? [...staleShotTimelineIds]
+        : undefined
+    });
+  };
   const areShotsTabProjectSettingsLocked =
     !project ||
     isRunActive ||
@@ -652,32 +899,49 @@ export const ShotsTab: React.FC<Props> = ({
     isGeneratingShots ||
     isSavingShotsTabProjectSettings;
   const generateShotsButton = (
-    <GenerateRunButton
-      label={t("script_project.generate_shots_button.label")}
-      countLabel={t("script_project.generate_shots_button.count", {
-        count: staleShotCount
-      })}
-      cost={
-        !project
-          ? null
-          : isLocalProject
-            ? { kind: "local" }
-            : { kind: "credits", amount: staleShotCredits }
-      }
-      isDisabled={
-        !canRender ||
-        (staleShotCount === 0 && revoiceTimelineIds.size === 0) ||
-        isGeneratingShots ||
-        isConfirmingLocalShotsSetup ||
-        isSavingShotsTabProjectSettings ||
-        hasOutOfBoundsStaleShot ||
-        !localReady
-      }
-      isPending={isGeneratingShots || isConfirmingLocalShotsSetup}
-      isPriceLoading={isDryRunFetching || isSavingShotsTabProjectSettings}
-      onPress={() => void generateStaleShotsOnceSetupIsConfirmed()}
-      testId="script-project-generate-shots"
-    />
+    <>
+      <GenerateRunButton
+        label={t("script_project.generate_shots_button.label")}
+        countLabel={t("script_project.generate_shots_button.count", {
+          count: staleShotCount
+        })}
+        cost={
+          !project
+            ? null
+            : isLocalProject
+              ? { kind: "local" }
+              : { kind: "credits", amount: staleShotCredits }
+        }
+        isDisabled={
+          !canRender ||
+          (staleShotCount === 0 && revoiceTimelineIds.size === 0) ||
+          isGeneratingShots ||
+          isConfirmingLocalShotsSetup ||
+          isSavingShotsTabProjectSettings ||
+          hasOutOfBoundsStaleShot ||
+          !localReady
+        }
+        isPending={isGeneratingShots || isConfirmingLocalShotsSetup}
+        isPriceLoading={isDryRunFetching || isSavingShotsTabProjectSettings}
+        onPress={() => void generateStaleShotsOnceSetupIsConfirmed()}
+        testId="script-project-generate-shots"
+      />
+      {project?.origin === "cloud" && (
+        <MainButton
+          size="md"
+          colorScheme="secondary"
+          isDisabled={
+            isGenerateShotsButtonDisabled ||
+            isScenePreviewDryRunAwaitingFirstAnswer ||
+            isEveryStaleShotScenePreviewUpToDate
+          }
+          onPress={() => runFreeScenePreview(previewStaleShots)}
+          data-testid="script-project-preview-shots"
+        >
+          {t("script_project.preview_shots_button.label")}
+        </MainButton>
+      )}
+    </>
   );
 
   const generateStoryboardsButton = (
@@ -758,7 +1022,8 @@ export const ShotsTab: React.FC<Props> = ({
               isEditingShot ||
               renderingShotTimelineIds.has(
                 shotEditingSequentialSettings.timeline_id
-              )
+              ) ||
+              pausedShotRuns.has(shotEditingSequentialSettings.timeline_id)
             }
             onSaveSequential={(sequential) =>
               editShot({
@@ -857,6 +1122,24 @@ export const ShotsTab: React.FC<Props> = ({
                   )}
                 </>
               )}
+              {isHappyWanQualityShown && (
+                <HappyWanQualitySwitcher
+                  key="happyWanPrime"
+                  name="happy-wan-prime"
+                  label={t("script_project.happy_wan_quality_input.label")}
+                  ariaLabel={t("script_project.happy_wan_quality_input.label")}
+                  labelCaption=""
+                  tooltip=""
+                  value={isHappyWanPrimeSelected}
+                  isDisabled={areShotsTabProjectSettingsLocked}
+                  defaultValue={false}
+                  setValue={(nextIsHappyWanPrimeSelected) =>
+                    setHappyWanPrimeSelected(
+                      nextIsHappyWanPrimeSelected ?? false
+                    )
+                  }
+                />
+              )}
               <ProjectOutputSizeControls
                 outputSize={outputSize}
                 isAspectRatioHidden
@@ -938,16 +1221,18 @@ export const ShotsTab: React.FC<Props> = ({
         />
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-6">
-        <EarlierScriptVersionToggle
-          hiddenCount={shotsDroppedByRecast.length}
-          areHiddenItemsShown={areDroppedShotsShown}
-          onToggle={() => setAreDroppedShotsShown(!areDroppedShotsShown)}
-          inputId="script-project-toggle-earlier-shots"
-          testId="script-project-toggle-earlier-shots"
-        />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+        <div className="px-6 pt-3 empty:hidden">
+          <EarlierScriptVersionToggle
+            hiddenCount={shotsDroppedByRecast.length}
+            areHiddenItemsShown={areDroppedShotsShown}
+            onToggle={() => setAreDroppedShotsShown(!areDroppedShotsShown)}
+            inputId="script-project-toggle-earlier-shots"
+            testId="script-project-toggle-earlier-shots"
+          />
+        </div>
         {matchingShots.length === 0 ? (
-          <Text variant="sm" color="glyph-tertiary">
+          <Text variant="sm" color="glyph-tertiary" className="p-6">
             {isSearching
               ? t("script_project.no_search_results.label", {
                   query: searchQuery.trim()
@@ -1114,6 +1399,28 @@ export const ShotsTab: React.FC<Props> = ({
                         hasFailedPlanStep={failedShotTimelineIds.has(
                           shot.timeline_id
                         )}
+                        isSubmittingSceneRender={isGeneratingShots}
+                        pausedShotRun={pausedShotRuns.get(shot.timeline_id)}
+                        estimatedCreditsToFinishByPausedRunId={
+                          estimatedCreditsToFinishByPausedRunId
+                        }
+                        isStoryboardBeingReadForScene={sceneTimelineIdsAwaitingStoryboardReading.has(
+                          shot.timeline_id
+                        )}
+                        isScenePreviewUpToDate={scenePreviewUpToDateTimelineIds.has(
+                          shot.timeline_id
+                        )}
+                        isScenePreviewDryRunAwaitingFirstAnswer={
+                          isScenePreviewDryRunAwaitingFirstAnswer
+                        }
+                        onPressPreviewScene={
+                          project?.origin === "cloud"
+                            ? (draft, obstacles) =>
+                                runFreeScenePreview(() =>
+                                  previewScene(shot, draft, obstacles)
+                                )
+                            : undefined
+                        }
                         changedPaths={resolveShotChangedPaths(dryRun, shot)}
                         shotFrames={shotFrames}
                         outputSize={outputSize}
@@ -1139,6 +1446,7 @@ export const ShotsTab: React.FC<Props> = ({
                                     outputSize,
                                     projectShotFrames: shotFrames,
                                     attemptsPerShot: shotQualityRetries + 1,
+                                    isHappyWanPrimeSelected,
                                     sheetGroups: projectState.keys
                                   })
                                 }
@@ -1216,7 +1524,11 @@ export const ShotsTab: React.FC<Props> = ({
                           shot.timeline_id
                         )}
                         onRetryRender={(draft) =>
-                          void generateShotFromSavedPrompt(shot, draft)
+                          void generateShotFromSavedPrompt(
+                            shot,
+                            draft,
+                            projectShotRenderSettings
+                          )
                         }
                         onSaveTags={(tags) => {
                           const linkedDialogue = linkSceneDialogueToVoices(

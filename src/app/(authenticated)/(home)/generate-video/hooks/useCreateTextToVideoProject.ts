@@ -1,6 +1,7 @@
 import { useCreateNewProject } from "@domains/project/useCreateNewProject";
 import { TEXT_TO_VIDEO_PROJECT_TYPE } from "@domains/scriptProject/constants";
 import { buildProjectHrefForType } from "@domains/scriptProject/utils/buildProjectHrefForType";
+import { useIsSettingsEditorOpenAtom } from "@store/atoms";
 import { createProjectDestinationRequestAtom } from "@store/atoms/createProjectDestinationRequestAtom";
 import { useSetAtom } from "jotai";
 import { useRouter } from "next/navigation";
@@ -14,6 +15,7 @@ export const useCreateTextToVideoProject = () => {
     createProjectDestinationRequestAtom
   );
   const { createNewProject } = useCreateNewProject();
+  const setIsSettingsEditorOpen = useSetAtom(useIsSettingsEditorOpenAtom());
   const [isCreatingTextToVideoProject, setIsCreatingTextToVideoProject] =
     useState(false);
 
@@ -28,6 +30,7 @@ export const useCreateTextToVideoProject = () => {
         projectType: TEXT_TO_VIDEO_PROJECT_TYPE
       });
       if (!newTextToVideoProject) return;
+      setIsSettingsEditorOpen(true);
       router.push(
         buildProjectHrefForType(
           newTextToVideoProject.id,

@@ -1,11 +1,10 @@
 import { ShotGenerateResult } from "@schemas/scriptProject";
 
 import {
+  SKIP_REASON_ALREADY_RENDERED,
   SKIP_REASON_DROPPED,
   SKIP_REASON_RENDER_IN_PROGRESS
 } from "../constants";
-
-const SKIP_REASON_ALREADY_RENDERED = "already rendered with these inputs";
 
 const DESCRIPTION_KEY_BY_SKIP_REASON: Record<string, string> = {
   [SKIP_REASON_RENDER_IN_PROGRESS]:

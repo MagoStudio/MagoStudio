@@ -1,4 +1,8 @@
-import { MAX_SOURCE_IMAGES, SourceImage } from "@domains/renders/types";
+import {
+  MAX_SOURCE_IMAGES,
+  SourceAudio,
+  SourceImage
+} from "@domains/renders/types";
 import { buildMagoImageSources } from "@domains/renders/utils/buildMagoImageSources";
 import { doesModelSupportTagsInPrompt } from "@domains/renders/utils/doesModelSupportTagsInPrompt";
 import { isImageToVideoModel } from "@domains/renders/utils/isImageToVideoModel";
@@ -33,6 +37,7 @@ interface VideoSourcesPayload {
     index?: number;
   }>;
   ipadapter_image_source?: string;
+  audios?: SourceAudio[];
 }
 
 interface NoSourcesPayload {
@@ -40,6 +45,7 @@ interface NoSourcesPayload {
   input_mask?: never;
   images?: never;
   ipadapter_image_source?: never;
+  audios?: never;
 }
 
 export type SourcesPayload = VideoSourcesPayload | NoSourcesPayload;
@@ -48,6 +54,7 @@ interface ShapeSourcesInput {
   inputTrackId: string;
   inputMask?: string;
   sources: SourceImage[];
+  audioSources?: SourceAudio[];
   engine: VideoEngine | string | undefined;
   legacyIpadapterImageSource?: string;
   hasModelOwnedSources?: boolean;
@@ -147,6 +154,7 @@ export const shapeSourcesForBackend = ({
   inputTrackId,
   inputMask,
   sources,
+  audioSources = [],
   engine,
   legacyIpadapterImageSource,
   hasModelOwnedSources,
@@ -157,6 +165,7 @@ export const shapeSourcesForBackend = ({
   const base: VideoSourcesPayload =
     omitSourceVideo || !inputTrackId ? {} : { video: inputTrackId };
   if (inputMask) base.input_mask = inputMask;
+  if (audioSources.length > 0) base.audios = audioSources;
 
   if (isMagoEngine(engine)) {
     const fromLegacy: SourceImage[] =
@@ -202,6 +211,7 @@ export const shapeSourcesForBackend = ({
 export interface ShapeRenderDataInput {
   renderSettings: VideoSettings;
   sources: SourceImage[];
+  audioSources?: SourceAudio[];
   engine: VideoEngine | string | undefined;
   inputTrackId: string;
   inputMask?: string;
@@ -212,6 +222,7 @@ export interface ShapeRenderDataInput {
 export const shapeRenderDataForBackend = ({
   renderSettings,
   sources,
+  audioSources,
   engine,
   inputTrackId,
   inputMask,
@@ -227,6 +238,7 @@ export const shapeRenderDataForBackend = ({
       inputTrackId,
       inputMask,
       sources,
+      audioSources,
       engine,
       legacyIpadapterImageSource: legacy,
       hasModelOwnedSources,

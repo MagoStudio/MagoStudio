@@ -1,11 +1,15 @@
-/* oxlint-disable eslint/no-magic-numbers -- the caps, word bounds and engine tables are the backend's, ported verbatim so the two can be diffed */
 import { speechSeconds, textOf } from "../../vlm/dialogue";
-import { ADAPT_PROMPT_I2V_INSTRUCTION } from "../../vlm/prompts/adaptPromptI2vMinimaxH3";
+import {
+  ADAPT_PROMPT_I2V_INSTRUCTION,
+  NO_TEXT_OVERLAYS
+} from "../../vlm/prompts/textContracts.generated";
 import {
   SEQUENTIAL_SHOT_REFERENCE_DESCRIPTION_CHUNK,
   SEQUENTIAL_SHOT_REFERENCE_DESCRIPTION_CUT,
   SEQUENTIAL_SHOT_REFERENCE_DESCRIPTION_PIN
 } from "../shots/sequentialContinuation";
+/* oxlint-disable eslint/no-magic-numbers -- the caps, word bounds and engine tables are the backend's, ported verbatim so the two can be diffed */
+import { rules as storyRules } from "../stories/contracts.generated";
 import {
   applyStoryboardLines,
   storyboardRetention
@@ -236,6 +240,7 @@ export interface CleanPayload {
   props: unknown[];
   references: CleanReference[];
   task_types: string[];
+  storyboard_staging: unknown[];
   retention: Record<string, string>;
 }
 
@@ -396,7 +401,10 @@ export const validateShotPayload = (payload: JsonRecord): CleanPayload => {
         key,
         cleanStr(value)
       ])
-    )
+    ),
+    storyboard_staging: Array.isArray(payload.storyboard_staging)
+      ? payload.storyboard_staging
+      : []
   };
 };
 
@@ -1337,6 +1345,7 @@ const FLOAT_KEYS = new Set([
 ]);
 
 export interface PreparedVideoPrompt {
+  verticalRule?: string;
   clean: CleanPayload;
   references: CleanReference[];
   labels: Label[];
@@ -1380,6 +1389,7 @@ export const modelContents = (
   const brief = dialogueBrief(turns, subjectLabelFor(labels));
   if (brief) parts.push(brief);
   if (isSceneOverviewEnabled) parts.push(SCENE_OVERVIEW_BRIEF);
+  if (context.verticalRule) parts.push(context.verticalRule);
   if (hardFailures?.length)
     parts.push(
       "## Your previous answer was rejected. Fix exactly these problems:\n" +
@@ -1466,7 +1476,19 @@ export const prepareVideoPrompt = (
     timing,
     turns
   );
+  const percent = payload.crop_kept_percent;
   return {
+    ...(payload.vertical_crop === true
+      ? {
+          verticalRule:
+            typeof percent === "number" &&
+            Number.isInteger(percent) &&
+            percent > 0 &&
+            percent < 100
+              ? storyRules.verticalCrop.replace("{percent}", String(percent))
+              : storyRules.vertical
+        }
+      : {}),
     clean,
     references: numbered,
     labels,
@@ -1616,7 +1638,14 @@ export const renderVideoPrompt = async (
     labels,
     turns
   );
-  const bound = applyStoryboardLines(boundSections, labels, retention);
+  const staged = applyStoryboardLines(boundSections, labels, retention);
+  const description = staged.detailed_description?.trim() ?? "";
+  const bound = description.includes(NO_TEXT_OVERLAYS)
+    ? staged
+    : {
+        ...staged,
+        detailed_description: `${description} ${NO_TEXT_OVERLAYS}`.trim()
+      };
   warnings.push(...bindWarnings);
 
   const tagFor = new Map(

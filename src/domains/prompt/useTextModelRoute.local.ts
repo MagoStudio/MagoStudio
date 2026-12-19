@@ -7,18 +7,8 @@ import { resolveTextModelRoute } from "../../../desktop/shared/textModelRoute";
 
 export type TextModelRoute = "local" | "cloud";
 
-/**
- * Where the prompt-rewrite buttons run their LLM call: the text-model setting,
- * resolved against whether a Mago cloud account is signed in.
- *
- * `isRoutePending` holds until the setting has been read: guessing a route in
- * the meantime would send a user who chose local to Mago cloud (or the
- * reverse), so callers keep the button disabled instead. If the read fails,
- * the setting's default ("cloud") applies, as it does in the main process.
- *
- * `routeLabel` is shown on the button so the route is visible while the local
- * and cloud paths are being compared.
- */
+/** Keep rewrite actions disabled until the saved choice is known, including
+ * after a settings read fails. Never infer permission to upload references. */
 export const useTextModelRoute = (): {
   route: TextModelRoute;
   routeLabel?: string;
@@ -27,7 +17,7 @@ export const useTextModelRoute = (): {
   // Without the bridge (Storybook, unit tests) there is no setting to wait for;
   // a disabled query would otherwise report pending forever.
   const hasBridge = typeof window !== "undefined" && !!window.mago;
-  const { data, isPending } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: queryKeys.comfySettings.all,
     queryFn: () => window.mago.comfy.get(),
     enabled: hasBridge,
@@ -37,6 +27,7 @@ export const useTextModelRoute = (): {
     provider: data?.textModelProvider ?? "cloud",
     isCloudAccountActive: isCloudAccountActive()
   });
-  if (hasBridge && isPending) return { route, isRoutePending: true };
+  if (hasBridge && (isError || !data?.textModelProvider))
+    return { route, isRoutePending: true };
   return { route, routeLabel: `(${route})`, isRoutePending: false };
 };

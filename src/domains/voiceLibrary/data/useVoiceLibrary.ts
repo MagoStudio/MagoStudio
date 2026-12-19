@@ -12,12 +12,14 @@ export const useVoiceLibrary = ({
   languageCode,
   genderFilterKey,
   ageFilterKey,
-  searchText
+  searchText,
+  isEnabled = true
 }: {
   languageCode: string;
   genderFilterKey: string;
   ageFilterKey: string;
   searchText: string;
+  isEnabled?: boolean;
 }) => {
   const filterParams = toVoiceLibraryFilterParams({
     genderFilterKey,
@@ -27,6 +29,7 @@ export const useVoiceLibrary = ({
   return useQuery({
     queryKey: queryKeys.voiceLibrary.byFilters(languageCode, filterParams),
     queryFn: () => getVoiceLibrary({ languageCode, filterParams }),
+    enabled: isEnabled,
     placeholderData: keepPreviousData,
     staleTime: VOICE_LIBRARY_STALE_TIME_MINUTES * MINUTE
   });

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   evaluateRenderSubmission,
   MODE_RESTRICTION_ERROR_KEY,
-  RenderSubmissionInputs
+  RenderSubmissionInputs,
+  UNPRICED_UPSCALE_ERROR_KEY
 } from "./evaluateRenderSubmission";
 import {
   CROP_MISSING_INPUT_DIMENSIONS_ERROR_KEY,
@@ -77,6 +78,7 @@ const makeInputs = (
   isUnlimitedModeActive: false,
   inputVideoWidth: 1920,
   inputVideoHeight: 1080,
+  inputVideoFps: 24,
   imageDimensions: undefined,
   rangeFrames: [0, 100],
   fullClipRange: [0, 200],
@@ -806,6 +808,70 @@ describe("evaluateRenderSubmission — crop gating", () => {
     );
     expect(result.range.disabledReasonKey).not.toBe(
       MASK_CROP_MISMATCH_ERROR_KEY
+    );
+  });
+});
+
+describe("evaluateRenderSubmission — an upscale never sends at 0 credits", () => {
+  const zeroCreditEstimate = () => ({ impactToShow: 0 });
+  const unpricedModel = (engine: VideoEngine) =>
+    makeModel({
+      name: engine,
+      settingsGroups: [],
+      calcEstimatedRenderTime: zeroCreditEstimate
+    });
+
+  it.each([
+    VideoEngine.topaz_precision,
+    VideoEngine.v2_0_0_esrgan_upscaler,
+    VideoEngine.v1_0_0_upscaler,
+    VideoEngine.V7_0_0
+  ])("blocks both targets of %s when its estimate is 0 credits", (engine) => {
+    const result = evaluateRenderSubmission(
+      makeInputs({ model: unpricedModel(engine), renderSettingsValues: {} })
+    );
+
+    expect(result.range.canSubmit).toBe(false);
+    expect(result.range.disabledReasonKey).toBe(UNPRICED_UPSCALE_ERROR_KEY);
+    expect(result.fullClip.canSubmit).toBe(false);
+    expect(result.fullClip.disabledReasonKey).toBe(UNPRICED_UPSCALE_ERROR_KEY);
+  });
+
+  it("blocks an unpriced upscale even when the credit check is skipped", () => {
+    const result = evaluateRenderSubmission(
+      makeInputs({
+        model: unpricedModel(VideoEngine.topaz_precision),
+        renderSettingsValues: {},
+        skipCreditCheck: true
+      })
+    );
+
+    expect(result.range.canSubmit).toBe(false);
+  });
+
+  it("leaves a 0-credit estimate on a non-upscale model to the existing rules", () => {
+    const result = evaluateRenderSubmission(
+      makeInputs({
+        model: makeModel({ calcEstimatedRenderTime: zeroCreditEstimate })
+      })
+    );
+
+    expect(result.range.canSubmit).toBe(true);
+    expect(result.range.disabledReasonKey).toBeUndefined();
+  });
+
+  it("keeps a validation reason ahead of the unpriced reason", () => {
+    const result = evaluateRenderSubmission(
+      makeInputs({
+        model: unpricedModel(VideoEngine.topaz_precision),
+        renderSettingsValues: { upscale_factor: "4" },
+        inputVideoWidth: 1280,
+        inputVideoHeight: 720
+      })
+    );
+
+    expect(result.range.disabledReasonKey).toBe(
+      "topaz_upscaler.output_past_4k.description"
     );
   });
 });

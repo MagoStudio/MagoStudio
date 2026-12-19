@@ -2,10 +2,11 @@
 
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useShotMaxFrames } from "@domains/shot/useShotMaxFrames";
+import { useSeekShotTimelineToFrame } from "@domains/videoPlayer/useSeekShotTimelineToFrame";
 import { trackingWithProjectId } from "@hooks/tracking/trackingUtils";
 import { currentVideoFrameAtom, isPlayingAtom } from "@store/atoms";
 import { cn } from "@utils";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue } from "jotai";
 import { useEffect, useRef, useState } from "react";
 
 import { useTimelineTrackWidthPx } from "../../hooks/useTimelineTrackWidthPx";
@@ -18,7 +19,8 @@ export const Cursor: React.FC = () => {
   const frameCount = shotMaxFrames + 1;
   const isPlaying = useAtomValue(isPlayingAtom);
   const currentVideoFrame = useAtomValue(currentVideoFrameAtom);
-  const setCurrentVideoFrame = useSetAtom(currentVideoFrameAtom);
+  const { seekShotTimelineToFrame, stopShotTimelinePlayback } =
+    useSeekShotTimelineToFrame();
 
   const containerRef = useRef<HTMLInputElement>(null);
 
@@ -32,7 +34,7 @@ export const Cursor: React.FC = () => {
 
       const containerRect = containerRef.current.getBoundingClientRect();
       const fraction = (e.clientX - containerRect.left) / containerRect.width;
-      setCurrentVideoFrame(
+      seekShotTimelineToFrame(
         Math.max(0, Math.min(shotMaxFrames, Math.round(fraction * frameCount)))
       );
     };
@@ -46,11 +48,12 @@ export const Cursor: React.FC = () => {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
     };
-  }, [isDragging, frameCount, setCurrentVideoFrame, shotMaxFrames]);
+  }, [isDragging, frameCount, seekShotTimelineToFrame, shotMaxFrames]);
 
   const handleMouseDown = (event: React.MouseEvent) => {
     event.stopPropagation();
     event.preventDefault();
+    stopShotTimelinePlayback();
     setIsDragging(true);
 
     trackingWithProjectId.timelineActions.playhead(
@@ -79,7 +82,7 @@ export const Cursor: React.FC = () => {
         <div
           className="relative h-0 w-0"
           style={{
-            cursor: isDragging || isPlaying ? "auto" : "ew-resize"
+            cursor: isDragging ? "auto" : "ew-resize"
           }}
         >
           <div

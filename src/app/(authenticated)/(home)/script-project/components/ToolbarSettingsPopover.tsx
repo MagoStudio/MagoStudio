@@ -7,14 +7,18 @@ interface Props {
   ariaLabel: string;
   testId: string;
   children: React.ReactNode;
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
 }
 
 export const ToolbarSettingsPopover: React.FC<Props> = ({
   ariaLabel,
   testId,
-  children
+  children,
+  isOpen,
+  onOpenChange
 }) => (
-  <DialogTrigger>
+  <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
     <IconActionButton
       aria-label={ariaLabel}
       size="sm"

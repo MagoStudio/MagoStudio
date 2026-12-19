@@ -25,6 +25,7 @@ type VoiceDesignPanelPrototypeViewState = Omit<
   | "onEnhanceSelectedChange"
   | "onGenerateVoices"
   | "onPlayPreview"
+  | "onStopPreview"
   | "onChooseVoice"
 >;
 
@@ -100,7 +101,8 @@ const EMPTY_PANEL_VIEW_STATE: VoiceDesignPanelPrototypeViewState = {
   versions: [],
   isPinnedPreviewSelectedForCharacter: false,
   isChooseVoiceRequestPending: false,
-  choosingGeneratedVoiceId: null
+  choosingGeneratedVoiceId: null,
+  playingGeneratedVoiceId: null
 };
 
 const readyFirstVersion = buildPrototypeVersion({

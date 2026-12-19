@@ -1,13 +1,13 @@
 import { ProjectState } from "@schemas/scriptProject";
 
-import { DEFAULT_SHEET_RENDER_MODEL, SheetRenderModel } from "../constants";
+import { SheetRenderModel } from "../constants";
 
 import { estimateSheetImageCredits } from "./estimateSheetImageCredits";
 import { readStoredSheetRenderModel } from "./isSheetRenderModel";
 import { readOutputSize } from "./readOutputSize";
 
 const readSheetRenderModel = (value: unknown): SheetRenderModel =>
-  readStoredSheetRenderModel(value) ?? DEFAULT_SHEET_RENDER_MODEL;
+  readStoredSheetRenderModel(value) ?? "gpt_image_2_6_t2i";
 
 export const estimateRenderedImageCredits = (
   projectState: ProjectState | undefined

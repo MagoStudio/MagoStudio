@@ -16,6 +16,7 @@ import { VoiceDesignPreview, VoiceDesignVersion } from "@schemas/voiceLibrary";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { usePlayingVoicePreviewKey } from "./hooks/usePlayingVoicePreviewKey";
 import { findVoiceDesignDescriptionLengthProblem } from "./utils/findVoiceDesignDescriptionLengthProblem";
 import { VoiceDesignPanelView } from "./VoiceDesignPanelView";
 
@@ -42,7 +43,12 @@ export const VoiceDesignPanel = ({
 }: VoiceDesignPanelProps) => {
   const { t } = useTranslation();
   const previewAudioRef = useRef<HTMLAudioElement>(null);
-  const { playVoicePreview } = usePlayVoicePreview();
+  const { playVoicePreview, stopVoicePreview } = usePlayVoicePreview();
+  const {
+    playingVoicePreviewKey: playingGeneratedVoiceId,
+    trackVoicePreviewPlayback,
+    clearPlayingVoicePreviewKey
+  } = usePlayingVoicePreviewKey();
   const [generatedVoiceAssetId, setGeneratedVoiceAssetId] = useState<
     string | null
   >(null);
@@ -134,10 +140,18 @@ export const VoiceDesignPanel = ({
   const playPreview = (preview: VoiceDesignPreview) => {
     const previewAudio = previewAudioRef.current;
     if (!previewAudio) return;
-    void playVoicePreview(previewAudio, {
-      voiceId: preview.generated_voice_id,
-      providerPreviewUrl: preview.url
-    });
+    void trackVoicePreviewPlayback(preview.generated_voice_id, () =>
+      playVoicePreview(previewAudio, {
+        voiceId: preview.generated_voice_id,
+        providerPreviewUrl: preview.url
+      })
+    );
+  };
+
+  const stopPreview = () => {
+    const previewAudio = previewAudioRef.current;
+    if (previewAudio) stopVoicePreview(previewAudio);
+    clearPlayingVoicePreviewKey();
   };
 
   const chooseVoice = (
@@ -179,10 +193,17 @@ export const VoiceDesignPanel = ({
         onDescriptionChange={setEditedDescription}
         onEnhanceSelectedChange={setIsEnhanceSelected}
         onGenerateVoices={generateVoices}
+        playingGeneratedVoiceId={playingGeneratedVoiceId}
         onPlayPreview={playPreview}
+        onStopPreview={stopPreview}
         onChooseVoice={chooseVoice}
       />
-      <audio ref={previewAudioRef} preload="none" />
+      <audio
+        ref={previewAudioRef}
+        preload="none"
+        onEnded={clearPlayingVoicePreviewKey}
+        onError={clearPlayingVoicePreviewKey}
+      />
     </>
   );
 };

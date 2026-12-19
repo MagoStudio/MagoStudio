@@ -27,6 +27,8 @@ export const ROUTES = {
   PROJECTS_BY_TYPE: "/projects/",
   GENERATE_VIDEO: "/generate-video/",
   GENERATE_VIDEO_PROJECTS: "/generate-video/projects/",
+  SOCIAL_MEDIA_CREATOR: "/social-media-creator/",
+  SOCIAL_MEDIA_CREATOR_PROJECTS: "/social-media-creator/projects/",
   PLAN: "/plan/",
   ONBOARDING: "/onboarding/"
 };

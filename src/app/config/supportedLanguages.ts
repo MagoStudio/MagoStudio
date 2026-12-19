@@ -1,7 +1,6 @@
 export const SUPPORTED_LANGUAGES = [
   { code: "en", nativeName: "English" },
-  { code: "sv", nativeName: "Svenska" },
-  { code: "ru", nativeName: "Русский" }
+  { code: "sv", nativeName: "Svenska" }
 ] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]["code"];

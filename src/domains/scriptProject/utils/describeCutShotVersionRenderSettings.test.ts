@@ -13,8 +13,21 @@ describe("describeCutShotVersionRenderSettings", () => {
       })
     ).toEqual({
       engineLabelKey: "script_project.shot_render_engine_seedance_2_5.label",
-      qualityLabel: "720p"
+      qualityLabel: "720p",
+      isScenePreview: false
     });
+  });
+
+  it("recognises a version rendered as a free scene preview", () => {
+    expect(
+      describeCutShotVersionRenderSettings({
+        render_spec: {
+          settings: { engine: "v9.1.0" },
+          output_size: [854, 480],
+          preview: true
+        }
+      })
+    ).toMatchObject({ isScenePreview: true, qualityLabel: "480p" });
   });
 
   it.each([
@@ -54,7 +67,8 @@ describe("describeCutShotVersionRenderSettings", () => {
     expect(describeCutShotVersionRenderSettings({ render_spec: null })).toEqual(
       {
         engineLabelKey: undefined,
-        qualityLabel: undefined
+        qualityLabel: undefined,
+        isScenePreview: false
       }
     );
   });

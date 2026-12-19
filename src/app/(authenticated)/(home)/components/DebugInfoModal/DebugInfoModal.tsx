@@ -47,7 +47,8 @@ export function DebugInfoModal() {
     forceNonTeamMemberOverride,
     mockOnboardingIncompleteOverride,
     forceOnboardingCompleteOverride,
-    forceOnboardingEnabledOverride
+    forceOnboardingEnabledOverride,
+    mockZeroCreditsOverride
   } = useSubscriptionOverride();
   const { copyToClipboard } = useCopyToClipboard();
 
@@ -76,7 +77,8 @@ export function DebugInfoModal() {
           forceNonTeamMemberOverride,
           mockOnboardingIncompleteOverride,
           forceOnboardingCompleteOverride,
-          forceOnboardingEnabledOverride
+          forceOnboardingEnabledOverride,
+          mockZeroCreditsOverride
         })
       );
     }

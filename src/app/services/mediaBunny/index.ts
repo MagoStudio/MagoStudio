@@ -11,4 +11,3 @@ export { extractFrameFromVideo, generateFilmstrip } from "./frameExtraction";
 export { composeSbsVideo } from "./composeSbsVideo";
 export { composeInfoRichVideo } from "./composeInfoRichVideo";
 export { getFps } from "./videoUtils";
-export { joinVideosIntoOne, NotJoinableVideosError } from "./joinVideosIntoOne";
