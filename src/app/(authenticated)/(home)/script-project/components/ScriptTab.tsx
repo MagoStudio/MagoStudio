@@ -10,6 +10,7 @@ import { useProjectScriptVersions } from "@domains/scriptProject/useProjectScrip
 import { useScriptChat } from "@domains/scriptProject/useScriptChat";
 import { useScriptTextAccess } from "@domains/scriptProject/useScriptTextAccess";
 import { resolveScriptRunStatusLabelKey } from "@domains/scriptProject/utils/resolveScriptRunStatusLabelKey";
+import { isCloudAccountActive } from "@platform/cloudAccount";
 import { ToolName } from "@schemas/plan";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -95,7 +96,10 @@ export const ScriptTab: React.FC<Props> = ({
   const isCastingInFlight = isCastingScript || isRunActive;
   /** Once sent, a script stays locked for good — casting settling never unlocks it again.
    * This is the one value every control on the tab reads. */
-  const isScriptLockedAfterSending = isScriptSent || isCastingInFlight;
+  const isOfflineCloudProject =
+    project?.origin === "cloud" && !isCloudAccountActive();
+  const isScriptLockedAfterSending =
+    isScriptSent || isCastingInFlight || isOfflineCloudProject;
   const canRunPipeline =
     agentScriptDraft.trim().length > 0 && !isScriptLockedAfterSending;
 

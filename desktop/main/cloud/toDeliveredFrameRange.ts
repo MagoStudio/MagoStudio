@@ -1,3 +1,5 @@
+import { shotFrameCount } from "../../shared/shotFrameCount";
+
 const isFrameRange = (value: unknown): value is [number, number] =>
   Array.isArray(value) &&
   value.length === 2 &&
@@ -5,9 +7,18 @@ const isFrameRange = (value: unknown): value is [number, number] =>
 
 export const toDeliveredFrameRange = (
   registeredFrameRange: unknown,
-  deliveredFrameCount: number
+  deliveredFrameCount: number,
+  rates?: { shotFps: unknown; outputFpsMilli: number | null }
 ): [number, number] | null => {
   if (!isFrameRange(registeredFrameRange)) return null;
   const [firstFrame] = registeredFrameRange;
-  return [firstFrame, firstFrame + deliveredFrameCount - 1];
+  const frames =
+    rates?.outputFpsMilli && typeof rates.shotFps === "number"
+      ? shotFrameCount({
+          frameCount: deliveredFrameCount,
+          shotFps: rates.shotFps,
+          outputFps: rates.outputFpsMilli / 1000
+        })
+      : deliveredFrameCount;
+  return [firstFrame, firstFrame + frames - 1];
 };

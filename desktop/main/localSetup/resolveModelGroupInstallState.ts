@@ -5,11 +5,13 @@ import type { ModelGroupItem } from "./listModelGroupItems";
 export const resolveModelGroupInstallState = ({
   items,
   recordedItemSha256s,
+  wasInstalledBefore = recordedItemSha256s !== undefined,
   verifiedHashes,
   presentItems
 }: {
   items: ModelGroupItem[];
   recordedItemSha256s: string[] | undefined;
+  wasInstalledBefore?: boolean;
   verifiedHashes?: ReadonlyMap<ModelGroupItem, string | null>;
   presentItems: Set<ModelGroupItem>;
 }): {
@@ -34,7 +36,8 @@ export const resolveModelGroupInstallState = ({
     (item) => item.kind === "model-file" && presentItems.has(item)
   );
   return {
-    state: recorded || hasAnyModelFileOnDisk ? "partial" : "not-installed",
+    state:
+      wasInstalledBefore || hasAnyModelFileOnDisk ? "partial" : "not-installed",
     missingItems,
     shouldRecordAsInstalled: false
   };

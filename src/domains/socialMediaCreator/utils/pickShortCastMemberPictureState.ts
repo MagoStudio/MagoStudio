@@ -10,10 +10,12 @@ export type ShortCastMemberPictureState =
 
 export const pickShortCastMemberPictureState = ({
   castMember,
-  isPictureFromFirstCast
+  isPictureFromFirstCast,
+  isShortRunInProgress
 }: {
   castMember: ShortCastMember;
   isPictureFromFirstCast: boolean;
+  isShortRunInProgress: boolean;
 }): ShortCastMemberPictureState => {
   const hasPicture = castMember.url !== null;
   const isOldPictureBeingRedrawnAfterChange =
@@ -24,5 +26,5 @@ export const pickShortCastMemberPictureState = ({
   if (hasPicture) return "drawn";
   if (castMember.status === "rendering") return "beingDrawn";
   if (castMember.status === "failed") return "failed";
-  return "waiting";
+  return isShortRunInProgress ? "beingDrawn" : "waiting";
 };

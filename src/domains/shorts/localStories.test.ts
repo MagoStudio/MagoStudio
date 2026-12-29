@@ -154,7 +154,16 @@ describe("local Stories", () => {
       for (const code of LOCAL_STORY_FEEDBACK_CODES) {
         const key = "social_media_creator.localFeedback." + code;
         expect(i18n.getResource(language, "translation", key)).toBeTruthy();
-        expect(translate(key, { scene: 3, token: "fox" })).not.toContain("{{");
+        expect(
+          translate(key, {
+            scene: 3,
+            token: "fox",
+            styleImageCount: 5,
+            styleImagesPerPicture: 3,
+            picks: "- Fox: 1, 2, 3",
+            unusedImages: "4, 5"
+          })
+        ).not.toContain("{{");
       }
       expect(
         translate("social_media_creator.localFeedback.locked", { scene: 3 })
@@ -673,6 +682,90 @@ describe("local Stories", () => {
     }
   );
 
+  it("draws each picture from the three style images that fit it and says which", async () => {
+    const { service, scripts, complete, wait, project } = fixture();
+    const styleImageIds = ["s1", "s2", "s3", "s4", "s5"];
+    await service.request({
+      ...start,
+      mode: "auto",
+      assetIds: styleImageIds
+    });
+    await wait("done");
+    scripts.update.mockClear();
+    const story = project.settings.local_story as {
+      status: string;
+      stage: string;
+      images: Record<string, unknown>[];
+    };
+    Object.assign(story, {
+      status: "paused",
+      stage: "images",
+      stop: undefined
+    });
+    story.images = story.images.map((entry) => ({
+      ...entry,
+      job: "style",
+      applied: false
+    }));
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        picks: [
+          { token: "cat", asset_ids: ["s5", "s2", "unknown", "s2", "s4", "s1"] }
+        ]
+      })
+    );
+    await service.request({ action: "retry", projectId: "local" });
+    await wait("done");
+
+    expect(scripts.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: "edit-sheet",
+        payload: expect.objectContaining({
+          token: "cat",
+          reference_asset_ids: ["s5", "s2", "s4"]
+        })
+      })
+    );
+    const messages = ShortChatMessagesSchema.parse(
+      await service.request({ action: "chat", projectId: "local" })
+    );
+    expect(messages.map((entry) => entry.local_feedback)).toContainEqual({
+      code: "stylePicksWithUnused",
+      styleImageCount: 5,
+      styleImagesPerPicture: 3,
+      picks: "- Cat: 5, 2, 4",
+      unusedImages: "1, 3"
+    });
+  });
+
+  it("reads the last 40 chat messages when it answers", async () => {
+    const { service, complete, send, wait, project } = fixture();
+    await service.request({ ...start, assetIds: [] });
+    await wait("awaiting_go_ahead");
+    const story = project.settings.local_story as { messages: object[] };
+    story.messages = Array.from({ length: 50 }, (_, index) => ({
+      id: `earlier-${index}`,
+      role: "user",
+      content: `earlier message ${index};`,
+      status: "COMPLETED",
+      attachments: []
+    }));
+    complete.mockResolvedValueOnce(
+      calls({ name: "reply", args: { text: "Yes" } })
+    );
+    complete.mockClear();
+    await send("Is it ready?");
+    await wait("awaiting_go_ahead");
+    const prompt = String(complete.mock.calls[0]?.[0]);
+    expect(prompt).toContain("earlier message 10;");
+    expect(prompt).not.toContain("earlier message 9;");
+  });
+
+  it("never promises an Add subtitles button that the desktop does not have", () => {
+    expect(localStoryPrompts.chat).toContain("in a video editor");
+    expect(localStoryPrompts.chat).not.toContain("Add subtitles");
+  });
+
   it("skips the summary for pasted scripts, extracts essentials and retains the picture gate", async () => {
     const { service, wait, complete, scripts, read } = fixture();
     complete.mockResolvedValueOnce(
@@ -859,7 +952,7 @@ describe("local Stories", () => {
       scenes: [{ status: "waiting" }]
     });
     const prompt = complete.mock.calls.at(-1)?.[0];
-    expect(prompt).toContain("strip the caption part");
+    expect(prompt).toMatch(/strip the\s+caption part/);
     expect(prompt).toContain("Redraw free pictures immediately");
     expect(prompt).toContain("beforeVideoApproval");
     await send("Also give her a hat.");

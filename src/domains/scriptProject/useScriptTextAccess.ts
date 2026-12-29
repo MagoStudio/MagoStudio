@@ -37,8 +37,6 @@ export const useScriptTextAccess = () => {
         }) === "cloud"
       )
         return true;
-      // The bridge probes the configured Q3/Q5 model and its required nodes.
-      // Overall setup readiness also includes render models we don't need here.
       const status = await window.mago.comfy.scriptSetupStatus({
         forceRefresh: true
       });
@@ -46,6 +44,7 @@ export const useScriptTextAccess = () => {
         (group) => group.id === "script-text"
       );
       if (
+        !status.isComfyVersionTooOld &&
         textSetup?.requirements.length &&
         textSetup.requirements.every((item) => item.status === "installed")
       )

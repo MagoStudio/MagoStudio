@@ -38,6 +38,7 @@ describe("filterToShotEditableSettingsGroups", () => {
       buildGroup([
         { key: "source_image_slot", ui: "FileUploaderWithStylizeButton" },
         { key: "image_ids", ui: "MultiImageUploader" },
+        { key: "image_ids", ui: "MultiImageUploaderWithModifyFrameButton" },
         { key: "reference_image_id", ui: "TwoAngleImageUploader" },
         { key: "image_id", ui: "SingleImageUploader" },
         { key: "input_mask", ui: "AppliedMaskTile" },

@@ -8,7 +8,7 @@ import { useSheetImageNewTags } from "./useSheetImageNewTags";
 const signedInUser = vi.hoisted(() => ({
   current: { id: "user" } as { id: string } | undefined
 }));
-vi.mock("@clerk/react", () => ({
+vi.mock("@platform/identity", () => ({
   useUser: () => ({ user: signedInUser.current })
 }));
 

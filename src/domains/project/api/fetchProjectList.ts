@@ -1,7 +1,9 @@
+import { toDesktopCloudStorageUrl } from "@domains/asset/utils/toDesktopCloudStorageUrl";
 import { type ProjectType, ProjectTypeSchema } from "@schemas/scriptProject";
 import { z } from "zod";
 
 import { backendApiClient } from "@/lib/backend-api-client";
+import { isCloudAccountActive } from "@/platform/cloudAccount";
 import { getLocalDesktopApi, isLocalApp } from "@/platform/localDesktop";
 import {
   type PaginatedResponse,
@@ -67,7 +69,29 @@ export const fetchProjectList = async ({
       );
     });
   const offset = (page - 1) * perPage;
-  const pageItems = items.slice(offset, offset + perPage);
+  const localPreview =
+    /^mago-media:\/\/(?:asset|thumbnail|script-project|script-project-thumbnail)\//;
+  const pageItems = items.slice(offset, offset + perPage).map((item) => {
+    if (isCloudAccountActive())
+      return {
+        ...item,
+        preview_url:
+          item.preview_url && toDesktopCloudStorageUrl(item.preview_url),
+        sheet_preview_urls: item.sheet_preview_urls?.map(
+          (url) => url && toDesktopCloudStorageUrl(url)
+        )
+      };
+    return {
+      ...item,
+      preview_url:
+        item.preview_url && localPreview.test(item.preview_url)
+          ? item.preview_url
+          : null,
+      sheet_preview_urls: item.sheet_preview_urls?.filter(
+        (url) => url && localPreview.test(url)
+      )
+    };
+  });
   return projectListResponseSchema.parse({
     items: pageItems,
     pagination: {

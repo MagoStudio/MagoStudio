@@ -1,4 +1,3 @@
-import { Input } from "@components/Input";
 import { MainButton } from "@components/MainButton";
 import { Text } from "@components/Text";
 import { useTranslation } from "react-i18next";
@@ -10,6 +9,7 @@ import type {
   ModelSettingsSnapshot
 } from "../../../../../../../desktop/shared/modelSettings";
 
+import { GgufLoadSettings } from "./GgufLoadSettings";
 import { ModelFileCheckStatus } from "./ModelFileCheckStatus";
 import { ModelOperationDetailsButton } from "./ModelOperationDetailsButton";
 import { ModelOperationStatus } from "./ModelOperationStatus";
@@ -17,20 +17,6 @@ import { ModelSettingsField } from "./ModelSettingsField";
 import type { ModelSettingsOperation } from "./modelSettingsOperation";
 import { ModelSettingsSelect } from "./ModelSettingsSelect";
 
-const CONTEXT_OPTIONS = Object.values({
-  small: 4096,
-  medium: 8192,
-  large: 16384,
-  standard: 32768,
-  extended: 65536
-});
-const BATCH_OPTIONS = Object.values({
-  small: 128,
-  medium: 256,
-  standard: 512,
-  large: 1024
-});
-const DEFAULT_CONTEXT = 32768;
 type Props = {
   definition: LocalModelDefinition;
   snapshot: ModelSettingsSnapshot;
@@ -62,207 +48,104 @@ export const ModelLoadEditor = ({
   onLoad
 }: Props) => {
   const { t } = useTranslation();
-  const text = preferences.text;
+  const usesLlama = snapshot.components[0]?.loader === "SimpleQwenVLggufV2";
   const canProbe = snapshot.available && !!snapshot.python;
   return (
     <div className="flex flex-col gap-3">
       {!canProbe && (
         <Text variant="xs">{t("modelSettings.remoteProbeHint")}</Text>
       )}
+      {usesLlama && (
+        <Text
+          variant="xs"
+          color={
+            snapshot.isLlamaCppPackageInstalled === false
+              ? "glyph-warning"
+              : "glyph-secondary"
+          }
+        >
+          {t(
+            snapshot.isLlamaCppPackageInstalled === false
+              ? "modelSettings.llamaMissing"
+              : "modelSettings.llamaRequired"
+          )}
+        </Text>
+      )}
       <details className="border-t border-element-primary py-2">
         <summary className="cursor-pointer text-sm font-bold">
           {t("modelSettings.loadHeading")}
         </summary>
         <div className="flex flex-col gap-3 pt-3">
-          {definition.runtime === "llama" ? (
-            <>
-              <ModelSettingsField label={t("modelSettings.loadMode")}>
-                <ModelSettingsSelect
-                  aria-label={t("modelSettings.loadMode")}
-                  value={text.mode}
-                  disabled={busy}
-                  onChange={(event) =>
-                    onChange({
-                      ...preferences,
-                      text: {
-                        ...text,
-                        mode: event.target.value as typeof text.mode
-                      }
-                    })
-                  }
-                >
-                  {(["auto", "custom", "all", "cpu"] as const).map((mode) => (
-                    <option key={mode} value={mode}>
-                      {t(`modelSettings.modes.${mode}`)}
-                    </option>
-                  ))}
-                </ModelSettingsSelect>
-              </ModelSettingsField>
-              {text.mode === "custom" && (
-                <ModelSettingsField label={t("modelSettings.gpuLayers")}>
-                  <Input
-                    type="number"
-                    aria-label={t("modelSettings.gpuLayers")}
-                    min={0}
-                    max={1000}
-                    disabled={busy}
-                    value={text.gpuLayers}
-                    onChange={(event) =>
-                      onChange({
-                        ...preferences,
-                        text: { ...text, gpuLayers: Number(event.target.value) }
-                      })
-                    }
-                  />
-                </ModelSettingsField>
-              )}
-              <div className="grid grid-cols-2 gap-3">
-                <ModelSettingsField label={t("modelSettings.context")}>
-                  <ModelSettingsSelect
-                    aria-label={t("modelSettings.context")}
-                    value={text.context}
-                    disabled={busy}
-                    onChange={(event) =>
-                      onChange({
-                        ...preferences,
-                        text: { ...text, context: Number(event.target.value) }
-                      })
-                    }
-                  >
-                    {CONTEXT_OPTIONS.map((value) => (
-                      <option key={value} value={value}>
-                        {value.toLocaleString()}
-                      </option>
-                    ))}
-                  </ModelSettingsSelect>
-                </ModelSettingsField>
-                <ModelSettingsField label={t("modelSettings.batch")}>
-                  <ModelSettingsSelect
-                    aria-label={t("modelSettings.batch")}
-                    value={text.batch}
-                    disabled={busy}
-                    onChange={(event) =>
-                      onChange({
-                        ...preferences,
-                        text: { ...text, batch: Number(event.target.value) }
-                      })
-                    }
-                  >
-                    {BATCH_OPTIONS.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </ModelSettingsSelect>
-                </ModelSettingsField>
-              </div>
-              {text.context < DEFAULT_CONTEXT && (
-                <Text variant="xs" color="glyph-warning">
-                  {t("modelSettings.contextWarning")}
-                </Text>
-              )}
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={text.offloadCache && text.mode !== "cpu"}
-                  disabled={busy || text.mode === "cpu"}
-                  onChange={(event) =>
-                    onChange({
-                      ...preferences,
-                      text: { ...text, offloadCache: event.target.checked }
-                    })
-                  }
-                />
-                <Text component="span" variant="xs" color="glyph-secondary">
-                  {t("modelSettings.cacheOffload")}
-                </Text>
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={text.memoryMap}
-                  disabled={busy}
-                  onChange={(event) =>
-                    onChange({
-                      ...preferences,
-                      text: { ...text, memoryMap: event.target.checked }
-                    })
-                  }
-                />
-                <Text component="span" variant="xs" color="glyph-secondary">
-                  {t("modelSettings.memoryMap")}
-                </Text>
-              </label>
-              <Text variant="2xs" color="glyph-tertiary">
-                {t("modelSettings.textRuntimeHint")}
-              </Text>
-            </>
+          <ModelSettingsField
+            label={t("modelSettings.memoryPolicy")}
+            hint={t("modelSettings.serverPolicyHint")}
+          >
+            <ModelSettingsSelect
+              aria-label={t("modelSettings.memoryPolicy")}
+              value={memoryPolicy}
+              disabled={busy || !snapshot.managed}
+              onChange={(event) =>
+                onMemoryPolicy(event.target.value as typeof memoryPolicy)
+              }
+            >
+              <option value="auto">{t("modelSettings.automatic")}</option>
+              <option value="low-vram">{t("modelSettings.lowVram")}</option>
+            </ModelSettingsSelect>
+          </ModelSettingsField>
+          {memoryPolicy === "low-vram" && (
+            <Text variant="xs" color="glyph-warning">
+              {t("modelSettings.restartRequired")}
+            </Text>
+          )}
+          {usesLlama ? (
+            <GgufLoadSettings
+              preferences={preferences}
+              busy={busy}
+              onChange={onChange}
+            />
           ) : (
-            <>
-              <ModelSettingsField
-                label={t("modelSettings.memoryPolicy")}
-                hint={t("modelSettings.serverPolicyHint")}
+            <ModelSettingsField label={t("modelSettings.encoderDevice")}>
+              <ModelSettingsSelect
+                aria-label={t("modelSettings.encoderDevice")}
+                value={preferences.encoderDevice}
+                disabled={busy}
+                onChange={(event) =>
+                  onChange({
+                    ...preferences,
+                    encoderDevice: event.target
+                      .value as typeof preferences.encoderDevice
+                  })
+                }
               >
-                <ModelSettingsSelect
-                  aria-label={t("modelSettings.memoryPolicy")}
-                  value={memoryPolicy}
-                  disabled={busy || !snapshot.managed}
-                  onChange={(event) =>
-                    onMemoryPolicy(event.target.value as typeof memoryPolicy)
-                  }
+                <option value="default">
+                  {t("modelSettings.workflowDefault")}
+                </option>
+                <option
+                  value="cpu"
+                  disabled={!snapshot.capabilities.encoderCpu}
                 >
-                  <option value="auto">{t("modelSettings.automatic")}</option>
-                  <option value="low-vram">{t("modelSettings.lowVram")}</option>
-                </ModelSettingsSelect>
-              </ModelSettingsField>
-              {memoryPolicy === "low-vram" && (
-                <Text variant="xs" color="glyph-warning">
-                  {t("modelSettings.restartRequired")}
-                </Text>
-              )}
-              <ModelSettingsField label={t("modelSettings.encoderDevice")}>
-                <ModelSettingsSelect
-                  aria-label={t("modelSettings.encoderDevice")}
-                  value={preferences.encoderDevice}
-                  disabled={busy}
-                  onChange={(event) =>
-                    onChange({
-                      ...preferences,
-                      encoderDevice: event.target
-                        .value as typeof preferences.encoderDevice
-                    })
-                  }
-                >
-                  <option value="default">
-                    {t("modelSettings.workflowDefault")}
-                  </option>
-                  <option
-                    value="cpu"
-                    disabled={!snapshot.capabilities.encoderCpu}
-                  >
-                    {t("modelSettings.modes.cpu")}
-                  </option>
-                </ModelSettingsSelect>
-              </ModelSettingsField>
-              {definition.supportsTiledDecode && (
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={preferences.tiledDecode}
-                    disabled={busy || !snapshot.capabilities.tiledDecode}
-                    onChange={(event) =>
-                      onChange({
-                        ...preferences,
-                        tiledDecode: event.target.checked
-                      })
-                    }
-                  />
-                  <Text component="span" variant="xs" color="glyph-secondary">
-                    {t("modelSettings.tiledDecode")}
-                  </Text>
-                </label>
-              )}
-            </>
+                  {t("modelSettings.modes.cpu")}
+                </option>
+              </ModelSettingsSelect>
+            </ModelSettingsField>
+          )}
+          {definition.supportsTiledDecode && (
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={preferences.tiledDecode}
+                disabled={busy || !snapshot.capabilities.tiledDecode}
+                onChange={(event) =>
+                  onChange({
+                    ...preferences,
+                    tiledDecode: event.target.checked
+                  })
+                }
+              />
+              <Text component="span" variant="xs" color="glyph-secondary">
+                {t("modelSettings.tiledDecode")}
+              </Text>
+            </label>
           )}
           <MainButton size="sm" isDisabled={busy} onPress={onSave}>
             {t("modelSettings.saveLoad")}
@@ -271,10 +154,9 @@ export const ModelLoadEditor = ({
       </details>
       <details
         open={
-          snapshot.isLlamaCppPackageInstalled === false ||
-          (operation?.slot === "runtime" &&
-            operation.outcome !== "running" &&
-            operation.outcome.some((result) => result.status === "error"))
+          operation?.slot === "runtime" &&
+          operation.outcome !== "running" &&
+          operation.outcome.some((result) => result.status === "error")
         }
         className="border-t border-element-primary py-2"
       >

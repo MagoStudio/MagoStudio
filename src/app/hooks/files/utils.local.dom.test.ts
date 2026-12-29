@@ -1,11 +1,12 @@
 import { IMAGE_SEQUENCE_EXPORT } from "@models/video/types";
 import { AssetStatus } from "@schemas/asset";
 import { Layer } from "@schemas/layer";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   areFramesDownloadable,
   areVideoAndFramesDownloadable,
+  downloadFile,
   isEXRDownloadable
 } from "./utils";
 
@@ -48,6 +49,44 @@ const setAccountMode = (mode: "cloud" | "offline") => {
 
 afterEach(() => {
   Reflect.deleteProperty(window, "mago");
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it("does not count the fallback link for an expired URL as a downloaded file", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(new Response(null, { status: 403 }))
+  );
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  expect(
+    await downloadFile("https://cdn.example/expired.mp4", "story.mp4")
+  ).toBe(false);
+  expect(click).toHaveBeenCalledOnce();
+  expect(error).toHaveBeenCalledOnce();
+});
+
+it("reports success when the browser receives a downloaded blob", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("video")));
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = () => "blob:story";
+      static revokeObjectURL = vi.fn();
+    }
+  );
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => {});
+
+  expect(await downloadFile("https://cdn.example/story.mp4", "story.mp4")).toBe(
+    true
+  );
+  expect(click).toHaveBeenCalledOnce();
 });
 
 describe("frame and EXR downloads in Mago Studio", () => {

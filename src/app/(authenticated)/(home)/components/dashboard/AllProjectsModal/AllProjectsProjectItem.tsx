@@ -1,3 +1,4 @@
+import { CloudProjectIcon } from "@app/components/CloudProjectIcon";
 import { Icon } from "@components/Icon";
 import { IconActionButton } from "@components/IconActionButton";
 import { InlineEditableText } from "@components/InlineEditableText";
@@ -21,6 +22,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { isLocalApp } from "@/platform/localDesktop";
+
 import { pruneDescendantsFromSelection } from "../ProjectModal/utils/pruneDescendantsFromSelection";
 import { ProjectPreviewImage } from "../ProjectPreviewImage";
 import { TreeRowDragPreview } from "../shared/TreeRowDragPreview";
@@ -34,7 +37,7 @@ const BASE_INDENT_PX = 8;
 interface Props {
   project: FolderOrProject;
   allItems: FolderOrProject[];
-  allProjects: Pick<Project, "id" | "type">[] | undefined;
+  allProjects: Pick<Project, "id" | "type" | "origin">[] | undefined;
   previewUrlById: Record<string, string | undefined>;
   depth: number;
   previewUrl?: string;
@@ -62,6 +65,9 @@ export const AllProjectsProjectItem: React.FC<Props> = ({
   const clickTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   const isActive = selectedProjectId === project.id;
+  const isCloudProjectInDesktopApp =
+    isLocalApp &&
+    allProjects?.find(({ id }) => id === project.id)?.origin === "cloud";
   const selected = isSelected(project.id);
   const indentPx = depth * INDENT_PX_PER_LEVEL + BASE_INDENT_PX;
 
@@ -193,6 +199,10 @@ export const AllProjectsProjectItem: React.FC<Props> = ({
               />
             )}
           </div>
+
+          {isCloudProjectInDesktopApp && (
+            <CloudProjectIcon className="size-4" />
+          )}
 
           <InlineEditableText
             value={project.name}

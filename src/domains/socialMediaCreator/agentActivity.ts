@@ -4,9 +4,10 @@ export type AgentActivity =
   | "writingScript"
   | "castingScript"
   | "workingOutPrice"
-  | "connectingAssetsToScenes"
   | "creatingMoodBoard"
   | "creatingAssets"
+  | "preparingScenes"
+  | "generatingNewAssets"
   | "generatingVideo"
   | "combiningScenes"
   | "upscalingVideo";

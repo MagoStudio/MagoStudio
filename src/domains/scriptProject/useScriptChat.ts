@@ -6,6 +6,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { isCloudAccountActive } from "@/platform/cloudAccount";
+
 import { useGetScriptChatMessages } from "./data/useGetScriptChatMessages";
 import { usePostScriptChatMessage } from "./data/usePostScriptChatMessage";
 import { useReportScriptProjectFailure } from "./useReportScriptProjectFailure";
@@ -46,6 +48,7 @@ export const useScriptChat = ({
   const { project, saveProjectSettingsPatch } =
     useSaveProjectSettingsPatch(projectId);
   const hasProjectLoaded = project !== undefined;
+  const canUseChat = isCloudAccountActive() || project?.origin === "local";
   const reportScriptProjectFailure = useReportScriptProjectFailure();
 
   const [showInsufficientBalanceNotice, setShowInsufficientBalanceNotice] =
@@ -56,7 +59,7 @@ export const useScriptChat = ({
     isError: hasScriptChatMessagesError,
     error: scriptChatMessagesError,
     refetch: refetchScriptChatMessages
-  } = useGetScriptChatMessages(projectId);
+  } = useGetScriptChatMessages(canUseChat ? projectId : null);
   const rows = chatMessagesResponse?.messages ?? [];
   const isReplyPending =
     !hasScriptChatMessagesError && (chatMessagesResponse?.pending ?? false);
@@ -154,7 +157,7 @@ export const useScriptChat = ({
 
   const sendMessage = async (userInput: string, currentScript?: string) => {
     const trimmedUserInput = userInput.trim();
-    if (!trimmedUserInput || isWaitingForReply) return false;
+    if (!canUseChat || !trimmedUserInput || isWaitingForReply) return false;
     if (beforeSend && !(await beforeSend())) return false;
 
     setShowInsufficientBalanceNotice(false);

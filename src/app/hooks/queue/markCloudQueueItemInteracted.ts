@@ -1,4 +1,5 @@
 import { isCloudResourceAlreadyGoneError } from "@domains/cloud/isCloudResourceAlreadyGoneError";
+import { waitUntilOnlineOrAborted } from "@utils/waitUntilOnlineOrAborted";
 
 import { backendApiClient } from "@/lib/backend-api-client";
 import { getLocalDesktopApi } from "@/platform/localDesktop";
@@ -16,6 +17,7 @@ export const markCloudQueueItemInteracted = async (
     );
   }
 
+  await waitUntilOnlineOrAborted();
   const cloudQueueRow = await fetchCloudQueueRowForQueueItem(queueItem);
   if (!cloudQueueRow?.cloudQueueItemId) return;
   try {

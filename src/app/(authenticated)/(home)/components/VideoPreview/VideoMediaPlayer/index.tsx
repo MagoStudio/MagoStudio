@@ -3,6 +3,7 @@
 import { DOWNLOAD_PRIORITY } from "@domains/asset/mediaDownloads";
 import { useCachedVideoUrl } from "@domains/asset/useCachedVideoUrl";
 import { useVideoAsset } from "@domains/asset/useVideoAsset";
+import { isLocalMediaFileMissing } from "@domains/asset/utils/isLocalMediaFileMissing";
 import {
   getTimelineOffset,
   toOutputFrame,
@@ -13,7 +14,7 @@ import { getTrackClip } from "@domains/track/utils/getTrackClip";
 import { useFpsForShot } from "@domains/videoPlayer/useFpsForShot";
 import { useGlobalPlayableFrameRange } from "@domains/videoPlayer/useGlobalPlayableFrameRange";
 import { PreviewMessage } from "@home/components/VideoPreview/PreviewMessage";
-import { Layer } from "@schemas/layer";
+import { Layer, LayerType } from "@schemas/layer";
 import {
   currentVideoFrameAtom,
   currentVideoSrcAtom,
@@ -24,6 +25,9 @@ import {
 import { isFrameWithinPlayableRange } from "@utils";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { isLocalApp } from "@/platform/localDesktop";
 
 const VIDEO_ERROR_MESSAGES = {
   1: "Video loading was aborted",
@@ -108,6 +112,7 @@ export const VideoMediaPlayer: React.FC<Props> = ({
   selectedLayer,
   overrideVideoSrc
 }) => {
+  const { t } = useTranslation();
   const assetId = getTrackAssetId(selectedLayer);
   const videoElement = useRef<HTMLVideoElement>(null);
   const [loadFailure, setLoadFailure] = useState<{
@@ -117,7 +122,8 @@ export const VideoMediaPlayer: React.FC<Props> = ({
   const isPlaying = useAtomValue(isPlayingAtom);
   const isMuted = useAtomValue(isPreviewMutedAtom);
   const setIsPlaying = useSetAtom(isPlayingAtom);
-  const { globalPlayableFrameRange } = useGlobalPlayableFrameRange();
+  const { globalPlayableFrameRange, playbackClock } =
+    useGlobalPlayableFrameRange();
   const { fps } = useFpsForShot();
   const currentVideoFrame = useAtomValue(currentVideoFrameAtom);
   const setCurrentVideoSrc = useSetAtom(currentVideoSrcAtom);
@@ -171,9 +177,16 @@ export const VideoMediaPlayer: React.FC<Props> = ({
   const clipOffsetFrames = getTimelineOffset(selectedLayer);
 
   const clipDurationFrames = useMemo(() => {
+    const clipDuration = getTrackClip(selectedLayer)?.data?.duration;
+    if (
+      isLocalApp &&
+      selectedLayer.type === LayerType.RENDER &&
+      clipDuration !== undefined
+    )
+      return clipDuration;
     const s3AssetDuration =
       videoAsset && "asset" in videoAsset ? videoAsset.asset.data?.duration : 0;
-    return s3AssetDuration || getTrackClip(selectedLayer)?.data?.duration || 0;
+    return s3AssetDuration || clipDuration || 0;
   }, [selectedLayer, videoAsset]);
 
   const isFrameInLocalRange = useMemo(() => {
@@ -240,8 +253,8 @@ export const VideoMediaPlayer: React.FC<Props> = ({
   }, [isPlaying, clipOffsetFrames, globalPlayableFrameRange.start, fps]);
 
   useEffect(() => {
-    if (!videoElement.current) return;
-    if (!isFrameInLocalRange) return;
+    if (!videoElement.current || !isFrameInLocalRange) return;
+    if (isPlaying && videoElement.current === playbackClock) return;
 
     const newVideoTime = calculateVideoTime(
       currentVideoFrame,
@@ -278,6 +291,7 @@ export const VideoMediaPlayer: React.FC<Props> = ({
     videoElement.current.currentTime = newVideoTime;
   }, [
     currentVideoFrame,
+    playbackClock,
     clipOffsetFrames,
     clipDurationFrames,
     fps,
@@ -312,8 +326,15 @@ export const VideoMediaPlayer: React.FC<Props> = ({
 
       setIsLoading(false);
       setLoadFailure({ sourceUrl: videoSrc, message: errorMessage });
+      void isLocalMediaFileMissing(videoSrc).then((isFileMissing) => {
+        if (!isFileMissing) return;
+        setLoadFailure({
+          sourceUrl: videoSrc,
+          message: t("notifications.video_file_not_found.description")
+        });
+      });
     },
-    [setIsLoading, videoSrc]
+    [setIsLoading, videoSrc, t]
   );
 
   const loadError =

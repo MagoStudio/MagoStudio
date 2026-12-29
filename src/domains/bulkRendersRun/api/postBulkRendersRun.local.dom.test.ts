@@ -46,7 +46,8 @@ describe("postBulkRendersRun (desktop)", () => {
             ]
           }
         }
-      })
+      }),
+      { shouldFailWhenOffline: true }
     );
   });
 });

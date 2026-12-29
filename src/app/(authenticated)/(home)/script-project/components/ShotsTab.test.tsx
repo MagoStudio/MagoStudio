@@ -189,3 +189,66 @@ it("never prices a paused local Shot from the Cloud engine fallback", async () =
     client.clear();
   }
 });
+
+it("offers no free Scene preview on a cloud project", async () => {
+  submit.mockClear();
+  submit.mockResolvedValue(
+    ShotGenerateResultSchema.parse({
+      would_run: [1],
+      would_run_timeline_ids: ["scene"],
+      skipped: [],
+      blocked: [],
+      plan_id: null
+    })
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } }
+  });
+  const project = createProject({
+    origin: "cloud",
+    settings: {
+      rangeMin: 0,
+      rangeMax: 96,
+      shot_engine: RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE
+    }
+  });
+  client.setQueryData(queryKeys.project.byId(project.id), project);
+  const state = ProjectStateSchema.parse({
+    project_id: project.id,
+    keys: [],
+    shots: [{ timeline_id: "scene", shot_index: 0, sequence_id: 1 }]
+  });
+  const toolbar = document.createElement("div");
+  document.body.append(toolbar);
+  shotRow.mockClear();
+  const { unmount } = render(
+    <QueryClientProvider client={client}>
+      <IsReferenceImageUploadingProvider>
+        <ShotsTab
+          projectId={project.id}
+          projectState={state}
+          scenesView="video"
+          tabToolbarContainer={toolbar}
+          storyboardSheetGroups={[]}
+          renderingShotTimelineIds={new Set()}
+          failedShotTimelineIds={new Set()}
+          canRender
+          onRunStarted={vi.fn()}
+        />
+      </IsReferenceImageUploadingProvider>
+    </QueryClientProvider>
+  );
+  try {
+    await waitFor(() =>
+      expect(screen.getByTestId("script-project-generate-shots")).toBeEnabled()
+    );
+    expect(screen.queryByTestId("script-project-preview-shots")).toBeNull();
+    expect(shotRow.mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({ onPressPreviewScene: undefined })
+    );
+  } finally {
+    unmount();
+    toolbar.remove();
+    client.clear();
+  }
+});

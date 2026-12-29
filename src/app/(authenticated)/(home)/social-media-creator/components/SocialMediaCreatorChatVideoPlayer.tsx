@@ -20,22 +20,30 @@ const SHOW_OPENING_FRAME_LINK_ENDING = "#t=0.1";
 const VIDEO_CARD_STAY_ON_SCREEN_BEFORE_THUMBNAIL_LOADS_MS = 400;
 
 const previewPictureClassName =
-  "aspect-[9/16] w-44 cursor-pointer rounded-lg border border-glyph-invert-main bg-surface-primary object-cover";
+  "aspect-[9/16] w-44 cursor-pointer rounded-lg bg-surface-primary object-cover";
 
 type Props = {
+  shortId: string | undefined;
+  isShortLocal: boolean;
   assetId: string;
+  versionKey?: string;
   videoUrl: string;
   thumbnailUrl: string | null;
   makingTimeLabel: string | null;
+  videoModelName: string | null;
   downloadFileName: string;
   onVideoLinkExpired: () => void;
 };
 
 export const SocialMediaCreatorChatVideoPlayer: React.FC<Props> = ({
+  shortId,
+  isShortLocal,
   assetId,
+  versionKey = assetId,
   videoUrl,
   thumbnailUrl,
   makingTimeLabel,
+  videoModelName,
   downloadFileName,
   onVideoLinkExpired
 }) => {
@@ -50,7 +58,7 @@ export const SocialMediaCreatorChatVideoPlayer: React.FC<Props> = ({
     hasThumbnailFailedToLoad,
     markThumbnailUnshowable
   } = useCachedShortVideoThumbnail({
-    assetId,
+    assetId: versionKey,
     thumbnailUrl,
     isThumbnailNeeded: hasVideoCardBeenSeen
   });
@@ -134,6 +142,9 @@ export const SocialMediaCreatorChatVideoPlayer: React.FC<Props> = ({
   const downloadShownVideo = () => {
     setIsVideoDownloading(true);
     void saveShortVideo({
+      shortId,
+      isShortLocal,
+      assetId,
       videoUrl: steadyVideoUrl,
       filename: downloadFileName
     }).finally(() => setIsVideoDownloading(false));
@@ -225,8 +236,9 @@ export const SocialMediaCreatorChatVideoPlayer: React.FC<Props> = ({
           onClose={() => setIsFullWindowPlayerOpen(false)}
         >
           <SocialMediaCreatorFullWindowShortVideo
-            assetId={assetId}
+            assetId={versionKey}
             signedVideoUrl={steadyVideoUrl}
+            videoModelName={videoModelName}
             onError={askForFreshLinkWhenExpired}
           />
         </SocialMediaCreatorFullWindowViewer>

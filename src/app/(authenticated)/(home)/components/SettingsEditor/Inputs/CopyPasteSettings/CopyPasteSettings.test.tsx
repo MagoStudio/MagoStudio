@@ -102,7 +102,7 @@ describe("CopyPasteSettings", () => {
 
       const differentModelSettings = {
         ...originalSettings,
-        mago_engine: "v2.5.0"
+        mago_engine: VideoEngine.runmux_seedance_2_5
       };
       await navigator.clipboard.writeText(
         JSON.stringify(differentModelSettings)
@@ -126,7 +126,7 @@ describe("CopyPasteSettings", () => {
 
       const newClipboardData = await navigator.clipboard.readText();
       const newSettings = JSON.parse(newClipboardData);
-      expect(newSettings.mago_engine).toBe("v2.5.0");
+      expect(newSettings.mago_engine).toBe(VideoEngine.runmux_seedance_2_5);
     });
 
     test("Pasting Seedance first/last-frame settings in a Generate video project succeeds", async () => {

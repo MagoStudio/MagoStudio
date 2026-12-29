@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, inArray } from "drizzle-orm";
 
 import type { LocalQueueItem } from "../../shared/contracts";
 import { DatabaseManager } from "../database/databaseManager";
@@ -10,6 +10,8 @@ import {
   shots,
   tracks
 } from "../database/schema";
+
+import { toDeliveredFrameRange } from "./toDeliveredFrameRange";
 
 /**
  * Tracks renders submitted to cloud Mago.
@@ -147,8 +149,13 @@ export class CloudRenderJobRepository {
   async listQueue(): Promise<LocalQueueItem[]> {
     const rows = await this.manager
       .get()
-      .select()
+      .select({
+        ...getTableColumns(cloudRenderJobs),
+        deliveredFrameCount: assets.frameCount,
+        deliveredFps: assets.fps
+      })
       .from(cloudRenderJobs)
+      .leftJoin(assets, eq(cloudRenderJobs.assetId, assets.id))
       .orderBy(asc(cloudRenderJobs.createdAt));
     const activeIds = new Set(
       rows
@@ -187,8 +194,21 @@ export class CloudRenderJobRepository {
         ]);
         const request = toRow(job).request;
         const isImageRenderJob = request.kind === "img2img";
+        const deliveredRange =
+          job.status === "SUCCESS" &&
+          !isImageRenderJob &&
+          job.deliveredFrameCount
+            ? toDeliveredFrameRange(
+                request.frameRange,
+                job.deliveredFrameCount,
+                {
+                  shotFps: request.fps,
+                  outputFpsMilli: job.deliveredFps
+                }
+              )
+            : null;
         const frameRange = Array.isArray(request.frameRange)
-          ? request.frameRange
+          ? (deliveredRange ?? request.frameRange)
           : [request.frame ?? 0, request.frame ?? 0];
         const status =
           job.status === "SUCCESS"

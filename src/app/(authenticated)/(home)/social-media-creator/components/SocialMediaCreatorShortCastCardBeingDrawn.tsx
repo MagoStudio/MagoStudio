@@ -1,5 +1,6 @@
-import { AnimatedGradient } from "@components/AnimatedGradient";
 import { Text } from "@components/Text";
+
+import { SocialMediaCreatorPaintingGradient } from "./SocialMediaCreatorPaintingGradient";
 
 type Props = {
   castMemberName: string;
@@ -12,8 +13,8 @@ export const SocialMediaCreatorShortCastCardBeingDrawn: React.FC<Props> = ({
     data-testid="batch-chat-asset-card-being-drawn"
     className="flex flex-col gap-1"
   >
-    <div className="pointer-events-none relative aspect-square w-full overflow-hidden rounded-lg border border-glyph-invert-main bg-surface-primary">
-      <AnimatedGradient />
+    <div className="pointer-events-none relative aspect-square w-full overflow-hidden rounded-lg bg-surface-primary">
+      <SocialMediaCreatorPaintingGradient />
     </div>
     <Text
       component="span"

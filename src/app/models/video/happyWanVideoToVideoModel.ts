@@ -217,7 +217,7 @@ export const happyWanVideoToVideoModel: VideoModelDefinition = {
               type: "array",
               label: "Reference (up to 50 images)",
               tooltip: "Scenery, style or atmosphere references",
-              ui: "MultiImageUploader",
+              ui: "MultiImageUploaderWithModifyFrameButton",
               specificConfig: {
                 sourceRoles: ["reference_frame"],
                 maxFileSizeBytes: IMAGE_UPLOAD_LIMITS.maxFileSizeBytes,

@@ -18,7 +18,7 @@ const setupStatus = (ready: boolean, variant = "Q5") => ({
       id: "script-text",
       title: `Qwen3.8 27B ${variant} — text generation (selected in Settings)`,
       requirements: [
-        { name: "SimpleQwenVLggufV2", status: "installed" },
+        { name: "TextGenerate", status: "installed" },
         {
           name: `Qwen-${variant}.gguf`,
           status: ready ? "installed" : "missing"
@@ -40,7 +40,7 @@ const installBridge = (
     comfy: {
       get: vi.fn().mockResolvedValue({
         textModelProvider: cloudTextSelected ? "cloud" : "local",
-        scriptTextModel: "qwen38-27b-q5"
+        scriptTextModel: "qwen38-27b-w4a8"
       }),
       save: vi.fn().mockResolvedValue({}),
       scriptSetupStatus: vi.fn().mockResolvedValue(setupStatus(ready))
@@ -127,6 +127,19 @@ describe("Script tab text access", () => {
       );
     }
   );
+
+  it("blocks a ready text model on a ComfyUI older than the minimum version", async () => {
+    const bridge = installBridge();
+    bridge.comfy.scriptSetupStatus.mockResolvedValue({
+      ...setupStatus(true),
+      isComfyVersionTooOld: true
+    });
+    const { result } = renderAccess();
+    await act(async () =>
+      expect(await result.current.ensureAccess()).toBe(false)
+    );
+    expect(result.current.isOpen).toBe(true);
+  });
 
   it.each(["ready", "limited", "blocked"])(
     "offers setup according to hardware verdict %s",

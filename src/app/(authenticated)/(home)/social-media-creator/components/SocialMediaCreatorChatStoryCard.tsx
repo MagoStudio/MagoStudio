@@ -28,7 +28,10 @@ export const SocialMediaCreatorChatStoryCard: React.FC<Props> = ({
     .join(" · ");
 
   return (
-    <div data-testid="short-chat-story-card" className="flex flex-col gap-2">
+    <div
+      data-testid="short-chat-story-card"
+      className="flex flex-col gap-2 rounded-2xl border border-element-primary-on-pic/22 bg-element-primary-on-pic/10 p-4 backdrop-blur-2xl"
+    >
       {storySummary.logline && (
         <Text
           component="p"
@@ -40,7 +43,12 @@ export const SocialMediaCreatorChatStoryCard: React.FC<Props> = ({
         </Text>
       )}
       {storyFacts && (
-        <Text component="p" variant="sm" color="glyph-secondary">
+        <Text
+          component="p"
+          variant="sm"
+          color="glyph-primary-on-pic"
+          className="opacity-75"
+        >
           {storyFacts}
         </Text>
       )}

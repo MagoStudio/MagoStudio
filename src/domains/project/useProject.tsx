@@ -1,5 +1,6 @@
 import { Project } from "@schemas/project";
 import { useQuery } from "@tanstack/react-query";
+import { isFailedQuery } from "@utils/isFailedQuery";
 
 import { queryKeys } from "@/queryKeys";
 
@@ -31,7 +32,7 @@ function useProject<TSelected = Project>(
     gcTime: Infinity,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    refetchOnReconnect: isFailedQuery,
     select: (data) => {
       if (!data) return data;
       const derived = deriveProjectTracks(data);

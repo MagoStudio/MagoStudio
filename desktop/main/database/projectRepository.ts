@@ -3,7 +3,17 @@ import type { Stats } from "node:fs";
 import { mkdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { and, asc, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  or,
+  sql,
+  type SQL
+} from "drizzle-orm";
 
 import type {
   LocalAsset,
@@ -991,10 +1001,20 @@ export class ProjectRepository {
       .from(shots)
       .where(and(eq(shots.projectId, projectId), eq(shots.active, true)))
       .orderBy(asc(shots.position));
+    const includeCloudImages =
+      projectSettings.origin === "cloud" && projectSettings.type === "image";
     const trackRows = await database
       .select()
       .from(tracks)
-      .where(and(eq(tracks.projectId, projectId), eq(tracks.active, true)))
+      .where(
+        and(
+          eq(tracks.projectId, projectId),
+          or(
+            eq(tracks.active, true),
+            includeCloudImages ? eq(tracks.type, "IMG2IMG") : undefined
+          )
+        )
+      )
       .orderBy(asc(tracks.position));
     const trackIds = trackRows.map((track) => track.id);
     const clipRows = trackIds.length
@@ -1038,7 +1058,11 @@ export class ProjectRepository {
           `shot ${shot.id}`
         ),
         layers: trackRows
-          .filter((track) => track.shotId === shot.id)
+          .filter(
+            (track) =>
+              track.shotId === shot.id &&
+              (track.active || cloudMirroredTrackIds.has(track.id))
+          )
           .map((track) => ({
             id: track.id,
             name: track.name,

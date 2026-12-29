@@ -2,10 +2,12 @@ import { Icon } from "@components/Icon";
 import { Text } from "@components/Text";
 import { Tooltip } from "@components/Tooltip";
 import { RenderStats } from "@domains/project/interface";
+import { useProject } from "@domains/project/useProject";
 import { useProjectStats } from "@domains/project/useProjectStats";
 import { useProjectCut } from "@domains/scriptProject/useProjectCut";
 import { buildOriginAwareScriptProjectStatsSummary } from "@domains/scriptProject/utils/buildOriginAwareScriptProjectStatsSummary";
 import { useQueue } from "@hooks/queue/useQueue";
+import { LayerType } from "@schemas/layer";
 import { Project } from "@schemas/project";
 import { ProjectState } from "@schemas/scriptProject";
 import { useMemo } from "react";
@@ -69,9 +71,15 @@ export const ScriptProjectStatsTooltip: React.FC<Props> = ({
     );
     return hasImage || hasVideo;
   }, [cut, origin, projectState]);
+  const { data: project } = useProject(projectId);
+  const hasVideoInput = project?.timelines?.some((shot) =>
+    shot.layers.some(
+      (track) => track.type === LayerType.IMAGE && track.clips.length > 0
+    )
+  );
   const { data: stats } = useProjectStats(projectId, {
     origin,
-    enabled: !!origin,
+    enabled: origin === "local" || (origin === "cloud" && !!hasVideoInput),
     backfillMissingCost: hasCompletedCloudRender
   });
   const rows = useMemo(() => {

@@ -74,7 +74,7 @@ export const magoV4_0_0RenderModel: VideoModelDefinition = {
   description:
     "Replace your character in any kind of scene, with or without a new background",
   type: "render",
-  status: "active",
+  status: "hidden",
   category: ModelCategory.CHARACTER_REPLACEMENT,
   modeAvailability: {
     isRelaxedModeAvailable: true
@@ -92,6 +92,7 @@ export const magoV4_0_0RenderModel: VideoModelDefinition = {
   isSourceImageRequired: true,
   isWanModel: true,
   capabilities: {
+    isRetired: true,
     wireSourceRoles: ["reference_frame"],
     supportsBulkRendering: true
   },

@@ -7,22 +7,21 @@ import { createModelSettingsFixture } from "@/stories/fixtures/createModelSettin
 
 import { ModelTypeSelect } from "./ModelTypeSelect";
 
-it("lists MiniMax H3 first and the Qwen language model second", async () => {
+it("lists only the models it is given", async () => {
   await i18n.changeLanguage("en");
   render(
     <ModelTypeSelect
-      value="text"
+      value="qwen-image"
+      models={["qwen-image", "qwen-edit"]}
       onChange={vi.fn()}
       disabled={false}
       snapshots={[]}
     />
   );
-  await userEvent
-    .setup()
-    .click(screen.getByRole("button", { name: /Model type/ }));
-  const [first, second] = screen.getAllByRole("option");
-  expect(first).toHaveAccessibleName("MiniMax H3");
-  expect(second).toHaveAccessibleName("Qwen3.8 27B");
+  await userEvent.setup().click(screen.getByRole("button", { name: /Model$/ }));
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent)
+  ).toEqual(["Qwen Image 2512", "Qwen Image Edit 2511"]);
 });
 
 it("updates cached dropdown rows when component status changes without a reload", async () => {
@@ -34,6 +33,7 @@ it("updates cached dropdown rows when component status changes without a reload"
   broken.components[0].problem = { status: "error", message: "Load failed" };
   const props = {
     value: "minimax" as const,
+    models: ["minimax" as const],
     onChange: vi.fn(),
     disabled: false
   };
@@ -41,7 +41,7 @@ it("updates cached dropdown rows when component status changes without a reload"
     <ModelTypeSelect {...props} snapshots={[broken]} />
   );
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: /Model type/ }));
+  await user.click(screen.getByRole("button", { name: /Model$/ }));
   const errorLabel = i18n.t("localSettings.statusMark.needsAttention", {
     label: "MiniMax H3"
   });

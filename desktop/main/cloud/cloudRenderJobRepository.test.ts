@@ -140,6 +140,21 @@ describe("CloudRenderJobRepository", () => {
     expect(layerIdForJob("job-2")).toBeNull();
   });
 
+  test("shows the delivered video in Shot frames only after the cloud job completes", async () => {
+    const repository = await openLibrary();
+    await repository.create({
+      ...jobInput("job-1"),
+      request: { frameRange: [12, 161], fps: 30 }
+    });
+    await managers[0]
+      .get()
+      .update(assets)
+      .set({ fps: 24000, frameCount: 124, status: "available" });
+    expect((await repository.listQueue())[0].frame_range).toEqual([12, 161]);
+    await repository.update("job-1", { status: "SUCCESS", finished: true });
+    expect((await repository.listQueue())[0].frame_range).toEqual([12, 166]);
+  });
+
   test("keeps completed jobs in queue history", async () => {
     const repository = await openLibrary();
     await repository.create({

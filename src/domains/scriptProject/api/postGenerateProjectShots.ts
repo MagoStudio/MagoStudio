@@ -41,7 +41,8 @@ export const postGenerateProjectShots = async ({
       ...(timelineIds ? { timeline_ids: timelineIds } : {}),
       ...(isScenePreview ? { preview: true } : {}),
       dry_run: isDryRun
-    }
+    },
+    { shouldFailWhenOffline: true }
   );
   return ShotGenerateResultSchema.parse(response.data);
 };

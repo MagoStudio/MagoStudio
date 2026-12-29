@@ -1,4 +1,4 @@
-import { ShortPipeline } from "@schemas/short";
+import { ShortMode, ShortPipeline } from "@schemas/short";
 import { describe, expect, it } from "vitest";
 
 import { resolveShortAgentActivity } from "./resolveShortAgentActivity";
@@ -12,12 +12,22 @@ const runningAt = (stage: ShortPipeline["stage"]): ShortPipeline => ({
 
 const resolveFor = (
   shortPipeline: ShortPipeline | undefined,
-  { isShortVideoBeingMade = false } = {}
+  {
+    isShortVideoBeingRendered = false,
+    shortMode = "auto",
+    areNewAssetsAskedFor = false
+  }: {
+    isShortVideoBeingRendered?: boolean;
+    shortMode?: ShortMode;
+    areNewAssetsAskedFor?: boolean;
+  } = {}
 ) =>
   resolveShortAgentActivity({
     isShortBeingCreated: false,
     isChatReplyPending: false,
-    isShortVideoBeingMade,
+    isShortVideoBeingRendered,
+    shortMode,
+    areNewAssetsAskedFor,
     shortPipeline
   });
 
@@ -27,7 +37,8 @@ describe("resolveShortAgentActivity", () => {
       resolveShortAgentActivity({
         isShortBeingCreated: true,
         isChatReplyPending: false,
-        isShortVideoBeingMade: false,
+        isShortVideoBeingRendered: false,
+        shortMode: "auto",
         shortPipeline: undefined
       })
     ).toBe("writingScript");
@@ -37,15 +48,47 @@ describe("resolveShortAgentActivity", () => {
     expect(resolveFor(runningAt("script"))).toBe("writingScript");
     expect(resolveFor(runningAt("cast"))).toBe("castingScript");
     expect(resolveFor(runningAt("images"))).toBe("creatingAssets");
-    expect(
-      resolveFor(runningAt("scenes"), { isShortVideoBeingMade: true })
-    ).toBe("generatingVideo");
+    expect(resolveFor(runningAt("scenes"))).toBe("generatingVideo");
     expect(resolveFor(runningAt("export"))).toBe("combiningScenes");
     expect(resolveFor(runningAt("upscale"))).toBe("upscalingVideo");
   });
 
-  it("connects the assets to the scenes, not generating, before the video is started", () => {
-    expect(resolveFor(runningAt("scenes"))).toBe("connectingAssetsToScenes");
+  it("generates new assets at the images stage only when a change asked for them", () => {
+    const newAssets = { areNewAssetsAskedFor: true };
+    expect(resolveFor(runningAt("images"), newAssets)).toBe(
+      "generatingNewAssets"
+    );
+    expect(resolveFor(runningAt("cast"), newAssets)).toBe("castingScript");
+    expect(
+      resolveFor({ ...runningAt("images"), status: "done" }, newAssets)
+    ).toBeUndefined();
+  });
+
+  it("generates the video for the whole scenes stage in Auto-approve, before any render too", () => {
+    expect(
+      resolveFor(runningAt("scenes"), { isShortVideoBeingRendered: false })
+    ).toBe("generatingVideo");
+    expect(
+      resolveFor(runningAt("scenes"), { isShortVideoBeingRendered: true })
+    ).toBe("generatingVideo");
+  });
+
+  it("prepares the scenes, not generating, while a manual short waits to ask for the render", () => {
+    expect(
+      resolveFor(runningAt("scenes"), {
+        shortMode: "manual",
+        isShortVideoBeingRendered: false
+      })
+    ).toBe("preparingScenes");
+  });
+
+  it("generates the video in a manual short once the approved render runs", () => {
+    expect(
+      resolveFor(runningAt("scenes"), {
+        shortMode: "manual",
+        isShortVideoBeingRendered: true
+      })
+    ).toBe("generatingVideo");
   });
 
   it("thinks while the chat reply is pending and nothing runs", () => {
@@ -53,7 +96,8 @@ describe("resolveShortAgentActivity", () => {
       resolveShortAgentActivity({
         isShortBeingCreated: false,
         isChatReplyPending: true,
-        isShortVideoBeingMade: false,
+        isShortVideoBeingRendered: false,
+        shortMode: "auto",
         shortPipeline: { ...runningAt(null), status: "done" }
       })
     ).toBe("thinking");

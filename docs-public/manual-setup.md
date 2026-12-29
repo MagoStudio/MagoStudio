@@ -15,8 +15,8 @@ If this page and the code disagree, the code wins. Please open an issue.
 
 ## 1. ComfyUI
 
-- **Core**: <https://github.com/Comfy-Org/ComfyUI>. MiniMax H3 VFX modes need the
-  `MiniMaxH3AddGuide` node, which ships in ComfyUI v0.34.0 and later.
+- **Core**: <https://github.com/Comfy-Org/ComfyUI>, v0.38.0 or later. W4A8 uses its
+  `TextGenerate` node.
 - **Windows bundle used by the wizard** (portable, Python embedded, pinned node packs
   included): <https://downloads.app.mago.studio/ComfyUI_windows_portable_mago-5-10-2026.zip>
   — 3.39 GB, SHA-256 `4319814af3bfe8b446b02bc69db9bd5531cb13dc16db79f3455f6ea8f54b22da`.
@@ -29,36 +29,32 @@ If this page and the code disagree, the code wins. Please open an issue.
 
 ### Pinned (installed by the wizard)
 
-| Pack                                                                                   | Pinned revision                            | Archive                                                                                                            | Model group                                     |
-| -------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes)                            | 1.5.0                                      | <https://cdn.comfy.org/kijai/comfyui-kjnodes/1.5.0/node.zip>                                                       | Minimal                                         |
-| [ComfyUI-VideoHelperSuite](https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite)    | 1.7.9                                      | <https://cdn.comfy.org/kosinkadink/comfyui-videohelpersuite/1.7.9/node.zip>                                        | Minimal                                         |
-| [ComfyUI_Simple_Qwen3-VL-gguf](https://github.com/KLL535/ComfyUI_Simple_Qwen3-VL-gguf) | `85b92359595a450d6c37f0eccf210a8a1069f72e` | [zip](https://github.com/KLL535/ComfyUI_Simple_Qwen3-VL-gguf/archive/85b92359595a450d6c37f0eccf210a8a1069f72e.zip) | Local LLM                                       |
-| [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF)                                 | 1.1.10                                     | <https://cdn.comfy.org/city96/ComfyUI-GGUF/1.1.10/node.zip>                                                        | Qwen Image, Flux Image                          |
-| [ComfyUI-MagoNodes](https://github.com/MagoStudio/ComfyUI-MagoNodes)                   | `63e0307d59ce15341f38f9928f66e0f3e91a4709` | [zip](https://github.com/MagoStudio/ComfyUI-MagoNodes/archive/63e0307d59ce15341f38f9928f66e0f3e91a4709.zip)        | none (in the Windows bundle; LTX tiled sampler) |
+| Pack                                                                                  | Pinned revision                            | Archive                                                                                                     | Model group                                     |
+| ------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes)                           | 1.5.0                                      | <https://cdn.comfy.org/kijai/comfyui-kjnodes/1.5.0/node.zip>                                                | Minimal                                         |
+| [ComfyUI-VideoHelperSuite](https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite)   | 1.7.9                                      | <https://cdn.comfy.org/kosinkadink/comfyui-videohelpersuite/1.7.9/node.zip>                                 | Minimal                                         |
+| [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF)                                | 1.1.10                                     | <https://cdn.comfy.org/city96/ComfyUI-GGUF/1.1.10/node.zip>                                                 | Qwen Image, Flux Image                          |
+| [ComfyUI-MagoNodes](https://github.com/MagoStudio/ComfyUI-MagoNodes)                  | `63e0307d59ce15341f38f9928f66e0f3e91a4709` | [zip](https://github.com/MagoStudio/ComfyUI-MagoNodes/archive/63e0307d59ce15341f38f9928f66e0f3e91a4709.zip) | none (in the Windows bundle; LTX tiled sampler) |
+| [ComfyUI-H3-Text-Encoders](https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders) | `8a38d362380bac49107579136ecf8ea12dced72e` |
+
+For Q3 or Q5 only, also install [Simple Qwen](https://github.com/KLL535/ComfyUI_Simple_Qwen3-VL-gguf/tree/85b92359595a450d6c37f0eccf210a8a1069f72e).
 
 Install each into `custom_nodes/`, then run `pip install -r requirements.txt` with
 ComfyUI's own Python, and restart ComfyUI.
 
-### Verify the text GPU runtime
+### Verify the GPU runtime
 
-Installing a node's requirements can leave `llama-cpp-python` using a CPU backend.
-In **Settings → Models**, select the local text model, open **Load settings** and
-run **Check installation**. This probes ComfyUI's detected Python interpreter,
-its installed packages and native GPU support. The setup installer also checks
-llama.cpp after installing the text node's requirements.
+W4A8 uses ComfyUI's PyTorch runtime. The optional Q3 and Q5 variants use llama-cpp-python. In
+**Settings → Models**, open **Load settings** and run **Check installation**. This
+probes ComfyUI's detected Python interpreter, its installed packages and GPU support.
 
-**Repair GPU runtime** chooses a binary channel using the detected GPU driver and
-architecture. It downloads a wheel for the installed package version and Python
-ABI, checks for GPU libraries and verifies native GPU initialization after
-installation. It does not silently substitute a CPU wheel or build from source.
-If no GPU wheel of llama.cpp exists for the installed version, it installs the
-newest version that has one, or else the newest older one, and names both
-versions in the result; a
-working GPU runtime is never replaced. If a compatible wheel is unavailable,
-the result explains why. A CUDA 12.4 pip
-command is not suitable for every GPU. AMD and other runtimes without a supported
-repair channel require their platform's manual installation process.
+**Repair GPU runtime** picks a PyTorch or llama.cpp build for the selected model using the detected GPU driver and
+architecture. It downloads wheels for the installed package versions and Python
+ABI, checks for GPU libraries and verifies GPU initialization after installation.
+It does not silently substitute a CPU wheel or build from source, and it never
+replaces a working GPU runtime. If a compatible wheel is unavailable, the result
+explains why. AMD and other runtimes without a supported repair channel require
+their platform's manual installation process.
 
 Restart ComfyUI after repairing packages. Missing custom nodes still need to be
 installed through **Set up local rendering** or the node-pack instructions above.
@@ -70,10 +66,11 @@ installed through **Set up local rendering** or the node-pack instructions above
 - **Text model: Cloud / Local** selects Gemini or the configured local text model.
 - **Model type** selects local Qwen text, MiniMax H3, Qwen Image 2512, Qwen Image
   Edit 2511 or FLUX 2 Klein. Inspecting a type does not change text routing.
-- **Files & variants** contains Q3/Q5 and the image variants, plus a component
+- **Files & variants** contains the text and image variants, plus a component
   selector for the main model, encoder, VAE and applicable adapters. Automatic
   text selection follows the saved setup recommendation. Explicit variants and
   custom files survive subsequent setup scans.
+- Select W4A8 for native Qwen3.8 27B `.safetensors` files or Q3 or Q5 for compatible GGUF files.
 - Put an existing custom quantization or compatible fine-tune in the corresponding
   ComfyUI model folder, refresh the inventory, and pick it in the file list.
   Mago Studio checks its compatibility and switches to it only when the check
@@ -83,17 +80,16 @@ installed through **Set up local rendering** or the node-pack instructions above
   recommended file, at the top of the list, to switch back. A hash check verifies
   file integrity independently.
 
-Text **Load settings** offers automatic partial GPU offload, a custom GPU-layer
-count, all layers or explicit CPU mode, plus context, batch, KV-cache offload and
-memory mapping. Automatic offload estimates room from free VRAM and the model's
-size, reserving space for context and other allocations; a load test remains
-necessary. Start with fewer GPU layers after an allocation failure. Reducing
-context saves memory but also reduces room for long Script Project requests.
-A generic “Failed to load model” error alone does not establish GPU exhaustion.
+For Q3 and Q5, **Load settings** keeps your llama.cpp load mode, GPU layers, context length,
+batch size, cache offloading and memory mapping. The two GGUF variants share these
+settings. **CPU only** also tells the installer to accept a CPU build of llama.cpp.
 
-MiniMax and image models use ComfyUI/PyTorch runtime checks and component load
-tests. Encoder placement and image tiled VAE decoding are offered when the
-connected loaders support them. MiniMax overrides also reach existing
+W4A8 uses ComfyUI's native text encoder device setting. Choose **Low VRAM** if the native
+model runs out of GPU memory. Image models also offer tiled VAE decoding when the connected
+loader supports it. A remote host can switch to the native MiniMax H3 32B encoder when
+ComfyUI lists that file. Other custom files require a local compatibility or load check.
+
+MiniMax overrides also reach existing
 Singularity/Heretic workflows; without an override their current files remain.
 ComfyUI's memory policy is shared by every model on that endpoint. Mago can apply
 the saved low-VRAM flag when it launches a supported portable installation;
@@ -133,33 +129,36 @@ Sizes are decimal GB.
 
 ### Minimal (always installed) — MiniMax H3 and captioning
 
-| Folder                    | File                                                                                                                                                                                                                   | Size  |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| `models/diffusion_models` | [minimax_h3_ref2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors)                                       | 20.97 |
-| `models/text_encoders`    | [qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors)                                                    | 15.69 |
-| `models/vae`              | [minimax_h3_video_vae_fp16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_fp16.safetensors)                                                                            | 5.21  |
-| `models/vae`              | [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors)                                                                            | 0.61  |
-| `models/loras`            | [pika_h3_flex_turbo_8step_hd_ref2va.safetensors](https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/resolve/dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60/pika_h3_flex_turbo_8step_hd_ref2va.safetensors)             | 3.91  |
-| `models/loras`            | [pika_h3_flex_turbo_4step_ref2va_lite_r32.safetensors](https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/resolve/dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60/pika_h3_flex_turbo_4step_ref2va_lite_r32.safetensors) | 0.31  |
-| `models/loras`            | [pika_h3_flex_turbo_4step_ref2va.safetensors](https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/resolve/dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60/pika_h3_flex_turbo_4step_ref2va.safetensors)                   | 3.91  |
-| `models/loras`            | [minimax_h3_vfx_edit_v1.0_r128.safetensors](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/resolve/main/loras/minimax_h3_vfx_edit_v1.0_r128.safetensors)                                                        | 1.24  |
-| `models/loras`            | [minimax_h3_vfx_edit_v1.0_r128_ffp.safetensors](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/resolve/main/loras/minimax_h3_vfx_edit_v1.0_r128_ffp.safetensors)                                                | 1.24  |
-| `models/loras`            | [minimax_h3_head_swap_v1.0_r32.safetensors](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/resolve/main/loras/minimax_h3_head_swap_v1.0_r32.safetensors)                                                        | 0.31  |
-| `models/loras`            | [h3_character_swap_pro4500_1000.safetensors](https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA/resolve/main/h3_character_swap_pro4500_1000.safetensors)                                                   | 0.16  |
-| `models/loras`            | [minimax_h3_style_transfer_v1.0_r64.safetensors](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/resolve/main/loras/minimax_h3_style_transfer_v1.0_r64.safetensors)                                              | 0.62  |
-| `models/text_encoders`    | [qwen3-vl-4b-heretic_int8_dynamic_convrot.safetensors](https://huggingface.co/ethanfel/Qwen3-VL-4B-Heretic-ComfyUI-ConvRot-INT8/resolve/main/qwen3-vl-4b-heretic_int8_dynamic_convrot.safetensors)                     | 4.84  |
+| Folder                    | File                                                                                                                                                                                                                        | Size  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `models/diffusion_models` | [minimax_h3_ref2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors)                                            | 20.97 |
+| `models/text_encoders`    | [qwen3.8_27b_w4a8.safetensors](https://huggingface.co/Comfy-Org/Qwen3.8-27B/resolve/a5cd28c6adbf5e84d2367db27ce7ca8ba136b003/text_encoders/qwen3.8_27b_w4a8.safetensors)                                                    | 17.29 |
+| `models/clip_projections` | [minimax_h3_32b_pk_lora_vision_qwen3.8_27b.safetensors](https://huggingface.co/Alissonerdx/TE-PK-Minimax-H3/resolve/509844ebb934bb29d7b6dd6cad93d13e705df533/qwen3.8/minimax_h3_32b_pk_lora_vision_qwen3.8_27b.safetensors) | 0.86  |
+| `models/vae`              | [minimax_h3_video_vae_fp16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_fp16.safetensors)                                                                                 | 5.21  |
+| `models/vae`              | [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors)                                                                                 | 0.61  |
+| `models/loras`            | [pika_h3_flex_turbo_8step_hd_ref2va.safetensors](https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/resolve/dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60/pika_h3_flex_turbo_8step_hd_ref2va.safetensors)                  | 3.91  |
+| `models/loras`            | [pika_h3_flex_turbo_4step_ref2va_lite_r32.safetensors](https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/resolve/dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60/pika_h3_flex_turbo_4step_ref2va_lite_r32.safetensors)      | 0.31  |
+| `models/loras`            | [pika_h3_flex_turbo_4step_ref2va.safetensors](https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/resolve/dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60/pika_h3_flex_turbo_4step_ref2va.safetensors)                        | 3.91  |
+| `models/loras`            | [minimax_h3_vfx_edit_v1.0_r128.safetensors](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/resolve/main/loras/minimax_h3_vfx_edit_v1.0_r128.safetensors)                                                             | 1.24  |
+| `models/loras`            | [minimax_h3_vfx_edit_v1.0_r128_ffp.safetensors](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/resolve/main/loras/minimax_h3_vfx_edit_v1.0_r128_ffp.safetensors)                                                     | 1.24  |
+| `models/loras`            | [minimax_h3_head_swap_v1.0_r32.safetensors](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/resolve/main/loras/minimax_h3_head_swap_v1.0_r32.safetensors)                                                             | 0.31  |
+| `models/loras`            | [h3_character_swap_pro4500_1000.safetensors](https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA/resolve/main/h3_character_swap_pro4500_1000.safetensors)                                                        | 0.16  |
+| `models/loras`            | [minimax_h3_style_transfer_v1.0_r64.safetensors](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/resolve/main/loras/minimax_h3_style_transfer_v1.0_r64.safetensors)                                                   | 0.62  |
+| `models/text_encoders`    | [qwen3-vl-4b-heretic_int8_dynamic_convrot.safetensors](https://huggingface.co/ethanfel/Qwen3-VL-4B-Heretic-ComfyUI-ConvRot-INT8/resolve/main/qwen3-vl-4b-heretic_int8_dynamic_convrot.safetensors)                          | 4.84  |
 
-About 59 GB. With the engine ZIP and its extraction, plan for about 72 GB free.
+About 61.5 GB. With the engine ZIP and its extraction, plan for about 72 GB free.
 
 ### Local LLM — Script Project text model
 
-Pick one. The wizard picks Q5 with 24 GB VRAM or more, otherwise Q3.
-If you already installed Q3 or Q5 with Mago Studio v0.22.1, keep that file.
+Minimal installs W4A8 once for both the Local LLM and MiniMax H3. W4A8 uses ComfyUI's native
+text nodes. For a saved or manually selected Q3 or Q5 variant, install Simple Qwen and
+`llama-cpp-python` in ComfyUI's Python. Restart ComfyUI, then run **Check installation** in **Settings → Models**.
+Switching the Local LLM to GGUF keeps MiniMax H3 on its selected encoder.
 
-| Folder                 | File                                                                                                                                                        | Size  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| `models/text_encoders` | [Qwen3.8-27B-UD-Q5_K_XL.gguf](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q5_K_XL.gguf) | 20.98 |
-| `models/text_encoders` | [Qwen3.8-27B-UD-Q3_K_XL.gguf](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q3_K_XL.gguf) | 13.15 |
+| Folder                 | Optional GGUF file                                                                                                                             | Size  |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `models/text_encoders` | [Qwen3.8 27B Q3](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q3_K_XL.gguf) | 13.15 |
+| `models/text_encoders` | [Qwen3.8 27B Q5](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q5_K_XL.gguf) | 20.98 |
 
 ### Qwen Image — Script Project reference sheets
 
@@ -267,6 +266,17 @@ Both setups also use the Qwen Image text encoder and VAE listed above.
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `models/diffusion_models` | [Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors](https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity/resolve/main/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors)                                    |
 | `models/text_encoders`    | [qwen3vl_32b_h3_ultra_uncensored_heretic_int8_convrot.safetensors](https://huggingface.co/ethanfel/Qwen3-VL-32B-Ultra-Heretic-H3-ComfyUI-INT8-ConvRot/resolve/main/qwen3vl_32b_h3_ultra_uncensored_heretic_int8_convrot.safetensors) |
+| `models/text_encoders`    | [qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors)                                                                  |
+
+### MiniMax H3 encoder bridge (experimental)
+
+New installations use Qwen3.8 27B W4A8 and the H3 adapter by default. Reference image quality has yet to be verified. For manual setup, follow these steps.
+
+1. Install the [ComfyUI-H3-Text-Encoders](https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders/tree/8a38d362380bac49107579136ecf8ea12dced72e) node pack.
+2. Put [minimax_h3_32b_pk_lora_vision_qwen3.8_27b.safetensors](https://huggingface.co/Alissonerdx/TE-PK-Minimax-H3/resolve/509844ebb934bb29d7b6dd6cad93d13e705df533/qwen3.8/minimax_h3_32b_pk_lora_vision_qwen3.8_27b.safetensors) (0.9 GB) into `models/clip_projections`.
+3. In **Settings → Models → MiniMax H3**, pick **Qwen3.8 27B W4A8 with H3 adapter** as the text encoder.
+
+Choose the native Qwen3-VL 32B encoder in the same list to use MiniMax H3 without the adapter.
 
 ### Qwen3-VL 2B GGUF captioning (alternative backend)
 
@@ -280,11 +290,11 @@ does not include. The default 4B captioning model above does not need them.
 Models keep their authors' licenses. Mago Studio asks you to accept the non-permissive
 ones before it downloads them.
 
-| License                                                                                                      | Repositories                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)                | Comfy-Org/MiniMax-H3, alibaba-pai/MiniMax-H3-Acc-LoRAs, Alissonerdx/Minimax-H3-ComfyUI, akatz-ai/MiniMax-H3-Character-Swap-LoRA |
-| [FLUX Non-Commercial License](https://huggingface.co/black-forest-labs/FLUX.2-klein-9B/blob/main/LICENSE.md) | unsloth/FLUX.2-klein-9B-GGUF, Comfy-Org/vae-text-encorder-for-flux-klein-9b                                                     |
-| Apache 2.0                                                                                                   | Qwen3-VL 4B and 2B, Qwen Image 2512 and its LoRA, Qwen3.8 27B, Flux 2 Klein 4B and its encoder/VAE                              |
+| License                                                                                                      | Repositories                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)                | Comfy-Org/MiniMax-H3, alibaba-pai/MiniMax-H3-Acc-LoRAs, Alissonerdx/Minimax-H3-ComfyUI, akatz-ai/MiniMax-H3-Character-Swap-LoRA  |
+| [FLUX Non-Commercial License](https://huggingface.co/black-forest-labs/FLUX.2-klein-9B/blob/main/LICENSE.md) | unsloth/FLUX.2-klein-9B-GGUF, Comfy-Org/vae-text-encorder-for-flux-klein-9b                                                      |
+| Apache 2.0                                                                                                   | Qwen3-VL 4B and 2B, Qwen Image 2512 and its LoRA, Qwen3.8 27B, Flux 2 Klein 4B and its encoder/VAE, Alissonerdx/TE-PK-Minimax-H3 |
 
 The Wan, LTX and Qwen Image Edit files are not in the license register. Check each
 repository's own license before commercial use.

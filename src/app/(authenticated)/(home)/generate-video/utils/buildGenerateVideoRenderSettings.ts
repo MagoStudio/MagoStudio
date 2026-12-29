@@ -10,6 +10,7 @@ import {
 
 import { GenerateVideoFormValues } from "./generateVideoFormSchema";
 import { isDraftModeAvailableForGenerateVideoModel } from "./isDraftModeAvailableForGenerateVideoModel";
+import { isRunmuxSeedanceGenerateVideoModel } from "./isRunmuxSeedanceGenerateVideoModel";
 
 export const buildGenerateVideoRenderSettings = (
   {
@@ -35,9 +36,7 @@ export const buildGenerateVideoRenderSettings = (
     isDraftModeAvailableForGenerateVideoModel(model, draftRenderOptions);
   const isHappyWanModelSelected = model === HAPPY_WAN_SHOT_RENDER_ENGINE;
   const doesModelTakeRunmuxSoundAndSafety =
-    model !== "minimax_h3_max" &&
-    model !== "minimax_h3_local" &&
-    !isHappyWanModelSelected;
+    isRunmuxSeedanceGenerateVideoModel(model);
 
   return {
     mago_engine: GENERATE_VIDEO_MODEL_DEFINITION_BY_MODEL[model].name,

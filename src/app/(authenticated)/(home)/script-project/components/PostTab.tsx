@@ -1,4 +1,6 @@
+import { CloudRenderLockTooltip } from "@app/components/CloudRenderLock/CloudRenderLockTooltip";
 import { Text } from "@components/Text";
+import { useCloudRenderLockReason } from "@domains/cloud/useCloudRenderLockReason";
 import { useProject } from "@domains/project/useProject";
 import { usePinProjectShot } from "@domains/scriptProject/usePinProjectShot";
 import { useProjectCut } from "@domains/scriptProject/useProjectCut";
@@ -43,6 +45,9 @@ export const PostTab: React.FC<Props> = ({
   } = useProjectCut(projectId);
   const { data: project } = useProject(projectId);
   const isUpscaleAvailableForProject = project?.origin !== "local";
+  const cloudRenderLockReason = useCloudRenderLockReason({
+    isRenderedInMagoCloud: isUpscaleAvailableForProject
+  });
   const { data: dryRun } = useProjectUpscaleDryRun(projectId);
   const { outputSize } = useProjectOutputSize(projectId);
   const { mutate: upscaleShots, isPending: isUpscalingShots } =
@@ -76,39 +81,45 @@ export const PostTab: React.FC<Props> = ({
           </Text>
         )}
         {isUpscaleAvailableForProject && (
-          <GenerateRunButton
-            label={t("script_project.upscale_button.label")}
-            countLabel={
-              upscalableShotCount > 0
-                ? t("script_project.upscale_button.count", {
-                    count: upscalableShotCount
-                  })
-                : t("script_project.upscale_button.nothing")
-            }
-            cost={null}
-            isDisabled={
-              !canRender ||
-              upscalableShotCount === 0 ||
-              isUpscalingShots ||
-              isRunActive
-            }
-            isPending={isUpscalingShots || isRunActive}
-            onPress={() =>
-              upscaleShots(
-                { projectId, isDryRun: false },
-                {
-                  onSuccess: (result) => {
-                    if (result.plan_id)
-                      onRunStarted(
-                        result.plan_id,
-                        resolveWouldRunShotTimelineIds(result, shots)
-                      );
+          <CloudRenderLockTooltip
+            cloudRenderLockReason={cloudRenderLockReason}
+            placement="bottom"
+          >
+            <GenerateRunButton
+              label={t("script_project.upscale_button.label")}
+              countLabel={
+                upscalableShotCount > 0
+                  ? t("script_project.upscale_button.count", {
+                      count: upscalableShotCount
+                    })
+                  : t("script_project.upscale_button.nothing")
+              }
+              cost={null}
+              isDisabled={
+                !!cloudRenderLockReason ||
+                !canRender ||
+                upscalableShotCount === 0 ||
+                isUpscalingShots ||
+                isRunActive
+              }
+              isPending={isUpscalingShots || isRunActive}
+              onPress={() =>
+                upscaleShots(
+                  { projectId, isDryRun: false },
+                  {
+                    onSuccess: (result) => {
+                      if (result.plan_id)
+                        onRunStarted(
+                          result.plan_id,
+                          resolveWouldRunShotTimelineIds(result, shots)
+                        );
+                    }
                   }
-                }
-              )
-            }
-            testId="script-project-upscale"
-          />
+                )
+              }
+              testId="script-project-upscale"
+            />
+          </CloudRenderLockTooltip>
         )}
       </div>
 

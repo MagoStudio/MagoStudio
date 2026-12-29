@@ -9,14 +9,14 @@ export const resolveSoundtrackProjectId = async (
   createMirror = false
 ): Promise<string | null> => {
   if (!isLocalApp) return projectId;
-  const desktop = getLocalDesktopApi();
-  const project = await desktop.projects.get(projectId);
-  if (project?.origin !== "local") return projectId;
   if (!isCloudRenderAvailable()) {
     if (createMirror)
       throw new Error("Sign in to Mago Cloud to generate a soundtrack");
     return null;
   }
+  const desktop = getLocalDesktopApi();
+  const project = await desktop.projects.get(projectId);
+  if (project?.origin !== "local") return projectId;
   if (createMirror) {
     return ensureCloudMirrorOfLocalProject(backendCloudApi(), projectId);
   }

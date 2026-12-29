@@ -1,6 +1,5 @@
 import { useInputTrackFrameRange } from "@domains/renders/useInputTrackFrameRange";
 import { useFilteredAndSortedTracks } from "@domains/track/useFilteredAndSortedTracks";
-import { getTrackInputVideoId } from "@domains/track/utils/getTrackInputVideoId";
 import { isMaskTrack } from "@domains/track/utils/isMaskTrack";
 import { useQueue } from "@hooks/queue/useQueue";
 import { useTool } from "@hooks/tool/useTool";
@@ -38,9 +37,7 @@ export const TracksList: React.FC = () => {
     : videoTrack;
 
   const visibleTracks = isMaskTab
-    ? tracks.filter(
-        (t) => isMaskTrack(t) && getTrackInputVideoId(t) === inputTrackRow?.id
-      )
+    ? tracks.filter(isMaskTrack)
     : tracks.filter((track) => !isMaskTrack(track));
 
   const trackIdWithDoneStatus = getTrackIdWithDoneStatus(visibleTracks, queue);

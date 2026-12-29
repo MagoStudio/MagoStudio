@@ -21,7 +21,7 @@ type Props = {
   "data-testid"?: string;
   decoration?: "underline";
   disabled?: boolean;
-  lineHeight?: "relaxed" | "snug";
+  lineHeight?: "relaxed" | "snug" | "compact";
   overflow?: "hidden";
   select?: "none";
   textOverflow?: "ellipsis";
@@ -76,7 +76,8 @@ const alignClasses: Record<string, string> = {
 
 const lineHeightClasses: Record<string, string> = {
   relaxed: "leading-relaxed",
-  snug: "leading-snug"
+  snug: "leading-snug",
+  compact: "leading-4"
 };
 
 const whiteSpaceClasses: Record<string, string> = {

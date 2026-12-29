@@ -26,7 +26,9 @@ export const postSceneStoryboardGenerate = async (
     return SceneStoryboardSubmittedSchema.parse(
       (
         await backendApiClient.post(
-          `${buildSceneStoryboardPath(request)}/generate`
+          `${buildSceneStoryboardPath(request)}/generate`,
+          undefined,
+          { shouldFailWhenOffline: true }
         )
       ).data
     );

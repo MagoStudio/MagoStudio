@@ -13,6 +13,16 @@ describe("findComfyNodeRequirement", () => {
     });
   });
 
+  it("finds the pinned node pack of the MiniMax H3 encoder bridge", () => {
+    expect(findComfyNodeRequirement("PlatosKeyPatchCLIP")).toMatchObject({
+      url: "https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders",
+      installKind: "node",
+      downloadUrl: expect.stringContaining(
+        "/archive/8a38d362380bac49107579136ecf8ea12dced72e.zip"
+      )
+    });
+  });
+
   it("treats a core node as a ComfyUI update without a download", () => {
     const requirement = findComfyNodeRequirement("VAELoader");
     expect(requirement).toMatchObject({

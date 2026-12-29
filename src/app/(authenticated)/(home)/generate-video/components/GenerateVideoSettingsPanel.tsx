@@ -1,6 +1,8 @@
 import { Text } from "@components/Text";
 import { useIsReferenceImageUploading } from "@context/IsReferenceImageUploading";
 import { useImageAssets } from "@domains/asset/useImageAssets";
+import { useProject } from "@domains/project/useProject";
+import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useDraftRenderOptions } from "@domains/renders/useDraftRenderOptions";
 import { isFirstLastFrameVideoEngine } from "@domains/renders/utils/isFirstLastFrameVideoEngine";
 import { isSourceImage } from "@domains/renders/utils/isSourceImage";
@@ -20,6 +22,8 @@ import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
 import { useAtomValue } from "jotai";
 import { useTranslation } from "react-i18next";
 
+import { videoRenderTarget } from "@/platform/renderTarget";
+
 import {
   GENERATE_VIDEO_ASPECT_RATIO_IDS,
   GENERATE_VIDEO_MODEL_DEFINITION_BY_MODEL
@@ -36,6 +40,7 @@ import {
   generateVideoFormSchema
 } from "../utils/generateVideoFormSchema";
 import { isDraftModeAvailableForGenerateVideoModel } from "../utils/isDraftModeAvailableForGenerateVideoModel";
+import { isRunmuxSeedanceGenerateVideoModel } from "../utils/isRunmuxSeedanceGenerateVideoModel";
 import { resolveGenerateVideoDurationSecondsForModel } from "../utils/resolveGenerateVideoDurationSecondsForModel";
 import {
   listGenerateVideoResolutions,
@@ -59,6 +64,10 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
   } = useGenerateVideoFormValues();
   const { generateVideo, isGeneratingVideo, isGenerateVideoReady } =
     useGenerateVideo();
+  const { data: projectOrigin } = useProject(
+    useSelectedProjectId(),
+    (project) => project.origin
+  );
   const isRunmuxSafeModeOptOutAvailableForUser =
     useIsRunmuxSafeModeOptOutAvailableForUser();
   const { isReferenceImageUploading } = useIsReferenceImageUploading();
@@ -149,7 +158,7 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
 
   const isMinimax = model === "minimax_h3_max";
   const isHappyWanModelSelected = model === HAPPY_WAN_SHOT_RENDER_ENGINE;
-  const isSafetyShownForModel = !isMinimax && !isHappyWanModelSelected;
+  const isSafetyShownForModel = isRunmuxSeedanceGenerateVideoModel(model);
   const maxReferenceImageCount =
     findGenerateVideoMaxReferenceImageCountForModel(model);
   const isFirstLastFrame = isFirstLastFrameVideoEngine(model);
@@ -458,6 +467,9 @@ export const GenerateVideoSettingsPanel: React.FC = () => {
         </div>
       </div>
       <GenerateVideoGenerateBar
+        isRenderedInMagoCloud={
+          projectOrigin === "cloud" || videoRenderTarget(model) === "cloud"
+        }
         estimatedCredits={estimatedCredits}
         isGenerateBlocked={
           (isDraftModeOn && !isDraftModeAvailableForSelectedModel) ||

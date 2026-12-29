@@ -266,6 +266,14 @@ export const concatenateVideos = async (
   storyFinish?: { vertical: boolean; shortEdge: number | null }
 ): Promise<Buffer> => {
   if (!filenames.length) throw new Error("The local cut has no videos");
+  const filterVideo = storyFinishFilter(storyFinish);
+  if (
+    filenames.length === 1 &&
+    !soundtrack &&
+    !filterVideo &&
+    path.extname(filenames[0]).toLowerCase() === ".mp4"
+  )
+    return readFile(filenames[0]);
   const temporaryRoot = await mkdtemp(path.join(tmpdir(), "mago-studio-cut-"));
   const manifest = path.join(temporaryRoot, "inputs.ffconcat");
   const output = path.join(temporaryRoot, "cut.mp4");
@@ -278,7 +286,6 @@ export const concatenateVideos = async (
   });
   await writeFile(manifest, ["ffconcat version 1.0", ...entries].join("\n"));
   try {
-    const filterVideo = storyFinishFilter(storyFinish);
     await runCutFfmpeg([
       "-hide_banner",
       "-loglevel",

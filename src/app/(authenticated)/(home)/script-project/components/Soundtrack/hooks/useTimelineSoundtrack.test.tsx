@@ -1,56 +1,76 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook } from "@testing-library/react";
-import { type ReactNode } from "react";
-import { expect, it, vi } from "vitest";
+import { ProjectSoundtrack } from "@schemas/scriptProject";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { backendApiClient } from "@/lib/backend-api-client";
+import { renderWithProviders } from "@/test-utils/renderWithProviders";
 
 import { useTimelineSoundtrack } from "./useTimelineSoundtrack";
 
-const state = vi.hoisted(() => ({ origin: "local", compose: vi.fn() }));
+vi.mock("@/lib/backend-api-client", () => ({
+  backendApiClient: { get: vi.fn() }
+}));
 vi.mock("@domains/project/useProject", () => ({
-  useProject: () => ({ data: { origin: state.origin } })
+  useProject: () => ({ data: undefined })
 }));
 vi.mock("@domains/scriptProject/useProjectCut", () => ({
-  useProjectCut: () => ({})
-}));
-vi.mock("@domains/scriptProject/useProjectSoundtrack", () => ({
-  useProjectSoundtrack: () => ({
-    data: {
-      versions: [],
-      default_duration_s: 16,
-      min_duration_s: 3,
-      max_duration_s: 600
-    }
-  })
-}));
-vi.mock("@domains/scriptProject/useComposeSoundtrack", () => ({
-  useComposeSoundtrack: () => ({ mutate: state.compose })
+  useProjectCut: () => ({ data: undefined })
 }));
 
-it.each([
-  ["local", 12.5],
-  ["cloud", 16]
-] as const)(
-  "shows and composes the %s cut at the same duration",
-  (origin, seconds) => {
-    state.origin = origin;
-    const client = new QueryClient();
-    const { result } = renderHook(
-      () =>
-        useTimelineSoundtrack({
-          projectId: "film",
-          visibleShotCount: 2,
-          totalDurationFrames: 300
-        }),
-      {
-        wrapper: ({ children }: { children: ReactNode }) => (
-          <QueryClientProvider client={client}>{children}</QueryClientProvider>
-        )
-      }
-    );
-    expect(result.current.soundtrack?.default_duration_s).toBe(seconds);
-    result.current.generateSoundtrackForWholeCut();
-    expect(state.compose).toHaveBeenLastCalledWith(
-      expect.objectContaining({ durationSeconds: seconds })
-    );
-  }
-);
+const SOUNDTRACK_OF_EMPTY_CUT: ProjectSoundtrack = {
+  pinned_asset_id: null,
+  gain_db: -14,
+  gain_db_min: -30,
+  gain_db_max: 0,
+  default_duration_s: 0,
+  min_duration_s: 3,
+  max_duration_s: 600,
+  max_prompt_chars: 2000,
+  credits: 1,
+  versions: []
+};
+
+const TimelineSoundtrackLength: React.FC = () => {
+  const timelineSoundtrack = useTimelineSoundtrack({
+    projectId: "project-1",
+    visibleShotCount: 1,
+    totalDurationFrames: 0
+  });
+  return (
+    <>
+      <button onClick={timelineSoundtrack.openSoundtrackDialog}>open</button>
+      <button
+        onClick={timelineSoundtrack.openSoundtrackDialogWithPinnedVersionPrompt}
+      >
+        open with pinned prompt
+      </button>
+      <output>
+        {timelineSoundtrack.soundtrack?.default_duration_s ?? "loading"}
+      </output>
+    </>
+  );
+};
+
+describe("useTimelineSoundtrack", () => {
+  beforeEach(() => vi.mocked(backendApiClient.get).mockReset());
+
+  it.each(["open", "open with pinned prompt"])(
+    "reads the video's current length again on '%s'",
+    async (openButtonName) => {
+      const user = userEvent.setup();
+      vi.mocked(backendApiClient.get).mockResolvedValueOnce({
+        data: SOUNDTRACK_OF_EMPTY_CUT
+      });
+      renderWithProviders(<TimelineSoundtrackLength />);
+      expect(await screen.findByText("0")).toBeInTheDocument();
+
+      vi.mocked(backendApiClient.get).mockResolvedValue({
+        data: { ...SOUNDTRACK_OF_EMPTY_CUT, default_duration_s: 42 }
+      });
+      await user.click(screen.getByRole("button", { name: openButtonName }));
+
+      expect(await screen.findByText("42")).toBeInTheDocument();
+    }
+  );
+});

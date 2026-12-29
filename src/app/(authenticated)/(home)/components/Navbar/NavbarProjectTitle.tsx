@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudIcon } from "@components/CloudIcon";
+import { CloudProjectIcon } from "@app/components/CloudProjectIcon";
 import { InlineEditableText } from "@components/InlineEditableText";
 import { Text } from "@components/Text";
 import { ROUTES } from "@config/constants";
@@ -11,12 +11,11 @@ import { useUpdateProject } from "@domains/project/useUpdateProject";
 import { isGenerateVideoProjectPathname } from "@home/generate-video/utils/isGenerateVideoProjectPathname";
 import { isSocialMediaCreatorProjectPathname } from "@home/social-media-creator/utils/isSocialMediaCreatorProjectPathname";
 import { isAllProjectsModalOpenAtom, isShotsPanelOpenAtom } from "@store/atoms";
+import { cn } from "@utils";
 import { useSetAtom } from "jotai";
 import { usePathname } from "next/navigation";
-import { useTranslation } from "react-i18next";
 
 export const NavbarProjectTitle: React.FC = () => {
-  const { t } = useTranslation();
   const pathname = usePathname();
   const selectedProjectId = useSelectedProjectId();
   const { data: selectedProject } = useProject(selectedProjectId);
@@ -61,7 +60,13 @@ export const NavbarProjectTitle: React.FC = () => {
   };
 
   return (
-    <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 max-w-[40%] min-w-0 flex items-center">
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 max-w-[40%] min-w-0 flex items-center",
+        isSocialMediaCreatorPage &&
+          "max-sm:static max-sm:max-w-none max-sm:flex-1 max-sm:translate-x-0 max-sm:pl-1"
+      )}
+    >
       <div className="pointer-events-auto flex min-w-0 items-center">
         <InlineEditableText
           value={selectedProject.name}
@@ -87,16 +92,7 @@ export const NavbarProjectTitle: React.FC = () => {
             className="flex items-center gap-2 leading-5 transition-colors hover:text-glyph-primary"
           >
             {selectedProject.origin === "cloud" && (
-              <span
-                role="img"
-                aria-label={t("project_origin.ariaLabel", {
-                  origin: "cloud",
-                  defaultValue: "Project origin: cloud"
-                })}
-                className="flex shrink-0 items-center"
-              >
-                <CloudIcon className="size-4" />
-              </span>
+              <CloudProjectIcon className="size-4" />
             )}
             <span className="truncate">{selectedProject.name}</span>
           </Text>

@@ -75,11 +75,11 @@ const formatValuesForBackend = (
 
 export const magoV2_0_0EsrganUpscalerRenderModel: VideoModelDefinition = {
   name: VideoEngine.v2_0_0_esrgan_upscaler,
-  capabilities: {},
+  capabilities: { isRetired: true },
   displayName: "Upscaler",
   description: "Simple upscaling without creative alterations",
   type: "render",
-  status: "active",
+  status: "hidden",
   category: ModelCategory.UPSCALE,
   modeAvailability: {
     isRelaxedModeAvailable: true

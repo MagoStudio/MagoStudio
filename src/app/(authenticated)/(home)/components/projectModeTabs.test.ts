@@ -41,6 +41,17 @@ describe("getProjectModeTabs", () => {
     ]);
   });
 
+  it("puts the mask tab between edit-frame and upscale when it is available", () => {
+    const tabs = getProjectModeTabs({ t, isMaskTabAvailable: true });
+    expect(tabs.map((tab) => tab.id)).toEqual([
+      "render-video",
+      "edit-frame",
+      "mask",
+      "upscale",
+      "global-timeline"
+    ]);
+  });
+
   it("hides the plan tab where nothing implements it, team member or not", () => {
     // The desktop app: every plan call goes to the cloud backend and the
     // bridge has no arm for it, so showing the tab only offers a dead page.

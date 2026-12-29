@@ -8,8 +8,9 @@ import { useTranslation } from "react-i18next";
 import type { LocalTextModelProvider } from "../../../../../../../desktop/shared/contracts";
 
 import { ComfyVersionStatus } from "./ComfyVersionStatus";
-import { LocalModelSettingsPanel } from "./LocalModelSettingsPanel";
-import { LocalTextProviderRadios } from "./LocalTextProviderRadios";
+import type { LocalModelDomainId } from "./localModelDomains";
+import { LocalModelDomainTabs } from "./LocalModelDomainTabs";
+import { LocalTextProviderSettings } from "./LocalTextProviderSettings";
 import { SettingsStatusMark } from "./SettingsStatusMark";
 
 type Props = {
@@ -53,6 +54,8 @@ export const LocalSettingsModelsTab = ({
   const isComfyConnected = comfyConnectionReady === true;
 
   const [editingConnection, setEditingConnection] = useState(false);
+  const [selectedDomainId, setSelectedDomainId] =
+    useState<LocalModelDomainId>("text");
   return (
     <div className="flex flex-col gap-3">
       {isComfyConnected && (
@@ -119,50 +122,26 @@ export const LocalSettingsModelsTab = ({
           )}
         </div>
       )}
-      <div className="flex flex-col gap-1">
-        <span className="flex items-center gap-2">
-          <SettingsStatusMark
-            ready={textModelReady}
-            label={t("modelSettings.textProvider")}
+      <LocalModelDomainTabs
+        key={comfyEndpoint}
+        selectedDomainId={selectedDomainId}
+        onSelectedDomainIdChange={setSelectedDomainId}
+        endpoint={comfyEndpoint}
+        isComfyConnected={isComfyConnected}
+        textProviderSettings={
+          <LocalTextProviderSettings
+            textModelProvider={textModelProvider}
+            cloudAvailable={cloudAvailable}
+            onCloudSignIn={onCloudSignIn}
+            onTextModelChange={onTextModelChange}
+            textModelReady={textModelReady}
+            textModelHint={textModelHint}
           />
-          <Text component="span" variant="xs" color="glyph-secondary">
-            {t("modelSettings.textProvider")}
-          </Text>
-        </span>
-        <LocalTextProviderRadios
-          value={textModelProvider}
-          onChange={onTextModelChange}
-          cloudDisabled={Boolean(onCloudSignIn) || !cloudAvailable}
-        />
-        {textModelProvider === "cloud" && (
-          <Text variant="xs" color="glyph-secondary">
-            {t("modelSettings.localCaptionHint")}
-          </Text>
-        )}
-        {onCloudSignIn && (
-          <GhostButton className="self-start" onPress={onCloudSignIn}>
-            {t("localSettings.hints.signInForCloud")}
-          </GhostButton>
-        )}
-        {!onCloudSignIn && !cloudAvailable && (
-          <Text variant="xs" color="glyph-secondary">
-            {t("localSettings.hints.cloudUnavailable")}
-          </Text>
-        )}
-        {textModelReady === false && (
-          <Text variant="xs" color="glyph-error">
-            {textModelHint}
-          </Text>
-        )}
-      </div>
-      {isComfyConnected && (
-        <LocalModelSettingsPanel
-          key={comfyEndpoint}
-          endpoint={comfyEndpoint}
-          onSaved={onModelSettingsSaved}
-          onSetup={onSetupMagoStudio}
-        />
-      )}
+        }
+        isTextProviderReady={textModelReady}
+        onSaved={onModelSettingsSaved}
+        onSetup={onSetupMagoStudio}
+      />
     </div>
   );
 };

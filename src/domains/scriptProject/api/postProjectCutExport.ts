@@ -27,7 +27,8 @@ export const postProjectCutExport = async ({
       `/projects/${projectId}/cut/export`,
       soundtrack
         ? { dry_run: isDryRun, soundtrack: true, gain_db: soundtrack.gainDb }
-        : { dry_run: isDryRun }
+        : { dry_run: isDryRun },
+      { shouldFailWhenOffline: isDryRun }
     );
     return CutExportDispatchSchema.parse(response.data);
   } catch (error) {

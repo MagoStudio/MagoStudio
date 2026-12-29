@@ -23,6 +23,7 @@ type Props = {
   writeOwnWordsLabel: string;
   isDisabled: boolean;
   onWriteOwnWords: () => void;
+  buttonBesideWriteOwnWords?: React.ReactNode;
 };
 
 export const SocialMediaCreatorChatQuestion: React.FC<Props> = ({
@@ -34,7 +35,8 @@ export const SocialMediaCreatorChatQuestion: React.FC<Props> = ({
   options,
   writeOwnWordsLabel,
   isDisabled,
-  onWriteOwnWords
+  onWriteOwnWords,
+  buttonBesideWriteOwnWords
 }) => (
   <div
     role="group"
@@ -63,7 +65,7 @@ export const SocialMediaCreatorChatQuestion: React.FC<Props> = ({
         onAnswer={option.onAnswer}
       />
     ))}
-    <div className="flex">
+    <div className="flex flex-wrap gap-2">
       <GhostButton
         data-testid={`${testId}-write-own-words`}
         className={cn(
@@ -75,6 +77,7 @@ export const SocialMediaCreatorChatQuestion: React.FC<Props> = ({
       >
         {writeOwnWordsLabel}
       </GhostButton>
+      {buttonBesideWriteOwnWords}
     </div>
   </div>
 );

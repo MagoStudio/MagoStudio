@@ -58,9 +58,7 @@ export const copyModelsToRunningComfy = async (
       const aliases: Record<string, string[]> = {
         diffusion_models: ["diffusion_models", "unet"],
         unet: ["unet", "diffusion_models"],
-        text_encoders: item.name.endsWith(".gguf")
-          ? ["clip_gguf", "text_encoders", "clip"]
-          : ["text_encoders", "clip"]
+        text_encoders: ["text_encoders", "clip"]
       };
       const folder =
         (aliases[category] ?? [category])

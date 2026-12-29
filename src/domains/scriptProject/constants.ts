@@ -114,6 +114,8 @@ export type ShotRenderEngine = (typeof SHOT_RENDER_ENGINES)[number];
 export const SCENE_PREVIEW_SHOT_RENDER_ENGINE =
   VideoEngine.minimax_reference satisfies ShotRenderEngine;
 
+export const IS_FREE_SCENE_PREVIEW_OFFERED: boolean = false;
+
 export const TEXT_TO_VIDEO_PROJECT_ENGINES = [
   RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
   RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE,

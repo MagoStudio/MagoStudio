@@ -8,7 +8,7 @@ import {
 import { Select, SelectValue } from "react-aria-components/Select";
 import { useTranslation } from "react-i18next";
 
-import { chatInputGreyButtonClassName } from "./chatInputGreyButtonClassName";
+import { chatInputGlassButtonClassName } from "./chatInputGlassButtonClassName";
 
 type Props = {
   shortLengthOptions: { key: ShortLengthOptionKey; label: string }[];
@@ -37,7 +37,7 @@ export const SocialMediaCreatorShortLengthDropdown: React.FC<Props> = ({
       }}
     >
       <GhostButton
-        className={chatInputGreyButtonClassName}
+        className={chatInputGlassButtonClassName}
         endIcon={<Icon iconSet="16" iconName="chevron-down" />}
       >
         <SelectValue>{({ selectedText }) => selectedText}</SelectValue>

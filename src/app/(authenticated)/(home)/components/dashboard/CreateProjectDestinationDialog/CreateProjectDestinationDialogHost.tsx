@@ -3,12 +3,11 @@ import { useCreateNewProject } from "@domains/project/useCreateNewProject";
 import { useCreateScriptProject } from "@domains/scriptProject/useCreateScriptProject";
 import { buildProjectHrefForType } from "@domains/scriptProject/utils/buildProjectHrefForType";
 import { useNewVideoProjectModal } from "@home/components/dashboard/ProjectModal/useNewVideoProjectModal";
+import { useSignInToMagoCloud } from "@hooks/useSignInToMagoCloud";
 import { createProjectDestinationRequestAtom } from "@store/atoms/createProjectDestinationRequestAtom";
-import { useToast } from "@store/useToast";
 import { useAtom } from "jotai";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 
 import { ProjectCreationTarget } from "@/domains/project/projectCreationTarget";
 
@@ -16,9 +15,8 @@ import { CreateProjectDestinationDialog } from "./CreateProjectDestinationDialog
 import { useProjectCreationReadiness } from "./hooks/useProjectCreationReadiness";
 
 export const CreateProjectDestinationDialogHost: React.FC = () => {
-  const { t } = useTranslation();
   const router = useRouter();
-  const { showErrorToast } = useToast();
+  const signInToMagoCloud = useSignInToMagoCloud();
   const [request, setRequest] = useAtom(createProjectDestinationRequestAtom);
   const { isLocalProjectCreationReady, isCloudProjectCreationReady } =
     useProjectCreationReadiness();
@@ -88,11 +86,7 @@ export const CreateProjectDestinationDialogHost: React.FC = () => {
           }}
           onSignInToCloud={() => {
             closeDialog();
-            void window.mago.account.signOut().catch(() => {
-              showErrorToast({
-                message: t("notifications.cloud_sign_in_failed.description")
-              });
-            });
+            signInToMagoCloud();
           }}
         />
       )}

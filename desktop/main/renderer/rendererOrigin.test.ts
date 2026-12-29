@@ -65,6 +65,30 @@ describe("resolveBundlePath", () => {
     );
   });
 
+  it("serves dotted page prefetches from the nested static export", () => {
+    expect(
+      resolveBundlePath(
+        ROOT,
+        "/projects/__next.!group.!home.projects.__PAGE__.txt?_rsc=x"
+      )
+    ).toBe(
+      path.join(
+        ROOT,
+        "projects",
+        "__next.!group",
+        "!home",
+        "projects",
+        "__PAGE__.txt"
+      )
+    );
+    expect(resolveBundlePath(ROOT, "/__next._tree.txt")).toBe(
+      path.join(ROOT, "__next._tree.txt")
+    );
+    expect(
+      resolveBundlePath(ROOT, "/../__next.!group.__PAGE__.txt")
+    ).toBeNull();
+  });
+
   it("ignores the query string", () => {
     expect(resolveBundlePath(ROOT, "/app.js?v=2")).toBe(
       path.join(ROOT, "app.js")

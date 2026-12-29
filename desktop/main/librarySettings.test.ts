@@ -25,7 +25,7 @@ describe("LibrarySettings", () => {
     await Promise.all([
       settings.setComfyEndpoint("http://127.0.0.1:8188"),
       settings.setVlmBackend("qwen3-vl-4b-heretic-int8"),
-      settings.setScriptTextModel("qwen38-27b-q3"),
+      settings.setScriptTextModel("qwen38-27b-w4a8"),
       settings.setTextModelProvider("local"),
       settings.markLocalSetupCompleted(),
       settings.setInferredComfyInstall(
@@ -43,7 +43,7 @@ describe("LibrarySettings", () => {
     expect(stored).toMatchObject({
       comfyEndpoint: "http://127.0.0.1:8189",
       vlmBackend: "qwen3-vl-4b-heretic-int8",
-      selectedModelGroupVariants: { "local-llm": "qwen38-27b-q3" },
+      selectedModelGroupVariants: { "local-llm": "qwen38-27b-w4a8" },
       textModelProvider: "local",
       localSetupCompleted: true,
       inferredComfyInstall: { endpoint: "http://127.0.0.1:8188" }
@@ -181,7 +181,8 @@ describe("LibrarySettings", () => {
       "minimax-h3",
       "minimax-h3-draft-lora",
       "minimax-h3-turbo-lora",
-      "minimax-h3-vfx-loras"
+      "minimax-h3-vfx-loras",
+      "local-llm"
     ]);
   });
 
@@ -284,62 +285,53 @@ describe("LibrarySettings", () => {
     );
   });
 
-  it("defaults the script-shot text model to Q5 and persists Q3", async () => {
-    const settings = new LibrarySettings();
-
-    await expect(settings.getScriptTextModel()).resolves.toBe("qwen38-27b-q5");
-
-    await settings.setScriptTextModel("qwen38-27b-q3");
-
-    await expect(settings.getScriptTextModel()).resolves.toBe("qwen38-27b-q3");
-    await expect(settings.getSelectedModelGroupVariants()).resolves.toEqual({
-      "local-llm": "qwen38-27b-q3"
-    });
-  });
-
-  it("keeps the automatic setup recommendation separate from endpoint-specific user variants", async () => {
-    const settings = new LibrarySettings();
-    await settings.setScriptTextModel("qwen38-27b-q3");
+  it("preserves global Q5 and endpoint Q3 choices independently", async () => {
+    await writeFile(
+      path.join(electronState.userDataPath, "settings.json"),
+      JSON.stringify({
+        selectedModelGroupVariants: { "local-llm": "qwen38-27b-q5" }
+      })
+    );
     await writeFile(
       path.join(electronState.userDataPath, "model-settings.json"),
       JSON.stringify({
         endpoints: {
           "http://127.0.0.1:8188": {
             settings: {
-              models: { text: { variant: "qwen38-27b-q5" } },
+              models: { text: { variant: "qwen38-27b-q3" } },
               memoryPolicy: "auto"
             }
           }
         }
       })
     );
-    await expect(settings.getScriptTextModel()).resolves.toBe("qwen38-27b-q5");
-    await expect(settings.getSetupScriptTextModel()).resolves.toBe(
-      "qwen38-27b-q3"
-    );
-    await settings.setComfyEndpoint("http://other:8188");
+    const settings = new LibrarySettings();
     await expect(settings.getScriptTextModel()).resolves.toBe("qwen38-27b-q3");
+    await expect(settings.getSetupScriptTextModel()).resolves.toBe(
+      "qwen38-27b-q5"
+    );
+    await expect(settings.getSelectedModelGroupVariants()).resolves.toEqual({
+      "local-llm": "qwen38-27b-q5"
+    });
   });
 
   it("reads a script text model saved before per-group variants, and moves it on the next variant write", async () => {
     const settingsPath = path.join(electronState.userDataPath, "settings.json");
     await writeFile(
       settingsPath,
-      JSON.stringify({ scriptTextModel: "qwen38-27b-q3" })
+      JSON.stringify({ scriptTextModel: "qwen38-27b-w4a8" })
     );
     const settings = new LibrarySettings();
-
-    await expect(settings.getScriptTextModel()).resolves.toBe("qwen38-27b-q3");
     await expect(settings.getSelectedModelGroupVariants()).resolves.toEqual({
-      "local-llm": "qwen38-27b-q3"
+      "local-llm": "qwen38-27b-w4a8"
     });
 
-    await settings.setSelectedModelGroupVariant("local-llm", "qwen38-27b-q5");
+    await settings.setSelectedModelGroupVariant("local-llm", "qwen38-27b-w4a8");
 
     const stored = JSON.parse(await readFile(settingsPath, "utf8"));
     expect(stored.scriptTextModel).toBeUndefined();
     expect(stored.selectedModelGroupVariants).toEqual({
-      "local-llm": "qwen38-27b-q5"
+      "local-llm": "qwen38-27b-w4a8"
     });
   });
 
@@ -357,6 +349,8 @@ describe("LibrarySettings", () => {
     const settings = new LibrarySettings();
 
     await expect(settings.getSelectedModelGroupVariants()).resolves.toEqual({});
-    await expect(settings.getScriptTextModel()).resolves.toBe("qwen38-27b-q5");
+    await expect(settings.getScriptTextModel()).resolves.toBe(
+      "qwen38-27b-w4a8"
+    );
   });
 });

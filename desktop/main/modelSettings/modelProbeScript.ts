@@ -5,23 +5,11 @@ action = request['action']
 _dll_handles=[]
 if os.name=='nt':
     import sysconfig
-    for package in ('llama_cpp','torch'):
+    for package in (('llama_cpp','torch') if request.get('llama') else ('torch',)):
         directory=os.path.join(sysconfig.get_path('platlib'),package,'lib')
         if os.path.isdir(directory):
             _dll_handles.append(os.add_dll_directory(directory))
             os.environ['PATH']=directory+os.pathsep+os.environ.get('PATH','')
-
-def init_llama_backends(llama_cpp):
-    library_directory=os.path.join(os.path.dirname(llama_cpp.__file__),'lib')
-    load_backends_from_path=getattr(llama_cpp,'ggml_backend_load_all_from_path',None)
-    load_all_backends=getattr(llama_cpp,'ggml_backend_load_all',None)
-    backend_load_error=None
-    try:
-        if load_backends_from_path and os.path.isdir(library_directory): load_backends_from_path(library_directory.encode())
-        elif load_all_backends: load_all_backends()
-    except Exception as e: backend_load_error=str(e)
-    llama_cpp.llama_backend_init()
-    return backend_load_error
 
 def header(filename):
     with open(filename, 'rb') as f:
@@ -77,11 +65,23 @@ def header(filename):
             tensors[name] = {'shape':shape,'dtype':dtype}
         return {'format':'gguf','metadata':metadata,'tensors':tensors}
 
+def init_llama_backends(llama_cpp):
+    library_directory=os.path.join(os.path.dirname(llama_cpp.__file__),'lib')
+    load_backends_from_path=getattr(llama_cpp,'ggml_backend_load_all_from_path',None)
+    load_all_backends=getattr(llama_cpp,'ggml_backend_load_all',None)
+    backend_load_error=None
+    try:
+        if load_backends_from_path and os.path.isdir(library_directory): load_backends_from_path(library_directory.encode())
+        elif load_all_backends: load_all_backends()
+    except Exception as e: backend_load_error=str(e)
+    llama_cpp.llama_backend_init()
+    return backend_load_error
+
 def probe_runtime():
     result = {'python':sys.executable,'pythonVersion':platform.python_version(),'platform':sys.platform,'machine':platform.machine()}
     import importlib.metadata
     result['packages']={}
-    for package in ('torch','torchvision','torchaudio','llama-cpp-python'):
+    for package in ('torch','torchvision','torchaudio'):
         try: result['packages'][package]=importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError: pass
     try:
@@ -100,13 +100,35 @@ def probe_runtime():
             free,total=torch.cuda.mem_get_info()
             result.update(vramFree=free,vramTotal=total)
     except Exception as e: result['torchError']=str(e)
-    try:
-        import llama_cpp
-        backend_load_error=init_llama_backends(llama_cpp)
-        if backend_load_error: result['llamaBackendLoadError']=backend_load_error
-        result.update(llamaVersion=llama_cpp.__version__,llamaGpu=bool(llama_cpp.llama_supports_gpu_offload()),llamaSystem=llama_cpp.llama_print_system_info().decode('utf-8', errors='replace'))
-    except Exception as e: result['llamaError']=str(e)
+    if request.get('llama'):
+        try: result['packages']['llama-cpp-python']=importlib.metadata.version('llama-cpp-python')
+        except importlib.metadata.PackageNotFoundError: pass
+        try:
+            import llama_cpp
+            backend_load_error=init_llama_backends(llama_cpp)
+            if backend_load_error: result['llamaBackendLoadError']=backend_load_error
+            result.update(llamaVersion=llama_cpp.__version__,llamaGpu=bool(llama_cpp.llama_supports_gpu_offload()),llamaSystem=llama_cpp.llama_print_system_info().decode('utf-8', errors='replace'))
+        except Exception as e: result['llamaError']=str(e)
     return result
+
+def check_text_model(candidate,details):
+    if request.get('llama'):
+        if candidate['format']!='gguf': return {'status':'mismatch','message':'GGUF_EXPECTED','details':details}
+        architecture=candidate['metadata'].get('general.architecture')
+        embedding=candidate['metadata'].get(str(architecture)+'.embedding_length')
+        blocks=candidate['metadata'].get(str(architecture)+'.block_count')
+        prediction_layers=candidate['metadata'].get(str(architecture)+'.nextn_predict_layers',0)
+        if architecture != 'qwen35' or embedding != 5120 or prediction_layers not in (0,1) or blocks != 64 + prediction_layers:
+            return {'status':'mismatch','message':'GGUF_SHAPE_MISMATCH','details':details}
+        else: return {'status':'success','message':'TEXT_MODEL_COMPATIBLE','details':details}
+
+    if candidate['format']!='safetensors': return {'status':'mismatch','message':'SAFETENSORS_EXPECTED','details':details}
+    prefix='model.language_model.'
+    norm=candidate['tensors'].get(prefix+'norm.weight')
+    layers={k[len(prefix+'layers.'):].split('.')[0] for k in candidate['tensors'] if k.startswith(prefix+'layers.')}
+    has_linear_attention=any(k.startswith(prefix+'layers.0.linear_attn.') for k in candidate['tensors'])
+    if not norm or norm['shape']!=[5120] or len(layers)!=64 or not has_linear_attention: return {'status':'mismatch','message':'TEXT_MODEL_SHAPE_MISMATCH','details':details}
+    return {'status':'success','message':'TEXT_MODEL_COMPATIBLE','details':details}
 
 def comparison_tensors(model):
     tensors=model['tensors']
@@ -127,18 +149,10 @@ try:
         baseline = header(request['reference']) if request.get('reference') and os.path.isfile(request['reference']) else None
         details = {'format':candidate['format'],'metadata':candidate['metadata'],'tensorCount':len(candidate['tensors'])}
         if request.get('model') == 'text':
-            architecture=candidate['metadata'].get('general.architecture')
-            embedding=candidate['metadata'].get(str(architecture)+'.embedding_length')
-            blocks=candidate['metadata'].get(str(architecture)+'.block_count')
-            prediction_layers=candidate['metadata'].get(str(architecture)+'.nextn_predict_layers',0)
-            # Supported exports can include one additional prediction layer.
-            # It is counted in GGUF block_count, not in the 64 base layers.
-            if architecture != 'qwen35' or embedding != 5120 or prediction_layers not in (0,1) or blocks != 64 + prediction_layers:
-                result={'status':'mismatch','message':'Expected Qwen 27B qwen35 architecture with embedding width 5120 and 64 base layers (optionally one prediction layer)','details':details}
-            else: result={'status':'success','message':'Architecture and embedding shape match. Runtime loading is a separate check.','details':details}
+            result=check_text_model(candidate,details)
         if request.get('role') == 'lora':
             result={'status':'unknown','message':'LoRA rank and target layers can differ from the recommended file. Test this candidate with the selected base model before using it.','details':details}
-        elif (request.get('model')!='text' or result['status']=='success') and baseline and baseline['format'] == candidate['format']:
+        elif request.get('model')!='text' and baseline and baseline['format'] == candidate['format']:
             left,right=comparison_tensors(baseline),comparison_tensors(candidate)
             common=set(left)&set(right)
             comparable=common if candidate['format']=='gguf' else {k for k in common if left[k]['dtype'] in ('F32','F16','BF16') and right[k]['dtype'] in ('F32','F16','BF16')}
@@ -153,69 +167,72 @@ try:
                 result={'status':'unknown','message':'Headers are valid, but the tensor signatures cannot be verified. Test this candidate with the installed loader.','details':details}
             else: result={'status':'success','message':'Comparable tensor shapes match. Quantization support and memory fit require a load test.','details':details}
         elif request.get('model')!='text': result={'status':'unknown','message':'A comparable recommended file is unavailable. Run a candidate load test before selecting this file.','details':details}
+    elif action == 'load' and request.get('llama'):
+        import llama_cpp
+        backend_load_error=init_llama_backends(llama_cpp)
+        if request['options']['layers'] != 0 and not llama_cpp.llama_supports_gpu_offload(): raise RuntimeError('GPU offload is requested, but the installed llama.cpp backend is CPU only. Repair the runtime or select CPU mode.'+(' Loading the GPU backend failed: '+backend_load_error if backend_load_error else ''))
+        from llama_cpp import Llama
+        options=request['options']
+        flash_attention_option={'flash_attn_type':1} if 'flash_attn_type' in inspect.signature(Llama.__init__).parameters else {'flash_attn':True}
+        model=Llama(model_path=request['path'],n_gpu_layers=options['layers'],n_ctx=options['context'],n_batch=options['batch'],n_ubatch=min(options['batch'],1024),offload_kqv=options['offloadCache'],use_mmap=options['memoryMap'],type_k=8,type_v=8,verbose=True,**flash_attention_option)
+        model.close()
+        result={'status':'success','message':'GGUF_LOAD_PASSED'}
     elif action == 'load':
-        if request['model'] == 'text':
-            import llama_cpp
-            backend_load_error=init_llama_backends(llama_cpp)
-            if request['options']['layers'] != 0 and not llama_cpp.llama_supports_gpu_offload(): raise RuntimeError('GPU offload is requested, but the installed llama.cpp backend is CPU only. Repair the runtime or select CPU mode.'+(' Loading the GPU backend failed: '+backend_load_error if backend_load_error else ''))
-            from llama_cpp import Llama
-            options=request['options']
-            flash_attention_option={'flash_attn_type':1} if 'flash_attn_type' in inspect.signature(Llama.__init__).parameters else {'flash_attn':True}
-            model=Llama(model_path=request['path'],n_gpu_layers=options['layers'],n_ctx=options['context'],n_batch=options['batch'],n_ubatch=min(options['batch'],1024),offload_kqv=options['offloadCache'],use_mmap=options['memoryMap'],type_k=8,type_v=8,verbose=True,**flash_attention_option)
-            model.close()
-        else:
-            root=request['root']
-            os.chdir(root)
-            sys.path.insert(0,root)
-            sys.argv=['main.py','--disable-auto-launch']
-            if request.get('memoryPolicy')=='low-vram': sys.argv.append('--lowvram')
-            import comfy.options
-            comfy.options.enable_args_parsing()
-            import asyncio, inspect, nodes, server
-            from comfy import model_management
-            loop=asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            if 'asset_manager' in inspect.signature(server.PromptServer).parameters:
-                from app.assets.manager import default_asset_manager
-                prompt_server=server.PromptServer(loop,default_asset_manager())
-            else: prompt_server=server.PromptServer(loop)
-            config=os.path.join(root,'extra_model_paths.yaml')
-            if os.path.isfile(config):
-                import utils.extra_config
-                utils.extra_config.load_extra_path_config(config)
-            import folder_paths
-            for category,folders in request.get('categories',{}).items():
-                for folder in folders: folder_paths.add_model_folder_path(category,folder)
-            loop.run_until_complete(nodes.init_extra_nodes(init_custom_nodes=True,init_api_nodes=False))
-            loader=request['loader']
-            cls=nodes.NODE_CLASS_MAPPINGS.get(loader)
-            if cls is None: raise ValueError('Required loader is missing: '+loader)
-            inputs=request['inputs']
-            schema=cls.INPUT_TYPES()
-            for key,spec in {**schema.get('required',{}),**schema.get('optional',{})}.items():
-                if key in inputs: continue
-                choices=spec[0]
-                options=spec[1] if len(spec)>1 and isinstance(spec[1],dict) else {}
-                if 'default' in options: inputs[key]=options['default']
-                elif isinstance(choices,list) and choices: inputs[key]=choices[0]
-            if 'model' in schema.get('required',{}) and 'model' not in inputs:
-                base=nodes.NODE_CLASS_MAPPINGS[request['baseLoader']]
-                base_inputs=request['baseInputs']
-                if request['baseLoader']=='UNETLoader': base_inputs['weight_dtype']='default'
-                inputs['model']=getattr(base(),base.FUNCTION)(**base_inputs)[0]
-            loaded=getattr(cls(),cls.FUNCTION)(**inputs)
-            if request.get('role')=='lora' and loader != 'MiniMaxH3PDDAccApply' and not getattr(loaded[0],'patches',{}): raise ValueError('LoRA tensor keys did not match the selected base model')
-            if request.get('role')=='main':
-                config=getattr(getattr(loaded[0],'model',None),'model_config',None)
-                actual=type(config).__name__.lower()
-                expected={'qwen-image':'qwenimage','qwen-edit':'qwenimage','flux':'flux2','minimax':'minimax'}[request['model']]
-                if expected not in actual: raise ValueError('Loaded model architecture '+actual+' does not match expected '+expected)
-            for item in loaded:
-                patcher=item if hasattr(item,'model_size') else getattr(item,'patcher',None)
-                if patcher is not None: model_management.load_models_gpu([patcher])
-            del loaded
-            model_management.unload_all_models()
-            gc.collect()
+        root=request['root']
+        os.chdir(root)
+        sys.path.insert(0,root)
+        sys.argv=['main.py','--disable-auto-launch']
+        if request.get('memoryPolicy')=='low-vram': sys.argv.append('--lowvram')
+        import comfy.options
+        comfy.options.enable_args_parsing()
+        import asyncio, inspect, nodes, server
+        from comfy import model_management
+        loop=asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        if 'asset_manager' in inspect.signature(server.PromptServer).parameters:
+            from app.assets.manager import default_asset_manager
+            prompt_server=server.PromptServer(loop,default_asset_manager())
+        else: prompt_server=server.PromptServer(loop)
+        config=os.path.join(root,'extra_model_paths.yaml')
+        if os.path.isfile(config):
+            import utils.extra_config
+            utils.extra_config.load_extra_path_config(config)
+        import folder_paths
+        for category,folders in request.get('categories',{}).items():
+            for folder in folders: folder_paths.add_model_folder_path(category,folder)
+        loop.run_until_complete(nodes.init_extra_nodes(init_custom_nodes=True,init_api_nodes=False))
+        loader=request['loader']
+        cls=nodes.NODE_CLASS_MAPPINGS.get(loader)
+        if cls is None: raise ValueError('Required loader is missing: '+loader)
+        inputs=request['inputs']
+        schema=cls.INPUT_TYPES()
+        for key,spec in {**schema.get('required',{}),**schema.get('optional',{})}.items():
+            if key in inputs: continue
+            choices=spec[0]
+            options=spec[1] if len(spec)>1 and isinstance(spec[1],dict) else {}
+            if 'default' in options: inputs[key]=options['default']
+            elif isinstance(choices,list) and choices: inputs[key]=choices[0]
+        if 'model' in schema.get('required',{}) and 'model' not in inputs:
+            base=nodes.NODE_CLASS_MAPPINGS[request['baseLoader']]
+            base_inputs=request['baseInputs']
+            if request['baseLoader']=='UNETLoader': base_inputs['weight_dtype']='default'
+            inputs['model']=getattr(base(),base.FUNCTION)(**base_inputs)[0]
+        loaded=getattr(cls(),cls.FUNCTION)(**inputs)
+        if request.get('role')=='lora' and loader != 'MiniMaxH3PDDAccApply' and not getattr(loaded[0],'patches',{}): raise ValueError('LoRA tensor keys did not match the selected base model')
+        if request['model']=='text':
+            encoder=type(getattr(loaded[0],'cond_stage_model',None)).__name__
+            if not encoder.startswith('Qwen35'): raise ValueError('Loaded text model '+encoder+' is not Qwen 27B')
+        elif request.get('role')=='main':
+            config=getattr(getattr(loaded[0],'model',None),'model_config',None)
+            actual=type(config).__name__.lower()
+            expected={'qwen-image':'qwenimage','qwen-edit':'qwenimage','flux':'flux2','minimax':'minimax'}[request['model']]
+            if expected not in actual: raise ValueError('Loaded model architecture '+actual+' does not match expected '+expected)
+        for item in loaded:
+            patcher=item if hasattr(item,'model_size') else getattr(item,'patcher',None)
+            if patcher is not None: model_management.load_models_gpu([patcher])
+        del loaded
+        model_management.unload_all_models()
+        gc.collect()
         result={'status':'success','message':'Component load test passed. Generation and combined workflow memory have not been tested.'}
     else: raise ValueError('Unknown probe action')
 except Exception as e:

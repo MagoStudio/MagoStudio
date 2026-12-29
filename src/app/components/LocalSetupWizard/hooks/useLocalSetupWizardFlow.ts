@@ -134,6 +134,7 @@ export const useLocalSetupWizardFlow = () => {
     ...resolveModelGroupSelection({
       groupId: group.groupId,
       state: group.state,
+      isIncludedInMinimal: group.isIncludedInMinimal,
       userChoice: modelGroupChoices[group.groupId]
     })
   }));

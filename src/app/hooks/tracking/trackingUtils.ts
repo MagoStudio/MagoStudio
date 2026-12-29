@@ -49,7 +49,12 @@ import {
   ImageToVideoCreateShotFromRenderActionProperties,
   OnboardingHardReloadDiagnosticProperties,
   OnboardingVideoSelectedProperties,
-  OnboardingVideoType
+  OnboardingVideoType,
+  StoriesChangeSentProperties,
+  StoriesGenerateClickProperties,
+  StoriesIdeaSentProperties,
+  StoriesVideoDownloadProperties,
+  StoriesVideoReadyProperties
 } from "./types";
 import { formatTrackingValue } from "./utils/formatTrackingValue";
 
@@ -554,6 +559,44 @@ export const trackingUtils = {
     },
     finished: () => {
       trackEvent<BaseEventProperties>("onboarding_finished", {});
+    }
+  },
+
+  storiesActions: {
+    ideaSent: (properties: Omit<StoriesIdeaSentProperties, "timestamp">) => {
+      trackEvent<StoriesIdeaSentProperties>("stories_idea_sent", properties);
+    },
+    generateClick: (
+      properties: Omit<StoriesGenerateClickProperties, "timestamp">
+    ) => {
+      trackEvent<StoriesGenerateClickProperties>(
+        "stories_generate_click",
+        properties
+      );
+    },
+    videoReady: (
+      properties: Omit<StoriesVideoReadyProperties, "timestamp">
+    ) => {
+      trackEvent<StoriesVideoReadyProperties>(
+        "stories_video_ready",
+        properties
+      );
+    },
+    videoDownload: (
+      properties: Omit<StoriesVideoDownloadProperties, "timestamp">
+    ) => {
+      trackEvent<StoriesVideoDownloadProperties>(
+        "stories_video_download",
+        properties
+      );
+    },
+    changeSent: (
+      properties: Omit<StoriesChangeSentProperties, "timestamp">
+    ) => {
+      trackEvent<StoriesChangeSentProperties>(
+        "stories_change_sent",
+        properties
+      );
     }
   },
 

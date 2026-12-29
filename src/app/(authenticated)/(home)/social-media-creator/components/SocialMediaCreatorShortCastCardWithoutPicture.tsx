@@ -1,5 +1,8 @@
-import { Icon } from "@components/Icon";
 import { Text } from "@components/Text";
+import { cn } from "@utils";
+
+import { getChatPictureTileClassName } from "./getChatPictureTileClassName";
+import { SocialMediaCreatorFailedPictureIcon } from "./SocialMediaCreatorFailedPictureIcon";
 
 type Props = {
   castMemberName: string;
@@ -14,16 +17,13 @@ export const SocialMediaCreatorShortCastCardWithoutPicture: React.FC<Props> = ({
     data-testid="batch-chat-asset-card-without-picture"
     className="flex flex-col gap-1"
   >
-    <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-glyph-invert-main bg-surface-primary">
-      {hasPictureFailed && (
-        <div className="absolute inset-0 flex items-center justify-center">
-          <Icon
-            iconSet="16-filled"
-            iconName="error"
-            className="text-glyph-error"
-          />
-        </div>
+    <div
+      className={cn(
+        "aspect-square",
+        getChatPictureTileClassName({ hasPictureFailed })
       )}
+    >
+      {hasPictureFailed && <SocialMediaCreatorFailedPictureIcon />}
     </div>
     <Text
       component="span"

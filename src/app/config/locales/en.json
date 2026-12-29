@@ -5,6 +5,7 @@
       "labelWithProgress": "Local setup {{percentage}}%"
     },
     "existingComfy": {
+      "textGeneration": "{{model}} — text generation",
       "title": "Using your own ComfyUI",
       "checking": "Checking ComfyUI and setup…",
       "speedups": {
@@ -76,11 +77,11 @@
       "groups": {
         "minimal": {
           "name": "Minimal",
-          "description": "ComfyUI, MiniMax H3 video with all three Pika Flex speedups and VFX LoRAs, and Qwen3-VL captioning."
+          "description": "ComfyUI, MiniMax H3 with Qwen3.8 27B W4A8 and the H3 adapter, all three Pika Flex speedups, VFX LoRAs and Qwen3-VL captioning."
         },
         "local-llm": {
           "name": "Local LLM",
-          "description": "Qwen3.8 27B for script and prompt writing. Q5 or Q3, picked from your video memory."
+          "description": "W4A8 shares its file with MiniMax H3. Q3 and Q5 require llama.cpp."
         },
         "qwen-image": {
           "name": "Qwen Image",
@@ -102,7 +103,8 @@
       "continue": "Continue",
       "loadError": "Unable to read which models are installed.",
       "startFailed": "Unable to start the download.",
-      "insufficientSpace": "You need {{required}} GB in the Mago install folder. It has {{free}} GB free."
+      "insufficientSpace": "You need {{required}} GB in the Mago install folder. It has {{free}} GB free.",
+      "includedInMinimal": "Included in Minimal"
     },
     "updateInstallation": {
       "label": "Update installation",
@@ -255,8 +257,6 @@
       "endpointAriaLabel": "ComfyUI API endpoint",
       "textModelLabel": "Text model",
       "textModelCloud": "Gemini (Mago cloud)",
-      "textModelQwenQ3": "Qwen3.8 27B Q3 (local, lower memory)",
-      "textModelQwenQ5": "Qwen3.8 27B Q5 (local, higher quality)",
       "comfyVersion": "ComfyUI {{version}}",
       "comfyVersionTooOld": "Mago Studio needs ComfyUI {{required}} or later. Update ComfyUI, then restart it."
     },
@@ -1834,6 +1834,9 @@
     }
   },
   "notifications": {
+    "video_file_not_found": {
+      "description": "Video file not found. It was probably moved or deleted."
+    },
     "cloud_sign_in_failed": {
       "description": "Unable to open sign-in. Please try again."
     },
@@ -4578,7 +4581,7 @@
       "description": "Mago engine works great to stylize or transform any videos. You need to stylize/transform a frame that will be used as reference for the clip.\n\nMago character engine is best for character replacement where lip-sync and face expression are essential.\n\nDreamlike engine is an old-school engine, fit for more artistic renders."
     },
     "upscale_engine": {
-      "description": "Upscaler stays true to the source — no added detail, no reinterpretation.\n\nCreative Upscaler generates new detail. Useful when Upscaler isn't enough.\n\nTopaz Upscaler gives a sharp, faithful upscale by Topaz, up to 4K.\n\nMago SDR-to-HDR expands brightness and color range for HDR displays, without changing resolution or detail."
+      "description": "Topaz Upscaler gives a sharp, faithful upscale by Topaz, up to 4K."
     },
     "style_reference": {
       "label": "Style reference",
@@ -6151,7 +6154,9 @@
     "label": "Restart scenario"
   },
   "project_origin": {
-    "ariaLabel": "Project origin: cloud"
+    "ariaLabel": "Project origin: cloud",
+    "cloudSignedOut": "Cloud project. You are not signed in to Mago cloud.",
+    "cloudOffline": "Cloud project. You are offline."
   },
   "runLocally": {
     "title": "Run Mago locally for free",
@@ -6164,7 +6169,22 @@
     "connectCloud": "Connect Mago cloud",
     "description": "The models for local rendering are still downloading, so this render cannot run on your graphics card yet. You can connect the cloud version and render there in the meantime."
   },
+  "cloudProjectUnavailable": {
+    "signedOut": {
+      "title": "You are not signed in to Mago cloud",
+      "description": "This is a cloud project. You see the copy saved on this computer. Sign in to save changes and to render."
+    },
+    "noNetwork": {
+      "title": "You are offline",
+      "description": "This is a cloud project. You see the copy saved on this computer. Changes are sent when you are back online. Keep Mago open until then, or they are lost."
+    }
+  },
+  "cloudRenderLock": {
+    "signedOut": "Sign in to Mago cloud to render.",
+    "noNetwork": "You are offline. Connect to the internet to render with Mago cloud."
+  },
   "libraryHealth": {
+    "missingFile": "File not found. It was probably moved or deleted: {{path}}",
     "title": "Library needs attention ({{count}})",
     "kinds": {
       "database": "Database",
@@ -6206,8 +6226,12 @@
     },
     "installedOnly": "File installed",
     "unverifiedFile": "File unverified",
-    "heading": "Model settings",
-    "modelType": "Model type",
+    "model": "Model",
+    "domains": {
+      "text": "Text",
+      "video": "Video",
+      "image": "Image"
+    },
     "filesHeading": "Files & variants",
     "loadHeading": "Load settings",
     "debugHeading": "Debug info",
@@ -6272,7 +6296,14 @@
     "contextWarning": "Smaller contexts reduce the response budget and may not fit long scripts. Increase the context if the loader reports an oversized prompt.",
     "cacheOffload": "Offload attention cache to GPU",
     "memoryMap": "Memory-map model file",
-    "textRuntimeHint": "Automatic reserves memory for the context and runtime. Check the llama.cpp backend separately; a working image GPU does not prove text GPU acceleration.",
+    "probe": {
+      "ggufExpected": "Select a GGUF text model for Q3 or Q5.",
+      "ggufShapeMismatch": "Expected a Qwen 27B GGUF model with the qwen35 architecture, embedding width 5120, 64 base layers and up to one prediction layer.",
+      "textModelCompatible": "The model architecture and dimensions match. Test loading separately.",
+      "safetensorsExpected": "Native text generation requires a safetensors file. Select Q3 or Q5 for GGUF.",
+      "textModelShapeMismatch": "Expected Qwen 27B text weights with embedding width 5120 and 64 layers.",
+      "ggufLoadPassed": "The GGUF model loaded successfully."
+    },
     "memoryPolicy": "ComfyUI memory policy",
     "serverPolicyHint": "Shared by all models on this ComfyUI host. Managed portable installs apply this at the next launch.",
     "lowVram": "Low VRAM (restart ComfyUI)",
@@ -6300,6 +6331,12 @@
     "recommendedFileSection": "Recommended model",
     "localFilesSection": "Local files",
     "notInstalled": "Not installed",
+    "encoderBridge": {
+      "label": "Qwen3.8 27B W4A8 with H3 adapter (experimental)",
+      "hint": "Uses the Local LLM file as the MiniMax H3 text encoder. Reference quality is not verified yet.",
+      "adapterMissing": "The H3 adapter is not installed on the ComfyUI host yet.",
+      "requirementsMissing": "Install the H3 adapter and its node pack before selecting this text encoder."
+    },
     "recommendedFileMissing": "This file is not installed on the ComfyUI host yet.",
     "fileInstalled": "{{file}}: installed",
     "filePassedCheck": "{{file}}: passed a check",
@@ -6311,11 +6348,14 @@
     "missingUpscaleNodesHint": "Install the node pack and restart ComfyUI to upscale videos with LTX.",
     "missingWorkflowNodesHeading": "Missing ComfyUI nodes for {{model}}",
     "missingWorkflowNodesHint": "{{model}} cannot run until these nodes are installed. Install them and restart ComfyUI.",
-    "llamaCppPackageMissing": "llama.cpp (llama-cpp-python) is not installed in ComfyUI's Python, so this model cannot run. Use Repair GPU runtime below to install it.",
     "missingNodeNames": "Missing nodes: {{names}}",
     "updateComfyUi": "Update ComfyUI",
     "speedup": "Speedup LoRA",
-    "speedupChoices": "Speedup choices"
+    "speedupChoices": "Speedup choices",
+    "llamaRequired": "Q3 and Q5 require the Simple Qwen node pack and llama-cpp-python in ComfyUI.",
+    "llamaMissing": "llama-cpp-python is missing. Install the Simple Qwen node pack or use Repair GPU runtime.",
+    "ggufVariant": "{{variant}} (llama.cpp)",
+    "w4a8Recommended": "W4A8 (recommended)"
   },
   "sidebar_credits": {
     "open_credits_page": {
@@ -6623,19 +6663,39 @@
       "saveVideo": {
         "ariaLabel": "Save the video"
       },
-      "madeIn": "Made in {{time}}"
+      "madeIn": "Made in {{time}}",
+      "fileSize": "{{megabytes}} MB"
     },
     "trends": {
       "label": "No idea yet? Start from a trend.",
       "titles": {
-        "first": "Historical figures as influencers",
-        "second": "Harry Potter romance manga at Christmas",
-        "third": "Fruit and vegetable soap opera"
+        "historicalInfluencers": "Historical influencers",
+        "christmasRomanceManga": "Christmas romance manga",
+        "veggieSoapOpera": "Veggie soap opera",
+        "catMovieScenes": "Cat movie scenes",
+        "friendsInAChristmasMovie": "Christmas movie with you and friends"
       },
       "prompts": {
-        "first": "Make a video in the trend Historical figures as influencers: a famous historical figure films a get-ready-with-me vlog, talking straight to a phone camera like a modern influencer, with bold captions and quick cuts.",
-        "second": "Make a video in the trend romance manga Christmas time: two young wizards at a magic boarding school fall for each other at Christmas, in romance manga style, with shy glances, blushing faces, candlelight, snow outside the windows, festive decorations and bold captions.",
-        "third": "Make a video in the trend Comedy: fruit and vegetable soap operas: fruit and vegetable characters with faces play an overdramatic soap-opera scene in a kitchen, with gasps, slow zooms and melodramatic lines."
+        "historicalInfluencers": "Make a video in the trend Historical influencers: a famous historical figure films a get-ready-with-me vlog, talking straight to a phone camera like a modern influencer, with bold captions and quick cuts.",
+        "christmasRomanceManga": "Make a video in the trend Christmas romance manga: two young wizards at a magic boarding school fall for each other at Christmas, in romance manga style, with shy glances, blushing faces, candlelight, snow outside the windows, festive decorations and bold captions.",
+        "veggieSoapOpera": "Make a video in the trend Veggie soap opera: a comedy where fruit and vegetable characters with faces play an overdramatic soap-opera scene in a kitchen, with gasps, slow zooms and melodramatic lines.",
+        "catMovieScenes": "Make a video in the trend Cat movie scenes: an iconic movie scene where every actor is a cat, in matching costumes and on a matching set, with dramatic lighting, big close-ups and very serious cat faces.",
+        "friendsInAChristmasMovie": "Make a video in the trend Christmas movie with you and friends: my friend and I play the leads in a famous Christmas movie scene, with snow outside, warm lights, cozy sweaters, playful jokes and a happy ending. Keep our faces recognizable."
+      },
+      "friendsQuestion": {
+        "question": "Add two image references and write both names",
+        "picture": {
+          "me": "Your picture",
+          "friend": "Your friend's picture"
+        },
+        "pictureHint": {
+          "me": "A clear photo of your face",
+          "friend": "A clear photo of their face"
+        },
+        "writeNames": "Write both names",
+        "chooseAnotherTrend": "Choose another trend",
+        "namesPlaceholder": "Your name and your friend's name",
+        "whoIsWho": "The first image is me. The second image is my friend. Our names, in the same order: {{names}}."
       }
     },
     "genreQuestion": {
@@ -6664,25 +6724,26 @@
       "writingScript": "Writing a script",
       "castingScript": "Casting the script for free",
       "workingOutPrice": "Working out the price",
-      "connectingAssetsToScenes": "Connecting the assets to the scenes",
       "workingOnVideo": "Working on your video",
       "creatingMoodBoard": "Setting the visual style",
       "creatingAssets": "Creating the characters and places",
       "generatingVideo": "Generating the video",
       "combiningScenes": "Combining the scenes into one video",
       "upscalingVideo": "Upscaling the video",
-      "lostServerConnection": "Lost the connection to the server for a moment"
+      "lostServerConnection": "Lost the connection to the server for a moment",
+      "preparingScenes": "Preparing the scenes",
+      "generatingNewAssets": "Generating new assets"
     },
     "manual": {
       "mode": {
         "ariaLabel": "How I make your video",
         "manual": {
           "label": "Manually",
-          "description": "Approve every step"
+          "description": "3 stops: story, images, video"
         },
         "auto": {
           "label": "Auto-approve",
-          "description": "3 stops: story, script, images"
+          "description": "Straight to the video"
         }
       },
       "gateQuestion": {
@@ -6763,14 +6824,11 @@
         "forSubject": "{{job}} → {{subject}}"
       },
       "changeCard": {
-        "drawing": "Drawing…",
-        "updated": "Updated",
         "failed": "This one failed",
         "queued": "After the current version",
         "kept": "Yours",
         "before": "Before",
-        "after": "New",
-        "scene": "Scene {{number}}"
+        "after": "After"
       },
       "microphone": {
         "speak": "Speak",
@@ -6926,7 +6984,21 @@
         "checkCredits": "Check my credits",
         "download": "Download",
         "saveVideo": "Save video",
-        "upscale": "Upscale to {{resolution}}"
+        "upscale": "Upscale to {{resolution}}",
+        "generateSoundtrack": "Generate soundtrack",
+        "changeSoundtrack": "Change soundtrack",
+        "addingSoundtrack": "Adding soundtrack…"
+      },
+      "soundtrack": {
+        "mixFailed": "This version could not be made. Pick a soundtrack again, or make a new one."
+      },
+      "versions": {
+        "beingMade": "Making the new version of your video…",
+        "failed": "This version could not be made. Try again.",
+        "captionsOff": "Here's your video without subtitles.",
+        "captionsOn": "Here's your video with subtitles.",
+        "soundtrack": "Here's your video with the soundtrack.",
+        "originalSound": "Here's your video with its original sound."
       }
     },
     "visualStyle": {
@@ -7200,7 +7272,16 @@
       },
       "insufficientCredits": {
         "label": "You need credits or a subscription to generate a prompt."
-      }
+      },
+      "newMessages": {
+        "label": "New messages"
+      },
+      "clearAllImages": {
+        "label": "Clear all"
+      },
+      "attachedImageLimitAlreadyReached": "You can attach up to {{maxAttachedImageCount}} images. Remove one to add another.",
+      "attachedImageLimitReached_one": "You can attach up to {{maxAttachedImageCount}} images. 1 was not added.",
+      "attachedImageLimitReached_other": "You can attach up to {{maxAttachedImageCount}} images. {{count}} were not added."
     },
     "localStoryName": "Mago Story",
     "localFeedback": {
@@ -7224,7 +7305,9 @@
       "unknownMember": "Unknown cast member.",
       "take": "That Scene take is unavailable.",
       "lastScene": "Keep at least one Scene in the Story.",
-      "interrupted": "The app closed during this step. Resume when your models are ready."
+      "interrupted": "The app closed during this step. Resume when your models are ready.",
+      "stylePicks": "You gave me {{styleImageCount}} style images and each picture takes at most {{styleImagesPerPicture}}, so I picked the ones that fit each one, by image number:\n{{picks}}\n\nIf you'd rather I use other ones, attach fewer style images.",
+      "stylePicksWithUnused": "You gave me {{styleImageCount}} style images and each picture takes at most {{styleImagesPerPicture}}, so I picked the ones that fit each one, by image number:\n{{picks}}\n\nNot used: {{unusedImages}}.\n\nIf you'd rather I use other ones, attach fewer style images."
     },
     "localEditsBeforeVideo": "Before the video is made · {{queued}}   |   Saved for later · {{remembered}}",
     "localEdits": "Queued changes · {{queued}}   |   Saved for later · {{remembered}}",

@@ -1,4 +1,8 @@
 import {
+  MINIMAX_H3_BRIDGED_ENCODER_FILENAME,
+  MINIMAX_H3_NATIVE_ENCODER_FILENAME
+} from "./minimaxH3EncoderBridge";
+import {
   MINIMAX_H3_HD_STEPS,
   MINIMAX_H3_STEP_LORAS
 } from "./minimaxH3StepLoras";
@@ -62,11 +66,25 @@ export const LOCAL_MODEL_DEFINITIONS: LocalModelDefinition[] = [
   {
     id: "text",
     label: "Qwen3.8 27B",
-    runtime: "llama",
     wizardGroup: "local-llm",
     defaultVariant: "auto",
     supportsTiledDecode: false,
     variants: [
+      {
+        id: "qwen38-27b-w4a8",
+        label: "W4A8",
+        bundleIds: ["local-llm"],
+        components: [
+          component(
+            "main",
+            "qwen3.8_27b_w4a8.safetensors",
+            "text_encoders",
+            "CLIPLoader",
+            "clip_name",
+            "stable_diffusion"
+          )
+        ]
+      },
       {
         id: "qwen38-27b-q3",
         label: "Q3",
@@ -100,7 +118,6 @@ export const LOCAL_MODEL_DEFINITIONS: LocalModelDefinition[] = [
   {
     id: "minimax",
     label: "MiniMax H3",
-    runtime: "comfy",
     wizardGroup: "minimal",
     defaultVariant: "int8",
     supportsTiledDecode: false,
@@ -121,12 +138,15 @@ export const LOCAL_MODEL_DEFINITIONS: LocalModelDefinition[] = [
           ),
           component(
             "encoder",
-            "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+            MINIMAX_H3_BRIDGED_ENCODER_FILENAME,
             "text_encoders",
             "CLIPLoader",
             "clip_name",
             "minimax",
-            ["qwen3vl_32b_h3_ultra_uncensored_heretic_int8_convrot.safetensors"]
+            [
+              MINIMAX_H3_NATIVE_ENCODER_FILENAME,
+              "qwen3vl_32b_h3_ultra_uncensored_heretic_int8_convrot.safetensors"
+            ]
           ),
           component(
             "videoVae",
@@ -156,7 +176,6 @@ export const LOCAL_MODEL_DEFINITIONS: LocalModelDefinition[] = [
   {
     id: "qwen-image",
     label: "Qwen Image 2512",
-    runtime: "comfy",
     wizardGroup: "qwen-image",
     defaultVariant: "q5",
     supportsTiledDecode: true,
@@ -190,7 +209,6 @@ export const LOCAL_MODEL_DEFINITIONS: LocalModelDefinition[] = [
   {
     id: "qwen-edit",
     label: "Qwen Image Edit 2511",
-    runtime: "comfy",
     wizardGroup: null,
     defaultVariant: "default",
     supportsTiledDecode: true,
@@ -248,7 +266,6 @@ export const LOCAL_MODEL_DEFINITIONS: LocalModelDefinition[] = [
   {
     id: "flux",
     label: "FLUX 2 Klein",
-    runtime: "comfy",
     wizardGroup: "flux-image",
     defaultVariant: "default",
     supportsTiledDecode: true,

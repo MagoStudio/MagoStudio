@@ -5,10 +5,18 @@ import { Text } from "@components/Text";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useEventCallback, useIsMounted } from "usehooks-ts";
 
 import { defaultModelPreferences } from "../../../../../../../desktop/shared/defaultModelPreferences";
-import { findFilenameIgnoringCase } from "../../../../../../../desktop/shared/findFilenameIgnoringCase";
+import {
+  findFilenameIgnoringCase,
+  modelBasename
+} from "../../../../../../../desktop/shared/findFilenameIgnoringCase";
 import { LOCAL_MODEL_DEFINITIONS } from "../../../../../../../desktop/shared/localModelDefinitions";
+import {
+  H3_BRIDGE_REQUIREMENTS_MISSING,
+  MINIMAX_H3_NATIVE_ENCODER_FILENAME
+} from "../../../../../../../desktop/shared/minimaxH3EncoderBridge";
 import type {
   LocalModelType,
   ModelCheckRequest,
@@ -18,12 +26,14 @@ import type {
   ModelSettingsSnapshot
 } from "../../../../../../../desktop/shared/modelSettings";
 
+import { isModelFileMissingRequirements } from "./isModelFileMissingRequirements";
 import { localModelSettingsQueryOptions } from "./localModelSettingsQueryOptions";
 import { MissingModelNodes } from "./MissingModelNodes";
 import { ModelFileCheckStatus } from "./ModelFileCheckStatus";
 import { ModelFilesEditor } from "./ModelFilesEditor";
 import { ModelLoadEditor } from "./ModelLoadEditor";
 import { ModelOperationDetailsButton } from "./ModelOperationDetailsButton";
+import { ModelOperationMessage } from "./ModelOperationMessage";
 import { ModelOperationStatus } from "./ModelOperationStatus";
 import { ModelSettingsField } from "./ModelSettingsField";
 import type {
@@ -35,16 +45,22 @@ import { resolveModelFileInUse } from "./resolveModelFileInUse";
 
 export const LocalModelSettingsPanel = ({
   endpoint,
+  models,
+  isModelOperationRunning,
+  onModelOperationRunningChange,
   onSaved,
   onSetup
 }: {
   endpoint: string;
+  models: LocalModelType[];
+  isModelOperationRunning: boolean;
+  onModelOperationRunningChange: (isModelOperationRunning: boolean) => void;
   onSaved?: () => Promise<void>;
   onSetup?: () => void;
 }) => {
   const { t } = useTranslation(),
     queryClient = useQueryClient();
-  const [model, setModel] = useState<LocalModelType>("text");
+  const [model, setModel] = useState<LocalModelType>(models[0]);
   const [role, setRole] = useState<ModelComponent>("main");
   const [candidate, setCandidate] = useState("");
   const [draft, setDraft] = useState<{
@@ -52,7 +68,6 @@ export const LocalModelSettingsPanel = ({
     preferences: ModelPreferences;
     memory: "auto" | "low-vram";
   } | null>(null);
-  const [busy, setBusy] = useState(false);
   const [operation, setOperation] = useState<
     (ModelSettingsOperation & { key: string }) | null
   >(null);
@@ -62,14 +77,11 @@ export const LocalModelSettingsPanel = ({
   const key = `${endpoint}:${model}`;
   const { queryKey } = localModelSettingsQueryOptions(endpoint, model);
   const modelQueries = useQueries({
-    queries: LOCAL_MODEL_DEFINITIONS.map((definition) =>
-      localModelSettingsQueryOptions(endpoint, definition.id)
+    queries: models.map((familyModel) =>
+      localModelSettingsQueryOptions(endpoint, familyModel)
     )
   });
-  const query =
-    modelQueries[
-      LOCAL_MODEL_DEFINITIONS.findIndex((definition) => definition.id === model)
-    ];
+  const query = modelQueries[models.indexOf(model)];
   const snapshot = query.data;
   const preferences =
     draft?.key === key
@@ -91,6 +103,11 @@ export const LocalModelSettingsPanel = ({
     : [];
   const selectedCandidate =
     findFilenameIgnoringCase(selectableFilenames, requestedCandidate) ?? "";
+  const isMounted = useIsMounted();
+  const selection = `${key}:${snapshot?.variant}:${role}:${selectedCandidate}`;
+  const isCurrentSelection = useEventCallback(
+    (pendingSelection: string) => pendingSelection === selection
+  );
   const pickedFile = component?.choices.find(
     (choice) => choice.filename === selectedCandidate
   );
@@ -103,10 +120,11 @@ export const LocalModelSettingsPanel = ({
   ) => setOperation({ key, slot, outcome });
   const failureOf = (error: unknown): ModelOperationResult => ({
     status: "error",
-    message:
-      error instanceof Error
-        ? error.message
-        : t("modelSettings.operationFailed")
+    message: !(error instanceof Error)
+      ? t("modelSettings.operationFailed")
+      : error.message.endsWith(H3_BRIDGE_REQUIREMENTS_MISSING)
+        ? t("modelSettings.encoderBridge.requirementsMissing")
+        : error.message
   });
   const changePreferences = (value: ModelPreferences) =>
     setDraft({ key, preferences: value, memory });
@@ -148,7 +166,7 @@ export const LocalModelSettingsPanel = ({
     } = {}
   ) => {
     const restartRequired = memory !== snapshot?.settings.memoryPolicy;
-    setBusy(true);
+    onModelOperationRunningChange(true);
     showOperation(slot, "running");
     try {
       await save(next);
@@ -167,7 +185,7 @@ export const LocalModelSettingsPanel = ({
     } catch (error) {
       showOperation(slot, [...resultsBeforeSave, failureOf(error)]);
     } finally {
-      setBusy(false);
+      onModelOperationRunningChange(false);
     }
   };
   const check = async (
@@ -176,7 +194,7 @@ export const LocalModelSettingsPanel = ({
     file = selectedCandidate,
     checkedRole = component?.role ?? "main"
   ): Promise<ModelOperationResult> => {
-    setBusy(true);
+    onModelOperationRunningChange(true);
     showOperation(slot, "running");
     try {
       if (action === "load") await save();
@@ -198,7 +216,7 @@ export const LocalModelSettingsPanel = ({
       showOperation(slot, [failure]);
       return failure;
     } finally {
-      setBusy(false);
+      onModelOperationRunningChange(false);
     }
   };
   type SettingsBasis = {
@@ -241,10 +259,25 @@ export const LocalModelSettingsPanel = ({
     const pickedFile = basis.component.choices.find(
       (choice) => choice.filename === filename
     );
+    if (pickedFile && isModelFileMissingRequirements(pickedFile)) return;
     if (pickedFile?.loadTestOutcome === "failed") {
       showOperation("useFile", [
         { status: "error", message: t("modelSettings.fileFailedLoadTest") }
       ]);
+      return;
+    }
+    if (
+      model === "minimax" &&
+      basis.component.role === "encoder" &&
+      !basis.snapshot.python &&
+      pickedFile?.isInstalled &&
+      modelBasename(filename).toLowerCase() ===
+        MINIMAX_H3_NATIVE_ENCODER_FILENAME
+    ) {
+      await performSave("useFile", {
+        ...basis.preferences,
+        bindings: { ...basis.preferences.bindings, "int8:encoder": filename }
+      });
       return;
     }
     const hasFilePassedLoadTest = pickedFile?.loadTestOutcome === "passed";
@@ -254,6 +287,7 @@ export const LocalModelSettingsPanel = ({
       filename,
       basis.component.role
     );
+    if (!isMounted()) return;
     const isCandidateUsable =
       compatibility.status === "success" ||
       (compatibility.status === "unknown" && hasFilePassedLoadTest);
@@ -280,10 +314,11 @@ export const LocalModelSettingsPanel = ({
     if (!component) return;
     const isFileAlreadyInUse = filename === filenameInUse;
     if (isFileAlreadyInUse) return;
-    const areFileNodesMissing = component.choices.some(
-      (choice) => choice.filename === filename && choice.missingNodes.length > 0
+    const areFileRequirementsMissing = component.choices.some(
+      (choice) =>
+        choice.filename === filename && isModelFileMissingRequirements(choice)
     );
-    if (areFileNodesMissing) return;
+    if (areFileRequirementsMissing) return;
     const isRecommendedFile = filename === recommendedFilename;
     if (isRecommendedFile) {
       if (component.recommendedFile.isInstalled) void revertToRecommendedFile();
@@ -300,19 +335,21 @@ export const LocalModelSettingsPanel = ({
       (node) =>
         !pickedFileMissingNodes.some((picked) => picked.name === node.name)
     ) ?? [];
-  const switchToPickedFileOnceComfyRestarted = async () => {
+  const switchToPickedFileOnceRequirementsInstalled = async () => {
     await refreshModelSettings(queryClient);
-    if (!component) return;
+    if (!component || !isMounted() || !isCurrentSelection(selection)) return;
     const latestBasis = await readLatestSettingsBasis();
+    if (!isMounted() || !isCurrentSelection(selection)) return;
     const refreshedPickedFile = latestBasis.component.choices.find(
       (choice) => choice.filename === selectedCandidate
     );
-    const arePickedFileNodesInstalled =
+    const isPickedFileReadyToUse =
       refreshedPickedFile !== undefined &&
-      refreshedPickedFile.missingNodes.length === 0;
+      refreshedPickedFile.isInstalled !== false &&
+      !isModelFileMissingRequirements(refreshedPickedFile);
     const isPickedFileWaitingToBeUsed =
       selectedCandidate !== resolveModelFileInUse(latestBasis.component);
-    if (!arePickedFileNodesInstalled || !isPickedFileWaitingToBeUsed) return;
+    if (!isPickedFileReadyToUse || !isPickedFileWaitingToBeUsed) return;
     if (selectedCandidate === latestBasis.component.recommendedFile.filename)
       await revertToRecommendedFile(latestBasis);
     else await adoptFileOnceCompatible(selectedCandidate, latestBasis);
@@ -329,6 +366,7 @@ export const LocalModelSettingsPanel = ({
       await readLatestSettingsBasis()
     );
   };
+  const hasSeveralModels = models.length > 1;
   const visibleOperation = operation?.key === key ? operation : null;
   const main =
     snapshot?.components.find((item) => item.role === "main") ??
@@ -343,23 +381,27 @@ export const LocalModelSettingsPanel = ({
         : "modelSettings.unverifiedFile";
   return (
     <div className="flex flex-col gap-3 border-t border-element-primary pt-3">
-      <Text variant="sm" weight="bold">
-        {t("modelSettings.heading")}
-      </Text>
-      <ModelSettingsField label={t("modelSettings.modelType")}>
-        <ModelTypeSelect
-          value={model}
-          disabled={busy}
-          snapshots={modelQueries.map((query) => query.data)}
-          onChange={(model) => {
-            setModel(model);
-            setRole("main");
-            setCandidate("");
-            setDraft(null);
-            setOperation(null);
-          }}
-        />
-      </ModelSettingsField>
+      {hasSeveralModels ? (
+        <ModelSettingsField label={t("modelSettings.model")}>
+          <ModelTypeSelect
+            value={model}
+            models={models}
+            disabled={isModelOperationRunning}
+            snapshots={modelQueries.map((query) => query.data)}
+            onChange={(model) => {
+              setModel(model);
+              setRole("main");
+              setCandidate("");
+              setDraft(null);
+              setOperation(null);
+            }}
+          />
+        </ModelSettingsField>
+      ) : (
+        <Text variant="sm" weight="bold">
+          {definition.label}
+        </Text>
+      )}
       {query.isPending && (
         <Text variant="xs" color="glyph-tertiary">
           {t("modelSettings.checking")}
@@ -374,7 +416,7 @@ export const LocalModelSettingsPanel = ({
         <>
           {snapshot.modelProblem && (
             <Text variant="xs" color="glyph-warning">
-              {snapshot.modelProblem.message}
+              <ModelOperationMessage message={snapshot.modelProblem.message} />
             </Text>
           )}
           {(snapshot.components.some(
@@ -382,11 +424,6 @@ export const LocalModelSettingsPanel = ({
           ) ||
             !snapshot.loadersAvailable) && (
             <SetupMagoStudioButton onOpen={onSetup} />
-          )}
-          {snapshot.isLlamaCppPackageInstalled === false && (
-            <Text variant="xs" color="glyph-error">
-              {t("modelSettings.llamaCppPackageMissing")}
-            </Text>
           )}
           {missingWorkflowNodes.length > 0 && (
             <MissingModelNodes
@@ -410,7 +447,7 @@ export const LocalModelSettingsPanel = ({
               hint={t("modelSettings.missingNodesHint")}
               missingNodes={pickedFileMissingNodes}
               onComfyRestarted={() =>
-                void switchToPickedFileOnceComfyRestarted()
+                void switchToPickedFileOnceRequirementsInstalled()
               }
             />
           )}
@@ -436,7 +473,7 @@ export const LocalModelSettingsPanel = ({
             <MainButton
               size="sm"
               isDisabled={
-                busy ||
+                isModelOperationRunning ||
                 !snapshot.available ||
                 !snapshot.python ||
                 !isCandidateInstalled
@@ -492,7 +529,7 @@ export const LocalModelSettingsPanel = ({
                   role={component?.role ?? "main"}
                   candidate={selectedCandidate}
                   isCandidateInstalled={isCandidateInstalled}
-                  busy={busy}
+                  busy={isModelOperationRunning}
                   operation={visibleOperation}
                   onVariant={(value) => {
                     setRole("main");
@@ -512,7 +549,9 @@ export const LocalModelSettingsPanel = ({
                   onHash={() => void check("hash", "hash", selectedCandidate)}
                   onFileDownloaded={() =>
                     void Promise.all([
-                      refreshModelSettings(queryClient),
+                      model === "minimax" && component.role === "encoder"
+                        ? switchToPickedFileOnceRequirementsInstalled()
+                        : refreshModelSettings(queryClient),
                       queryClient.invalidateQueries({
                         queryKey: ["local-script-setup"]
                       })
@@ -528,7 +567,7 @@ export const LocalModelSettingsPanel = ({
             snapshot={snapshot}
             preferences={preferences}
             memoryPolicy={memory}
-            busy={busy}
+            busy={isModelOperationRunning}
             operation={visibleOperation}
             onChange={changePreferences}
             onMemoryPolicy={(memory) => setDraft({ key, preferences, memory })}

@@ -202,6 +202,44 @@ const readShotLayers = async (
 };
 
 describe("CloudProjectMirrorRepository", () => {
+  test("reads inactive cloud Image results until removed by sync without reviving other Tracks", async () => {
+    const { mirrors, projects } = await openRepositories();
+    const result = {
+      ...cloudLayer("gallery", "IMG2IMG", {
+        layerClips: ["gpt", "seedream"].map((id) => {
+          const clip = cloudSourceClip(id, id + "-asset");
+          return { ...clip, asset: { ...clip.asset, type: "IMAGE" } };
+        })
+      }),
+      active: false
+    };
+    const sync = (type: string, layers: Record<string, unknown>[]) =>
+      mirrors.put({
+        project: {
+          ...cloudProjectWithTimelines([cloudTimeline("shot", layers)]),
+          type
+        },
+        includeContent: true
+      });
+    const layers = [
+      result,
+      { ...cloudLayer("hidden", "RENDER"), active: false }
+    ];
+    await sync("image", layers);
+    await sync("image", layers);
+    expect(await readShotLayers(projects, "shot")).toMatchObject([
+      {
+        id: "gallery",
+        active: false,
+        clips: [{ id: "gpt" }, { id: "seedream" }]
+      }
+    ]);
+    await sync("timeline", layers);
+    expect(await readShotLayers(projects, "shot")).toEqual([]);
+    await sync("image", []);
+    expect(await readShotLayers(projects, "shot")).toEqual([]);
+  });
+
   test("keeps a cloud project's local-only render content across a re-sync and rebuilds mirrored tracks", async () => {
     const { manager, mirrors, projects } = await openRepositories();
     await mirrors.put({

@@ -1,4 +1,5 @@
 import { PERCENTAGE_MULTIPLIER } from "@constants";
+import { waitUntilOnlineOrAborted } from "@utils/waitUntilOnlineOrAborted";
 
 import { getLocalDesktopApi } from "@/platform/localDesktop";
 
@@ -15,6 +16,7 @@ export const uploadAssetToS3 = async (params: {
   contentType?: string;
 }): Promise<void> => {
   const { s3_url, file, onUploadProgress } = params;
+  await waitUntilOnlineOrAborted(params.signal);
   const signal = params.timeoutMs
     ? AbortSignal.any([
         ...(params.signal ? [params.signal] : []),
@@ -33,6 +35,7 @@ export const uploadAssetToS3 = async (params: {
   try {
     const bytes = await file.arrayBuffer();
     for (let attempt = 1; ; attempt++) {
+      await waitUntilOnlineOrAborted(signal);
       signal?.throwIfAborted();
       try {
         await cloud.uploadBytes({

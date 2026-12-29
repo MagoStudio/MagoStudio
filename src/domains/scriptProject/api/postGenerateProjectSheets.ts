@@ -32,7 +32,8 @@ export const postGenerateProjectSheets = async ({
       ...(tokens ? { tokens } : {}),
       ...(shouldScoreImages ? { metrics: true } : {}),
       dry_run: isDryRun
-    }
+    },
+    { shouldFailWhenOffline: true }
   );
   return SheetGenerateResultSchema.parse(response.data);
 };

@@ -1,5 +1,6 @@
 import { useAuth } from "@platform/identity";
 import { useQuery } from "@tanstack/react-query";
+import { isFailedQuery } from "@utils/isFailedQuery";
 
 import { queryKeys } from "@/queryKeys";
 
@@ -130,7 +131,7 @@ export const useGetVideoAsset = ({
       Math.min(1000 * 2 ** attemptIndex, MAX_RETRY_DELAY_MS),
     refetchOnMount: false,
     refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    refetchOnReconnect: isFailedQuery,
     refetchInterval: createUnresolvedAssetRefetchInterval({
       pollIntervalMs: UNRESOLVED_VIDEO_ASSET_POLL_INTERVAL_MS,
       getPlayableUrl: getVideoAssetUrl

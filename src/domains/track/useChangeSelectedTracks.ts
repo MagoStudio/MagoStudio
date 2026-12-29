@@ -1,3 +1,4 @@
+import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { useUpdateTrack } from "@domains/track/useUpdateTrack";
 import { QueueItem } from "@hooks/queue/interface";
 import { trackingUtils } from "@hooks/tracking/trackingUtils";
@@ -5,11 +6,14 @@ import { Layer } from "@schemas/layer";
 import { useIsSettingsEditorOpenAtom, viewModeAtom } from "@store/atoms";
 import { useAtom } from "jotai";
 
+import { isCloudAccountActive } from "@/platform/cloudAccount";
+
 import { useFilteredAndSortedTracks } from "./useFilteredAndSortedTracks";
 import { useSelectedTrackIds } from "./useSelectedTrackIds";
 import { useSetSelectedTrackIds } from "./useSetSelectedTrackIds";
 import { checkIfShouldOpenTrackSettingsDrawer } from "./utils/checkIfShouldOpenTrackSettingsDrawer";
 import { getNewTracksSelection } from "./utils/getNewTracksSelection";
+import { isTrackOwnedByCloud } from "./utils/isTrackOwnedByCloud";
 import { isWithinTrackSelectionLimit } from "./utils/isWithinTrackSelectionLimit";
 import { updateViewModeIfNeeded } from "./utils/updateViewModeIfNeeded";
 
@@ -22,6 +26,22 @@ export const useChangeSelectedTracks = () => {
     useIsSettingsEditorOpenAtom()
   );
   const { mutateAsync: updateTrack } = useUpdateTrack();
+  const projectId = useSelectedProjectId();
+  const markInteracted = async (track: Layer) => {
+    if (
+      !isCloudAccountActive() &&
+      (await isTrackOwnedByCloud({ projectId, trackId: track.id }))
+    )
+      return;
+    await updateTrack({
+      layerId: track.id,
+      layerName: track.name,
+      layerData: {
+        ...track.data,
+        hasBeenInteractedWithSinceRenderFinished: true
+      }
+    });
+  };
 
   const {
     data: { videoTrack, tracks }
@@ -49,14 +69,7 @@ export const useChangeSelectedTracks = () => {
       !clickedTrack.data.hasBeenInteractedWithSinceRenderFinished &&
       renderStatus === "FINISHED"
     ) {
-      updateTrack({
-        layerId: clickedTrack.id,
-        layerName: clickedTrack.name,
-        layerData: {
-          ...clickedTrack.data,
-          hasBeenInteractedWithSinceRenderFinished: true
-        }
-      }).catch((error: unknown) => {
+      markInteracted(clickedTrack).catch((error: unknown) => {
         console.error(
           "Failed to mark track as interacted with after render finished:",
           error

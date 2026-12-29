@@ -17,11 +17,12 @@ export const useDeleteSoundtrackVersion = (
   return useMutation({
     mutationFn: (request: DeleteSoundtrackVersionRequest) =>
       deleteProjectSoundtrackVersion(request),
-    onSuccess: (soundtrack, request) => {
-      queryClient.setQueryData(
-        queryKeys.projectSoundtrack.byProjectId(request.projectId),
-        soundtrack
+    onSuccess: async (soundtrack, request) => {
+      const soundtrackQueryKey = queryKeys.projectSoundtrack.byProjectId(
+        request.projectId
       );
+      await queryClient.cancelQueries({ queryKey: soundtrackQueryKey });
+      queryClient.setQueryData(soundtrackQueryKey, soundtrack);
       void queryClient.invalidateQueries({
         queryKey: queryKeys.projectCut.byProjectId(request.projectId)
       });

@@ -1,3 +1,4 @@
+import { comfyVersionRequirementName } from "../../shared/comfyVersionRequirementName";
 import type {
   ScriptSetupRequirement,
   ScriptSetupStatus
@@ -17,10 +18,10 @@ export const applyRequiredComfyVersion = (
   const reportedVersion = asRecord(
     asRecord(systemStats)?.system
   )?.comfyui_version;
-  const isReportedVersionSufficient =
-    typeof reportedVersion === "string"
-      ? isComfyVersionAtLeast(reportedVersion, requiredComfyVersion)
-      : null;
+  const isReportedVersionSufficient = isComfyVersionAtLeast(
+    reportedVersion,
+    requiredComfyVersion
+  );
   const versionStatus: ScriptSetupRequirement["status"] =
     isReportedVersionSufficient === null
       ? "unknown"
@@ -28,14 +29,16 @@ export const applyRequiredComfyVersion = (
         ? "installed"
         : "missing";
   const versionRequirement: ScriptSetupRequirement = {
-    name: `ComfyUI ${requiredComfyVersion} or later`,
+    name: comfyVersionRequirementName(requiredComfyVersion),
     url: COMFYUI_REPOSITORY_URL,
     installKind: "core",
     status: versionStatus
   };
+  const isComfyVersionTooOld = versionStatus === "missing";
   return {
     ...status,
-    ready: status.ready && versionStatus !== "missing",
+    isComfyVersionTooOld,
+    ready: status.ready && !isComfyVersionTooOld,
     nodes: [versionRequirement, ...status.nodes]
   };
 };

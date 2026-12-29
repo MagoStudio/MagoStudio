@@ -22,13 +22,27 @@ export const readLocalModelGroupsStatus = async (
         .then((space) => Number(space.bavail) * Number(space.bsize))
         .catch(() => null)
     : null;
+  const minimal = groups.find((group) => group.groupId === "minimal");
+  const minimalPaths = new Set(minimal?.items.map((item) => item.absolutePath));
   return {
     isGetStartedInstall,
     installRootFreeBytes,
-    groups: groups.map((group) => ({
-      groupId: group.groupId,
-      state: group.state,
-      missingBytes: missingBytesOf(group)
-    }))
+    groups: groups.map((group) => {
+      const included =
+        group.groupId !== "minimal" &&
+        group.items.length > 0 &&
+        group.items.every((item) => minimalPaths.has(item.absolutePath)) &&
+        group.missingItems.every((item) =>
+          minimal?.missingItems.some(
+            (shared) => shared.absolutePath === item.absolutePath
+          )
+        );
+      return {
+        groupId: group.groupId,
+        state: group.state,
+        missingBytes: included ? 0 : missingBytesOf(group),
+        ...(included ? { isIncludedInMinimal: true } : {})
+      };
+    })
   };
 };

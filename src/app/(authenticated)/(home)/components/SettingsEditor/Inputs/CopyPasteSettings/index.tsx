@@ -73,7 +73,7 @@ export const CopyPasteSettings: React.FC = () => {
         selectedPresetState?.presetId,
         sources
       ),
-      ...(selectedProjectType && { projectType: selectedProjectType })
+      projectType: pasteTargetProjectType
     };
 
     try {

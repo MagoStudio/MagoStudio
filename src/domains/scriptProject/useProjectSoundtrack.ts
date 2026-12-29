@@ -7,16 +7,19 @@ import { useProjectSoundtrack as useProjectSoundtrackQuery } from "./data/usePro
 type Params = {
   projectId: string | null;
   onRetryFailedSoundtrackVersion: (failedVersion: SoundtrackVersion) => void;
+  onSoundtrackVersionsReady?: () => void;
 };
 
 export const useProjectSoundtrack = ({
   projectId,
-  onRetryFailedSoundtrackVersion
+  onRetryFailedSoundtrackVersion,
+  onSoundtrackVersionsReady
 }: Params) => {
   const { t } = useTranslation();
   const { showErrorToast } = useToast();
 
   return useProjectSoundtrackQuery(projectId, {
+    onSoundtrackVersionsReady,
     onSoundtrackVersionsFailed: (failedVersions) =>
       failedVersions.forEach((failedVersion) =>
         showErrorToast({

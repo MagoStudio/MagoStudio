@@ -728,7 +728,7 @@ export const ShotRow: React.FC<Props> = ({
                         className="shrink-0"
                         isDisabled={isPreviewSceneButtonDisabled}
                         onPress={() =>
-                          onPressPreviewScene?.(
+                          onPressPreviewScene(
                             sceneRenderDraft,
                             scenePreviewObstacles
                           )

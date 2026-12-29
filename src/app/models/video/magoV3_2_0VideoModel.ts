@@ -81,6 +81,7 @@ export const magoV3_2_0RenderModel: VideoModelDefinition = {
   isSourceImageRequired: true,
   isWanModel: true,
   capabilities: {
+    isRetired: true,
     supportsFacemeshBlending: true
   },
   settingsGroups: [

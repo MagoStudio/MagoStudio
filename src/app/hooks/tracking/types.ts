@@ -5,6 +5,7 @@ import { Asset } from "@schemas/asset";
 import { SubscriptionType } from "@schemas/balance";
 import { Layer } from "@schemas/layer";
 import { Project } from "@schemas/project";
+import { ShortMode } from "@schemas/short";
 import { Shot } from "@schemas/shot";
 import { PreviewMode } from "@store/atoms";
 
@@ -255,4 +256,39 @@ export interface NavbarActionProperties extends BaseEventProperties {
 
 export interface ProjectModeActionProperties extends BaseEventProperties {
   tab_id: string;
+}
+
+export type StoriesIdeaSource = "own_idea" | "trend_card" | "refused_change";
+
+interface StoriesEventProperties extends BaseEventProperties {
+  project_id: Project["id"] | undefined;
+  is_guest: boolean;
+}
+
+export interface StoriesIdeaSentProperties extends StoriesEventProperties {
+  idea_source: StoriesIdeaSource;
+  trend_title: string | null;
+  length_seconds: number | null;
+  mode: ShortMode;
+  attached_image_count: number;
+}
+
+export interface StoriesGenerateClickProperties extends StoriesEventProperties {
+  credits: number | null;
+  scene_count: number | null;
+  is_first_video: boolean;
+}
+
+export interface StoriesVideoReadyProperties extends StoriesEventProperties {
+  asset_id: Asset["id"] | null;
+  wait_seconds: number | null;
+  is_tab_visible: boolean;
+}
+
+export interface StoriesVideoDownloadProperties extends StoriesEventProperties {
+  asset_id: Asset["id"];
+}
+
+export interface StoriesChangeSentProperties extends StoriesEventProperties {
+  change_number: number;
 }

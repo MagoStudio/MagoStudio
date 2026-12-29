@@ -19,6 +19,4 @@ export const MAGO_PRESETS: MagoPreset[] = [
   seedancePreset
 ];
 
-export const DEFAULT_PRESET = styleTransferPreset;
-
 export type { MagoPreset } from "./types";

@@ -5,7 +5,11 @@ import { LOCAL_STORY_FEEDBACK_CODES } from "../../desktop/shared/localStoryFeedb
 const LocalStoryFeedbackSchema = z.object({
   code: z.enum(LOCAL_STORY_FEEDBACK_CODES),
   scene: z.number().optional(),
-  token: z.string().optional()
+  token: z.string().optional(),
+  styleImageCount: z.number().optional(),
+  styleImagesPerPicture: z.number().optional(),
+  picks: z.string().optional(),
+  unusedImages: z.string().optional()
 });
 
 export const SHORT_PIPELINE_STAGES = [
@@ -81,10 +85,27 @@ const ShortSceneSchema = z.object({
 });
 export type ShortScene = z.infer<typeof ShortSceneSchema>;
 
+const ShortFinalVideoSubtitlesSchema = z.object({
+  enabled: z.boolean(),
+  status: z.enum(["NONE", "PENDING", "COMPLETED", "FAILED"]),
+  available: z.boolean()
+});
+const ShortFinalVideoSoundtrackSchema = z.object({
+  track_asset_id: z.string().nullable(),
+  status: z.enum(["NONE", "PENDING", "COMPLETED", "FAILED"]),
+  available: z.boolean(),
+  url: z.string().nullable().optional()
+});
+export type ShortFinalVideoSoundtrack = z.infer<
+  typeof ShortFinalVideoSoundtrackSchema
+>;
+
 const ShortFinalVideoSchema = z.object({
   asset_id: z.string(),
   url: z.string().nullable(),
-  stale: z.boolean()
+  stale: z.boolean(),
+  captions: ShortFinalVideoSubtitlesSchema.optional().catch(undefined),
+  soundtrack: ShortFinalVideoSoundtrackSchema.optional().catch(undefined)
 });
 
 const ShortApprovalSchema = z.object({
@@ -186,11 +207,24 @@ const ShortChatCardSchema = z.object({
 });
 export type ShortChatCard = z.infer<typeof ShortChatCardSchema>;
 
+const ShortVideoLookSchema = z.object({
+  captions: z.boolean(),
+  track_asset_id: z.string().nullable()
+});
+
 const ShortExportSchema = z.object({
+  id: z.string().optional(),
   asset_id: z.string(),
   plan_id: z.string().nullable(),
   variant: z.string().nullable(),
-  url: z.string(),
+  look: ShortVideoLookSchema.optional().catch(undefined),
+  change: z.string().nullable().optional(),
+  status: z
+    .enum(["ready", "pending", "failed", "superseded"])
+    .optional()
+    .catch("ready"),
+  current: z.boolean().optional(),
+  url: z.string().nullable(),
   thumbnail_url: z.string().nullable(),
   message_id: z.string().nullable(),
   created_at: z.string().nullable()

@@ -10,7 +10,19 @@ const readSetupNodeCatalog = () => {
   const setup = addSetupDestinations(evaluateScriptSetup({}), null, null);
   setupNodeCatalog = [
     ...setup.nodes,
+    ...addSetupDestinations(
+      evaluateScriptSetup(
+        {},
+        {
+          vlmBackend: "qwen3-vl-4b-heretic-int8",
+          scriptTextModel: "qwen38-27b-q3"
+        }
+      ),
+      null,
+      null
+    ).optional.find((group) => group.id === "script-text")!.requirements,
     ...(setup.legacySpeedups ?? []),
+    ...(setup.encoderBridge ?? []),
     ...setup.optional.flatMap((group) => group.requirements)
   ].filter(
     (requirement) =>

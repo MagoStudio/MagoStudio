@@ -1,5 +1,8 @@
 import type { MiniMaxH3Speedup } from "../../shared/minimaxH3Speedups";
+import type { GgufLoadOptions } from "../../shared/modelSettings";
 import type { ComfyGraph } from "../comfy/comfyGraph";
+
+import { applyModelGraphSettings } from "./applyModelGraphSettings";
 
 type ModelRuntimeHooks = {
   prepare: (
@@ -12,9 +15,15 @@ type ModelRuntimeHooks = {
   miniMaxSpeedupBinding?: (
     endpoint: string
   ) => Promise<{ filename: string; preset: MiniMaxH3Speedup } | undefined>;
+  configuredGguf?: (endpoint: string) => Promise<{
+    variant: string;
+    path: string | null;
+    filename: string;
+    options: GgufLoadOptions;
+    isPackageInstalled?: boolean | null;
+  }>;
+  allowsCpuTextInstall?: () => Promise<boolean>;
   memoryPolicy: (endpoint: string) => Promise<"auto" | "low-vram">;
-  textModelPath: (endpoint: string) => Promise<string | null>;
-  allowsCpuTextInstall: () => Promise<boolean>;
   failed: (
     endpoint: string,
     message: string,
@@ -32,7 +41,15 @@ export const prepareModelGraph = (
 ): Promise<ComfyGraph> =>
   hooks
     ? hooks.prepare(endpoint, graph, preserveSpeedup)
-    : Promise.resolve(graph);
+    : Promise.resolve(
+        applyModelGraphSettings(
+          graph,
+          { models: {}, memoryPolicy: "auto" },
+          "qwen38-27b-w4a8",
+          undefined,
+          preserveSpeedup
+        )
+      );
 export const observeModelHost = (
   endpoint: string,
   stats: Record<string, unknown>
@@ -48,12 +65,13 @@ export const readModelMemoryPolicy = (
   endpoint: string
 ): Promise<"auto" | "low-vram"> =>
   hooks ? hooks.memoryPolicy(endpoint) : Promise.resolve("auto");
-export const readConfiguredTextModelPath = (
-  endpoint: string
-): Promise<string | null> =>
-  hooks ? hooks.textModelPath(endpoint) : Promise.resolve(null);
-export const allowsCpuTextInstall = (): Promise<boolean> =>
-  hooks ? hooks.allowsCpuTextInstall() : Promise.resolve(false);
+export const readConfiguredGguf = async (endpoint: string, variant: string) => {
+  if (variant === "qwen38-27b-w4a8") return null;
+  const configured = await hooks?.configuredGguf?.(endpoint);
+  return configured?.variant === variant ? configured : null;
+};
+export const allowsCpuTextInstall = () =>
+  hooks?.allowsCpuTextInstall?.() ?? Promise.resolve(false);
 export const recordModelFailure = (
   endpoint: string,
   message: string,

@@ -2,15 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { selectComfyLoaderForModelFile } from "./selectComfyLoaderForModelFile";
 
-const mainComponent = { role: "main", loader: "DefinitionLoader" } as const;
+const mainComponent = { role: "main", loader: "UNETLoader" } as const;
 
 describe("selectComfyLoaderForModelFile", () => {
   it("loads a GGUF main model with the GGUF loader in ComfyUI", () => {
     expect(
       selectComfyLoaderForModelFile({
         component: mainComponent,
-        filename: "Custom-Main.GGUF",
-        runtime: "comfy"
+        filename: "Custom-Main.GGUF"
       })
     ).toBe("UnetLoaderGGUF");
   });
@@ -19,25 +18,22 @@ describe("selectComfyLoaderForModelFile", () => {
     expect(
       selectComfyLoaderForModelFile({
         component: mainComponent,
-        filename: "custom-main.safetensors",
-        runtime: "comfy"
+        filename: "custom-main.safetensors"
       })
     ).toBe("UNETLoader");
   });
 
-  it("keeps the definition loader outside ComfyUI and for non-main components", () => {
+  it("keeps the definition loader for text models and non-main components", () => {
     expect(
       selectComfyLoaderForModelFile({
-        component: mainComponent,
-        filename: "text.gguf",
-        runtime: "llama"
+        component: { role: "main", loader: "CLIPLoader" },
+        filename: "text.safetensors"
       })
-    ).toBe("DefinitionLoader");
+    ).toBe("CLIPLoader");
     expect(
       selectComfyLoaderForModelFile({
         component: { role: "vae", loader: "VAELoader" },
-        filename: "vae.gguf",
-        runtime: "comfy"
+        filename: "vae.gguf"
       })
     ).toBe("VAELoader");
   });

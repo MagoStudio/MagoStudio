@@ -1,6 +1,8 @@
+import { CloudRenderLockTooltip } from "@app/components/CloudRenderLock/CloudRenderLockTooltip";
 import { CreditCoin } from "@components/CreditCoin";
 import { MainButton } from "@components/MainButton";
 import { Text } from "@components/Text";
+import { useCloudRenderLockReason } from "@domains/cloud/useCloudRenderLockReason";
 import {
   ImageProjectAspectRatio,
   MAX_LOCAL_IMAGE_EDIT_INPUTS
@@ -57,7 +59,11 @@ export const ImageProjectPrototypeGenerateBar: React.FC<Props> = ({
       MAX_LOCAL_IMAGE_EDIT_INPUTS;
   const isEditTabMissingImageToEdit =
     selectedSettingsTab === "edit" && !values.uploadedImageId;
+  const cloudRenderLockReason = useCloudRenderLockReason({
+    isRenderedInMagoCloud: !localModel
+  });
   const isGenerateDisabled =
+    !!cloudRenderLockReason ||
     isPromptEmpty ||
     tooManyLocalInputs ||
     isEditTabMissingImageToEdit ||
@@ -108,26 +114,28 @@ export const ImageProjectPrototypeGenerateBar: React.FC<Props> = ({
       )}
       <div className="flex items-end justify-between gap-2 h-16 py-3 pl-3 pr-5 bg-surface-secondary border-t border-r border-glyph-invert-main backdrop-blur-[10px]">
         <div className="relative flex-1">
-          <MainButton
-            data-testid="image-project-generate-button"
-            isDisabled={isGenerateDisabled}
-            loading={isGeneratingImage}
-            fullWidth
-            type="button"
-            onPress={handleGenerate}
-          >
-            {t("actions.generate_image.label")}
-            {estimatedRenderCredits !== undefined && (
-              <CreditCoin
-                count={estimatedRenderCredits}
-                isFree={estimatedRenderCredits === 0}
-                disabled={isGenerateDisabled}
-                marginLeft
-                color="glyph-primary"
-                icon="default"
-              />
-            )}
-          </MainButton>
+          <CloudRenderLockTooltip cloudRenderLockReason={cloudRenderLockReason}>
+            <MainButton
+              data-testid="image-project-generate-button"
+              isDisabled={isGenerateDisabled}
+              loading={isGeneratingImage}
+              fullWidth
+              type="button"
+              onPress={handleGenerate}
+            >
+              {t("actions.generate_image.label")}
+              {estimatedRenderCredits !== undefined && (
+                <CreditCoin
+                  count={estimatedRenderCredits}
+                  isFree={estimatedRenderCredits === 0}
+                  disabled={isGenerateDisabled}
+                  marginLeft
+                  color="glyph-primary"
+                  icon="default"
+                />
+              )}
+            </MainButton>
+          </CloudRenderLockTooltip>
         </div>
       </div>
     </>

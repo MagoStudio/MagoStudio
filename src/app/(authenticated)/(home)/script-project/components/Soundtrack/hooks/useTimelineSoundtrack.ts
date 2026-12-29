@@ -66,7 +66,7 @@ export const useTimelineSoundtrack = ({
     isApplyingSoundtrackGain
   } = useExportCutWithSoundtrack(projectId);
 
-  const { data: storedSoundtrack } = useProjectSoundtrack({
+  const soundtrackQuery = useProjectSoundtrack({
     projectId: featureFlags.IS_SOUNDTRACK_ENABLED ? projectId : null,
     onRetryFailedSoundtrackVersion: (failedVersion) => {
       const failedVersionDurationSeconds =
@@ -82,6 +82,7 @@ export const useTimelineSoundtrack = ({
       });
     }
   });
+  const storedSoundtrack = soundtrackQuery.data;
 
   const soundtrack =
     storedSoundtrack && project?.origin === "local"
@@ -164,15 +165,19 @@ export const useTimelineSoundtrack = ({
     isSoundtrackGenerating,
     isSoundtrackComposeSubmitting,
     soundtrackDialog,
-    openSoundtrackDialog: () =>
-      updateSoundtrackDialog({ isSoundtrackDialogOpen: true }),
-    openSoundtrackDialogWithPinnedVersionPrompt: () =>
+    openSoundtrackDialog: () => {
+      updateSoundtrackDialog({ isSoundtrackDialogOpen: true });
+      void soundtrackQuery.refetch();
+    },
+    openSoundtrackDialogWithPinnedVersionPrompt: () => {
       updateSoundtrackDialog({
         isSoundtrackDialogOpen: true,
         draftSoundtrackPrompt:
           pinnedSoundtrackVersion?.prompt ??
           soundtrackDialog.draftSoundtrackPrompt
-      }),
+      });
+      void soundtrackQuery.refetch();
+    },
     closeSoundtrackDialog: () =>
       updateSoundtrackDialog({ isSoundtrackDialogOpen: false }),
     setDraftSoundtrackPrompt: (draftSoundtrackPrompt: string) =>

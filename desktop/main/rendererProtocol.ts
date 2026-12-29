@@ -7,6 +7,7 @@ import { protocol } from "electron";
 
 import { resolveCloudConfig } from "../shared/cloudConfig";
 
+import { buildUnavailableMediaIssue } from "./buildUnavailableMediaIssue";
 import { cloudStorageProtocolResponse } from "./cloudStorage/cloudStorageProtocolResponse";
 import { ProjectRepository } from "./database/projectRepository";
 import { ScriptProjectSnapshotRepository } from "./database/scriptProjectSnapshotRepository";
@@ -162,11 +163,7 @@ export const registerMediaProtocol = (
       clearLibraryIssue(`media:${request.url}`);
       return response;
     } catch (error) {
-      reportLibraryIssue({
-        id: `media:${request.url}`,
-        kind: "asset",
-        message: `Media unavailable: ${request.url}. ${error instanceof Error ? error.message : String(error)}`
-      });
+      reportLibraryIssue(buildUnavailableMediaIssue(request.url, error));
       return new Response("Not found", { status: 404 });
     }
   });

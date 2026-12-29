@@ -4,13 +4,27 @@ import { cpus, freemem, platform, release, totalmem } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
+import { comfyVersionRequirementName } from "../../shared/comfyVersionRequirementName";
 import { defaultModelPreferences } from "../../shared/defaultModelPreferences";
 import {
   findFilenameIgnoringCase,
   modelBasename
 } from "../../shared/findFilenameIgnoringCase";
+import { isComfyVersionAtLeast } from "../../shared/isComfyVersionAtLeast";
 import { LOCAL_MODEL_DEFINITIONS } from "../../shared/localModelDefinitions";
-import { LOCAL_MODEL_BUNDLES } from "../../shared/localModelManifest";
+import {
+  LOCAL_MODEL_BUNDLES,
+  type LocalModelFile,
+  MINIMAX_H3_NATIVE_ENCODER
+} from "../../shared/localModelManifest";
+import {
+  H3_BRIDGE_REQUIREMENTS_MISSING,
+  MINIMAX_H3_BRIDGED_ENCODER_FILENAME,
+  MINIMAX_H3_NATIVE_ENCODER_FILENAME,
+  MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_CATEGORY,
+  MINIMAX_H3_ENCODER_BRIDGE_NODE,
+  isMiniMaxH3EncoderBridgeNeeded
+} from "../../shared/minimaxH3EncoderBridge";
 import {
   LEGACY_H3_SPEEDUP_DOWNLOADS,
   MINIMAX_H3_SPEEDUPS,
@@ -19,6 +33,9 @@ import {
 } from "../../shared/minimaxH3Speedups";
 import type {
   EndpointModelSettings,
+  GgufLoadOptions,
+  ModelPreferences,
+  TextLoadSettings,
   ModelCheckRequest,
   ModelComponentDefinition,
   ModelFileChoice,
@@ -27,6 +44,8 @@ import type {
   ModelSettingsRequest,
   ModelSettingsSnapshot
 } from "../../shared/modelSettings";
+import { REQUIRED_COMFYUI_VERSION } from "../../shared/requiredComfyVersion";
+import { resolveGgufLoadSettings } from "../../shared/resolveGgufLoadSettings";
 import { resolveModelVariant } from "../../shared/resolveModelVariant";
 import { asRecord } from "../comfy/asRecord";
 import { comboChoices } from "../comfy/comboChoices";
@@ -41,15 +60,17 @@ import { probeHardware } from "../localSetup/probeHardware";
 import { inferSetupFolders } from "../localSetup/setupDestinations";
 import { resolveAppFolder } from "../resolveAppFolder";
 
-import {
-  applyModelGraphSettings,
-  matchesWorkflowModel
-} from "./applyModelGraphSettings";
+import { applyModelGraphSettings } from "./applyModelGraphSettings";
+import { dropRetiredVariantPreferences } from "./dropRetiredVariantPreferences";
 import { findComfyNodeRequirement } from "./findComfyNodeRequirement";
 import { findNewestRecordedResult } from "./findNewestRecordedResult";
+import { isNodeLoadingForClipType } from "./isNodeLoadingForClipType";
 import { listModelTypeWorkflowNodes } from "./listModelTypeWorkflowNodes";
+import { matchesWorkflowModel } from "./matchesWorkflowModel";
+import { modelProblemKey } from "./modelProblemKey";
 import { ModelSettingsStore, type CachedModelHost } from "./ModelSettingsStore";
 import { readLlamaCppPackageInstalled } from "./readLlamaCppPackageInstalled";
+import { readMiniMaxH3EncoderBridgeAdapter } from "./readMiniMaxH3EncoderBridgeAdapter";
 import {
   hasModelFileCheckSucceeded,
   readModelFileCheckStatus,
@@ -64,8 +85,8 @@ import { summarizeLatestFileCheck } from "./summarizeLatestFileCheck";
 
 const QWEN_TRANSFORMER_LAYERS = 64;
 const ALL_GPU_LAYERS = -1;
-const MAX_INVENTORY_FILES = 10000;
 const BYTES_RESERVED_PER_CONTEXT_TOKEN = 32768;
+const MAX_INVENTORY_FILES = 10000;
 const HEADER_PROBE_TIMEOUT_MS = 60_000;
 const HOST_REFRESH_INTERVAL_MS = 30_000;
 
@@ -77,7 +98,10 @@ const aliases: Record<string, string[]> = {
 const sameComputer = (endpoint: string) =>
   ["localhost", "127.0.0.1", "[::1]"].includes(new URL(endpoint).hostname);
 const modelExtension = /\.(safetensors|gguf|ckpt|pth|pt|bin|onnx)$/i;
-const manifests = LOCAL_MODEL_BUNDLES.flatMap((bundle) => bundle.files);
+const manifests: LocalModelFile[] = [
+  ...LOCAL_MODEL_BUNDLES.flatMap((bundle) => bundle.files),
+  MINIMAX_H3_NATIVE_ENCODER
+];
 const findManifestFileByFilename = (filename: string) =>
   manifests.find(
     (model) =>
@@ -139,7 +163,7 @@ export class ModelSettingsService {
       version:
         typeof system?.comfyui_version === "string"
           ? system.comfyui_version
-          : (prior.host?.version ?? null),
+          : null,
       pythonVersion:
         typeof system?.python_version === "string"
           ? system.python_version
@@ -196,6 +220,7 @@ export class ModelSettingsService {
       const files: Record<string, string[]> = {};
       for (const category of new Set([
         "pdd_acc",
+        MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_CATEGORY,
         ...LOCAL_MODEL_DEFINITIONS.flatMap((model) =>
           model.variants.flatMap((variant) =>
             variant.components.map((component) => component.category)
@@ -227,17 +252,44 @@ export class ModelSettingsService {
         }
         files[category] = [...new Set(names)].slice(0, MAX_INVENTORY_FILES);
       }
-      await this.store.update(endpoint, (current) => ({
-        ...current,
-        host: current.host
-          ? {
-              ...current.host,
-              root: folders.root ?? current.host.root,
-              categories,
-              files
-            }
-          : undefined
-      }));
+      const availableEncoders = comboChoices(objects.CLIPLoader, "clip_name");
+      const nativeEncoder = findFilenameIgnoringCase(
+        availableEncoders,
+        MINIMAX_H3_NATIVE_ENCODER_FILENAME
+      );
+      const keepNativeEncoder =
+        nativeEncoder &&
+        (!findFilenameIgnoringCase(
+          availableEncoders,
+          MINIMAX_H3_BRIDGED_ENCODER_FILENAME
+        ) ||
+          !objects[MINIMAX_H3_ENCODER_BRIDGE_NODE] ||
+          !readMiniMaxH3EncoderBridgeAdapter({
+            comfyNodes: objects,
+            filesByCategory: files
+          }).isInstalled);
+      await this.store.update(endpoint, (current) => {
+        if (
+          keepNativeEncoder &&
+          !current.settings?.models.minimax?.bindings["int8:encoder"]
+        ) {
+          current.settings ??= { models: {}, memoryPolicy: "auto" };
+          const minimax = (current.settings.models.minimax ??=
+            defaultModelPreferences("int8"));
+          minimax.bindings["int8:encoder"] = nativeEncoder;
+        }
+        return {
+          ...current,
+          host: current.host
+            ? {
+                ...current.host,
+                root: folders.root ?? current.host.root,
+                categories,
+                files
+              }
+            : undefined
+        };
+      });
       this.hosts.set(endpoint, {
         available: true,
         objects,
@@ -253,8 +305,12 @@ export class ModelSettingsService {
   }
 
   private async preferences(endpoint: string): Promise<EndpointModelSettings> {
-    const saved: EndpointModelSettings = (await this.store.endpoint(endpoint))
-      .settings ?? { models: {}, memoryPolicy: "auto" };
+    const saved = dropRetiredVariantPreferences(
+      (await this.store.endpoint(endpoint)).settings ?? {
+        models: {},
+        memoryPolicy: "auto"
+      }
+    );
     const minimax = saved.models.minimax;
     if (!minimax?.bindings["int8:accelerator"]) return saved;
     const { "int8:accelerator": accelerator, ...bindings } = minimax.bindings;
@@ -357,6 +413,13 @@ export class ModelSettingsService {
       preferences,
       setupTextVariant
     );
+    const usesLlama = variant.components[0]?.loader === "SimpleQwenVLggufV2";
+    const ggufFiles =
+      usesLlama && this.hosts.get(endpoint)?.available
+        ? await new ComfyClient(endpoint)
+            .getJson("/models/clip_gguf")
+            .catch(() => null)
+        : null;
     const components = await Promise.all(
       variant.components.map(async (component) => {
         const host = this.hosts.get(endpoint);
@@ -364,7 +427,12 @@ export class ModelSettingsService {
           definition.id === "minimax" && component.role === "lora";
         const ordinaryFiles = [
           ...comboChoices(host?.objects[component.loader], component.input),
-          ...(stored.host?.files[component.category] ?? [])
+          ...(stored.host?.files[component.category] ?? []),
+          ...(Array.isArray(ggufFiles)
+            ? ggufFiles.filter(
+                (file): file is string => typeof file === "string"
+              )
+            : [])
         ];
         const pddFiles = isSpeedup
           ? [
@@ -385,8 +453,7 @@ export class ModelSettingsService {
               pddOnly.has(normalizePath(filename)) &&
               !findMiniMaxH3Speedup(filename)
                 ? filename
-                : preferences.miniMaxPddFilename,
-            runtime: definition.runtime
+                : preferences.miniMaxPddFilename
           });
         const wantedFile =
           preferences.bindings[`${variant.id}:${component.role}`] ??
@@ -417,12 +484,27 @@ export class ModelSettingsService {
         const loader = loaderForFile(selectedFile);
         const input =
           loader === "MiniMaxH3PDDAccApply" ? "pdd_file" : component.input;
-        const missingNodesForFile = (filename: string) => {
-          const fileLoader = loaderForFile(filename);
-          return host?.available && !host.objects[fileLoader]
-            ? [findComfyNodeRequirement(fileLoader)]
+        const isEncoderBridgeNeededForFile = (filename: string) =>
+          isMiniMaxH3EncoderBridgeNeeded({
+            model: definition.id,
+            role: component.role,
+            filename
+          });
+        const encoderBridgeAdapter = readMiniMaxH3EncoderBridgeAdapter({
+          comfyNodes: host?.objects ?? {},
+          filesByCategory: stored.host?.files ?? {}
+        });
+        const missingNodesForFile = (filename: string) =>
+          host?.available
+            ? [
+                loaderForFile(filename),
+                ...(isEncoderBridgeNeededForFile(filename)
+                  ? [MINIMAX_H3_ENCODER_BRIDGE_NODE]
+                  : [])
+              ]
+                .filter((nodeName) => !host.objects[nodeName])
+                .map(findComfyNodeRequirement)
             : [];
-        };
         const installedFiles = new Set(filenames);
         const installedSpeedups = new Set(filenames.map(findMiniMaxH3Speedup));
         const knownSpeedupFiles = isSpeedup
@@ -433,12 +515,20 @@ export class ModelSettingsService {
                   !installedSpeedups.has(findMiniMaxH3Speedup(filename))
               )
           : [];
-        const modelFilePattern =
-          definition.runtime === "llama"
-            ? /\.gguf$/i
+        const knownEncoderFiles =
+          definition.id === "minimax" && component.role === "encoder"
+            ? [
+                MINIMAX_H3_BRIDGED_ENCODER_FILENAME,
+                MINIMAX_H3_NATIVE_ENCODER_FILENAME
+              ].filter((name) => !findFilenameIgnoringCase(filenames, name))
+            : [];
+        const modelFilePattern = usesLlama
+          ? /\.gguf$/i
+          : definition.id === "text"
+            ? /\.safetensors$/i
             : /\.(gguf|safetensors)$/i;
         const choices = await Promise.all(
-          [...filenames, ...knownSpeedupFiles]
+          [...filenames, ...knownSpeedupFiles, ...knownEncoderFiles]
             .filter((filename) => modelFilePattern.test(filename))
             .map(async (filename) => {
               const choicePath = await this.filePath(
@@ -510,6 +600,9 @@ export class ModelSettingsService {
                 expectedSha256: choiceManifestEntry?.sha256 ?? null,
                 actualSha256,
                 missingNodes: missingNodesForFile(filename),
+                ...(isEncoderBridgeNeededForFile(filename)
+                  ? { encoderBridgeAdapter }
+                  : {}),
                 formatCheckOutcome,
                 latestFileCheck: summarizeLatestFileCheck(
                   findNewestRecordedResult([
@@ -564,6 +657,11 @@ export class ModelSettingsService {
             ? hash.sha256
             : null;
         const expected = modelFileMetadata(selectedFile, actualSha256);
+        const isSelectedFileInstalled =
+          !!file || filenames.includes(selectedFile);
+        const isRequiredAdapterInstalled =
+          !isEncoderBridgeNeededForFile(selectedFile) ||
+          encoderBridgeAdapter.isInstalled;
         const currentFile = info
           ? { size: info.size, modified: info.mtimeMs }
           : null;
@@ -599,7 +697,7 @@ export class ModelSettingsService {
           actualSha256,
           status: !this.hosts.get(endpoint)?.available
             ? ("unknown" as const)
-            : file || filenames.includes(selectedFile)
+            : isSelectedFileInstalled && isRequiredAdapterInstalled
               ? ("installed" as const)
               : ("missing" as const),
           problem:
@@ -623,20 +721,29 @@ export class ModelSettingsService {
     const modelsRoot = await this.settings.getLocalModelsRoot();
     const isComfyHostAvailable = this.hosts.get(endpoint)?.available ?? false;
     const comfyHostNodes = this.hosts.get(endpoint)?.objects ?? {};
+    const isEncoderBridgeSelected = components.some((component) =>
+      isMiniMaxH3EncoderBridgeNeeded({
+        model: definition.id,
+        role: component.role,
+        filename: component.selectedFile
+      })
+    );
     const missingWorkflowNodes = isComfyHostAvailable
       ? [
           ...new Set([
-            ...listModelTypeWorkflowNodes(request.model),
-            ...components.map((component) => component.loader)
+            ...listModelTypeWorkflowNodes(
+              request.model,
+              variant.id === "qwen38-27b-q3" || variant.id === "qwen38-27b-q5"
+                ? variant.id
+                : undefined
+            ),
+            ...components.map((component) => component.loader),
+            ...(isEncoderBridgeSelected ? [MINIMAX_H3_ENCODER_BRIDGE_NODE] : [])
           ])
         ]
           .filter((nodeName) => !comfyHostNodes[nodeName])
           .map(findComfyNodeRequirement)
       : [];
-    const isLlamaCppPackageInstalled =
-      definition.runtime === "llama" && python
-        ? await readLlamaCppPackageInstalled(python)
-        : null;
     const root = stored.host?.root;
     const portable = root
       ? await Promise.all([
@@ -665,7 +772,7 @@ export class ModelSettingsService {
       endpoint,
       settings,
       modelProblem: resolveModelProblem(
-        stored.problems?.[request.model],
+        stored.problems?.[modelProblemKey(request.model, usesLlama)],
         components.find(({ role }) => role === "main")?.problem
       ),
       setupTextVariant,
@@ -677,7 +784,16 @@ export class ModelSettingsService {
       local,
       python,
       managed,
-      capabilities: this.capabilities(endpoint),
+      capabilities: {
+        ...this.capabilities(endpoint),
+        ...(usesLlama ? { encoderCpu: true } : {})
+      },
+      ...(usesLlama && python
+        ? {
+            isLlamaCppPackageInstalled:
+              await readLlamaCppPackageInstalled(python)
+          }
+        : {}),
       loadersAvailable: components.every(
         (component) => !!this.hosts.get(endpoint)?.objects[component.loader]
       ),
@@ -685,8 +801,7 @@ export class ModelSettingsService {
       missingUpscaleNodes:
         isComfyHostAvailable && !comfyHostNodes[LTX_TILED_SAMPLER_CLASS]
           ? [findComfyNodeRequirement(LTX_TILED_SAMPLER_CLASS)]
-          : [],
-      isLlamaCppPackageInstalled
+          : []
     };
   }
 
@@ -702,9 +817,15 @@ export class ModelSettingsService {
       ].includes(request.preferences.variant)
     )
       throw new Error("Unknown model variant");
+    const selectedVariant = resolveModelVariant(
+      definition,
+      request.preferences,
+      snapshot.setupTextVariant
+    );
     if (
       request.preferences.encoderDevice === "cpu" &&
-      !snapshot.capabilities.encoderCpu
+      selectedVariant.components[0].loader !== "SimpleQwenVLggufV2" &&
+      !this.capabilities(snapshot.endpoint).encoderCpu
     )
       throw new Error(
         "The connected loader does not support CPU text encoding"
@@ -723,6 +844,26 @@ export class ModelSettingsService {
       );
     const stored = await this.store.endpoint(snapshot.endpoint);
     const preferences = { ...request.preferences };
+    let chosenEncoder: string | undefined;
+    if (
+      request.model === "minimax" &&
+      snapshot.settings.models.minimax?.bindings["int8:encoder"] &&
+      !preferences.bindings["int8:encoder"]
+    ) {
+      const encoder = snapshot.components.find(
+        (item) => item.role === "encoder"
+      );
+      const recommendation = encoder?.choices.find(
+        (item) => item.filename === encoder.recommendedFile.filename
+      );
+      if (
+        !recommendation?.isInstalled ||
+        !recommendation.encoderBridgeAdapter?.isInstalled ||
+        recommendation.missingNodes.length
+      )
+        throw new Error(H3_BRIDGE_REQUIREMENTS_MISSING);
+      chosenEncoder = recommendation.filename;
+    }
     const speedupFile = preferences.bindings["int8:lora"];
     if (request.model === "minimax" && speedupFile) {
       const choice = snapshot.components
@@ -737,9 +878,45 @@ export class ModelSettingsService {
         .find((variant) => variant.id === variantId)
         ?.components.find((component) => component.role === role);
       if (!component) throw new Error("Unknown model component binding");
-      if (filename === component.filename) continue;
+      if (
+        filename === component.filename &&
+        !isMiniMaxH3EncoderBridgeNeeded({
+          model: definition.id,
+          role: component.role,
+          filename
+        })
+      )
+        continue;
       const previous = snapshot.settings.models[request.model]?.bindings[key];
       if (previous === filename) continue;
+      if (
+        !snapshot.python &&
+        snapshot.available &&
+        definition.id === "minimax" &&
+        key === "int8:encoder" &&
+        modelBasename(filename).toLowerCase() ===
+          MINIMAX_H3_NATIVE_ENCODER_FILENAME &&
+        comboChoices(
+          this.hosts.get(snapshot.endpoint)?.objects.CLIPLoader,
+          "clip_name"
+        ).includes(filename)
+      )
+        continue;
+      const isEncoderBridgeNeeded = isMiniMaxH3EncoderBridgeNeeded({
+        model: definition.id,
+        role: component.role,
+        filename
+      });
+      if (isEncoderBridgeNeeded) {
+        const bridgedChoice = snapshot.components
+          .find((candidate) => candidate.role === role)
+          ?.choices.find((choice) => choice.filename === filename);
+        const isEncoderBridgeInstalled =
+          bridgedChoice?.encoderBridgeAdapter?.isInstalled === true &&
+          bridgedChoice.missingNodes.length === 0;
+        if (!isEncoderBridgeInstalled)
+          throw new Error(H3_BRIDGE_REQUIREMENTS_MISSING);
+      }
       const fileOperationKey = operationKey(
         request.model,
         variantId,
@@ -780,6 +957,11 @@ export class ModelSettingsService {
           "The candidate changed after it was checked. Check it again before selecting it."
         );
     }
+    if (chosenEncoder)
+      preferences.bindings = {
+        ...preferences.bindings,
+        "int8:encoder": chosenEncoder
+      };
     await this.store.update(snapshot.endpoint, (current) => ({
       ...current,
       settings: {
@@ -799,6 +981,7 @@ export class ModelSettingsService {
       throw new Error("A model check is already running for this ComfyUI host");
     this.operations.add(endpoint);
     let fileUnderTest: { operationKey: string; path: string } | undefined;
+    let problemKey = modelProblemKey(request.model);
     const isRuntimeCheck =
       request.action === "runtime" || request.action === "repair";
     try {
@@ -807,6 +990,8 @@ export class ModelSettingsService {
         (component) => component.role === (request.role ?? "main")
       );
       if (!component) throw new Error("Unknown component for this variant");
+      const usesLlama = component.loader === "SimpleQwenVLggufV2";
+      problemKey = modelProblemKey(request.model, usesLlama);
       const requestedFilename = request.filename ?? component.selectedFile;
       const filename =
         findFilenameIgnoringCase(
@@ -866,33 +1051,48 @@ export class ModelSettingsService {
         if (!snapshot.available)
           throw new Error("Reconnect ComfyUI before running model checks");
         if (request.action === "runtime") {
-          result = await runModelProbe(snapshot.python, { action: "runtime" });
-          const preferences = snapshot.settings.models[request.model];
+          if (isComfyVersionAtLeast(snapshot.comfyVersion) === false)
+            return {
+              status: "error",
+              message: comfyVersionRequirementName(REQUIRED_COMFYUI_VERSION)
+            };
+          result = await runModelProbe(snapshot.python, {
+            action: "runtime",
+            ...(usesLlama ? { llama: true } : {})
+          });
           const gpuExpected =
             Number(result.details?.cudaDriverVersion) > 0 ||
             result.details?.metal === true;
-          const gpuAvailable =
-            request.model === "text"
-              ? result.details?.llamaGpu === true
-              : result.details?.torchGpu === true ||
-                result.details?.metal === true;
+          const gpuAvailable = usesLlama
+            ? result.details?.llamaGpu === true
+            : result.details?.torchGpu === true ||
+              result.details?.metal === true;
+          const isTextModelSetToCpu =
+            request.model === "text" &&
+            (usesLlama
+              ? resolveGgufLoadSettings(snapshot.settings.models.text).mode ===
+                "cpu"
+              : snapshot.settings.models.text?.encoderDevice === "cpu");
+          const runtimeError = usesLlama
+            ? result.details?.llamaError
+            : result.details?.torchError;
           if (
-            gpuExpected &&
-            !gpuAvailable &&
-            !(request.model === "text" && preferences?.text.mode === "cpu")
+            typeof runtimeError === "string" ||
+            snapshot.isLlamaCppPackageInstalled === false
           )
             result = {
               ...result,
               status: "error",
-              message:
-                "A GPU is present, but this runtime initialized only a CPU backend. Repair the GPU runtime or explicitly select CPU mode."
+              message: usesLlama
+                ? `llama-cpp-python — ${typeof runtimeError === "string" ? runtimeError : "ImportError"}`
+                : `PyTorch — ${String(runtimeError)}`
             };
-          if (snapshot.isLlamaCppPackageInstalled === false)
+          else if (gpuExpected && !gpuAvailable && !isTextModelSetToCpu)
             result = {
               ...result,
               status: "error",
               message:
-                "llama-cpp-python is not installed in ComfyUI's Python. Use Repair GPU runtime to install it."
+                "A GPU is present, but this runtime initialized only a CPU backend. Repair the GPU runtime."
             };
           const missingComfyNodes = snapshot.missingWorkflowNodes.map(
             (requirement) => requirement.name
@@ -910,10 +1110,9 @@ export class ModelSettingsService {
           }));
         } else if (request.action === "repair") {
           await this.assertIdle(endpoint);
-          result =
-            request.model === "text"
-              ? await repairLlamaRuntime(snapshot.python)
-              : await repairGpuRuntime(snapshot.python, "torch");
+          result = usesLlama
+            ? await repairLlamaRuntime(snapshot.python)
+            : await repairGpuRuntime(snapshot.python, "torch");
         } else {
           if (!file)
             throw new Error(
@@ -922,8 +1121,21 @@ export class ModelSettingsService {
           const reference = await this.filePath(
             endpoint,
             component,
-            component.recommendedFile.filename
+            request.model === "minimax" && component.role === "encoder"
+              ? MINIMAX_H3_NATIVE_ENCODER_FILENAME
+              : component.recommendedFile.filename
           );
+          const probedArchitecture = isMiniMaxH3EncoderBridgeNeeded({
+            model: request.model,
+            role: component.role,
+            filename
+          })
+            ? { model: "text", role: "main" }
+            : {
+                model: request.model,
+                role: component.role,
+                ...(usesLlama ? { llama: true } : {})
+              };
           if (request.action === "load") await this.assertIdle(endpoint);
           fileUnderTest = { operationKey: fileOperationKey, path: file };
           if (request.action === "compatibility") {
@@ -931,8 +1143,7 @@ export class ModelSettingsService {
               snapshot.python,
               {
                 action: "compatibility",
-                model: request.model,
-                role: component.role,
+                ...probedArchitecture,
                 path: file,
                 reference
               },
@@ -943,8 +1154,7 @@ export class ModelSettingsService {
               snapshot.python,
               {
                 action: "compatibility",
-                model: request.model,
-                role: component.role,
+                ...probedArchitecture,
                 path: file,
                 reference
               },
@@ -967,42 +1177,39 @@ export class ModelSettingsService {
               const preferences =
                 snapshot.settings.models[request.model] ??
                 defaultModelPreferences(definition.defaultVariant);
-              const runtime = definition.runtime;
               const loader =
                 candidate?.loader ??
                 selectComfyLoaderForModelFile({
                   component,
                   filename,
-                  pddFilename: preferences.miniMaxPddFilename,
-                  runtime
+                  pddFilename: preferences.miniMaxPddFilename
                 });
-              if (
-                runtime === "comfy" &&
-                !this.hosts.get(endpoint)?.objects[loader]
-              )
+              if (!this.hosts.get(endpoint)?.objects[loader])
                 throw new Error(`Required loader is missing: ${loader}`);
               const stored = await this.store.endpoint(endpoint);
               const main = snapshot.components[0];
               const baseLoader = selectComfyLoaderForModelFile({
                 component: main,
-                filename: main.selectedFile,
-                runtime
+                filename: main.selectedFile
               });
-              const layers = await this.textLayers(
-                snapshot.endpoint,
-                file,
-                preferences.text
-              );
               result = await runModelProbe(snapshot.python, {
                 action: "load",
-                model: request.model,
-                role: component.role,
+                ...probedArchitecture,
                 path: file,
                 root: stored.host?.root,
                 categories: stored.host?.categories,
                 loader,
                 baseLoader,
                 memoryPolicy: snapshot.settings.memoryPolicy,
+                ...(usesLlama
+                  ? {
+                      options: await this.ggufLoadOptions(
+                        endpoint,
+                        file,
+                        preferences
+                      )
+                    }
+                  : {}),
                 baseInputs: { [main.input]: main.selectedFile },
                 inputs: {
                   [loader === "MiniMaxH3PDDAccApply"
@@ -1025,13 +1232,6 @@ export class ModelSettingsService {
                         device: preferences.encoderDevice
                       }
                     : {})
-                },
-                options: {
-                  layers,
-                  context: preferences.text.context,
-                  batch: preferences.text.batch,
-                  offloadCache: layers !== 0 && preferences.text.offloadCache,
-                  memoryMap: preferences.text.memoryMap
                 }
               });
             }
@@ -1062,7 +1262,7 @@ export class ModelSettingsService {
       };
       await this.store.recordProblem(
         endpoint,
-        fileUnderTest?.operationKey ?? request.model,
+        fileUnderTest?.operationKey ?? problemKey,
         result
       );
       if (request.action === "load")
@@ -1078,7 +1278,7 @@ export class ModelSettingsService {
         message: error instanceof Error ? error.message : String(error)
       };
       if (isRuntimeCheck)
-        await this.store.recordProblem(endpoint, request.model, result);
+        await this.store.recordProblem(endpoint, problemKey, result);
       if (fileUnderTest)
         await this.recordFailedFileCheck(
           endpoint,
@@ -1132,55 +1332,22 @@ export class ModelSettingsService {
       );
   }
 
-  private async textLayers(
-    endpoint: string,
-    file: string | null,
-    settings: { mode: string; gpuLayers: number; context: number },
-    fallbackBytes = 0
-  ): Promise<number> {
-    if (settings.mode === "cpu") return 0;
-    if (settings.mode === "all") return -1;
-    if (settings.mode === "custom") return settings.gpuLayers;
-    const stored = await this.store.endpoint(endpoint);
-    const totalVram = Math.max(
-      0,
-      ...(stored.host?.devices ?? []).map((device) => {
-        const d = asRecord(device);
-        if (d?.type === "cpu") return 0;
-        return typeof d?.vram_total === "number" ? d.vram_total : 0;
-      })
-    );
-    const bytes = file
-      ? ((await stat(file).catch(() => null))?.size ?? fallbackBytes)
-      : fallbackBytes;
-    if (!totalVram || !bytes) return 0;
-    const baseReserveBytes = 2147483648;
-    const reserve =
-      baseReserveBytes + settings.context * BYTES_RESERVED_PER_CONTEXT_TOKEN;
-    const layersThatFit = Math.floor(
-      ((totalVram - reserve) / bytes) * QWEN_TRANSFORMER_LAYERS
-    );
-    if (layersThatFit >= QWEN_TRANSFORMER_LAYERS) return ALL_GPU_LAYERS;
-    return Math.max(0, layersThatFit);
-  }
-
   async prepare(
     endpoint: string,
     graph: ComfyGraph,
     preserveSpeedup = false
   ): Promise<ComfyGraph> {
-    const known = Object.values(graph).some(
-      (node) =>
-        node.class_type === "SimpleQwenVLggufV2" ||
-        LOCAL_MODEL_DEFINITIONS.some((model) =>
-          model.variants.some((variant) =>
-            variant.components.some(
-              (component) =>
-                component.role === "main" &&
-                matchesWorkflowModel(component, node.inputs[component.input])
-            )
+    const known = Object.values(graph).some((node) =>
+      LOCAL_MODEL_DEFINITIONS.some((model) =>
+        model.variants.some((variant) =>
+          variant.components.some(
+            (component) =>
+              component.role === "main" &&
+              isNodeLoadingForClipType(component, node) &&
+              matchesWorkflowModel(component, node.inputs[component.input])
           )
         )
+      )
     );
     if (
       !known &&
@@ -1198,36 +1365,10 @@ export class ModelSettingsService {
       await this.refresh(endpoint);
     if (!known)
       return this.resolveGraphModelFiles(endpoint, structuredClone(graph));
-    const preferences = await this.preferences(endpoint),
-      setup = await this.settings.getSetupScriptTextModel();
-    const text = LOCAL_MODEL_DEFINITIONS[0],
-      textSettings = preferences.models.text ?? defaultModelPreferences("auto"),
-      variant = resolveModelVariant(text, textSettings, setup);
-    const file =
-      textSettings.bindings[`${variant.id}:main`] ??
-      variant.components[0].filename;
-    const textPath = await this.filePath(endpoint, variant.components[0], file);
-    const hasText = Object.values(graph).some(
-      (node) =>
-        node.class_type === "SimpleQwenVLggufV2" &&
-        Array.isArray(node.inputs.config_override)
-    );
-    if (hasText && textSettings.bindings[`${variant.id}:main`] && !textPath)
-      throw new Error(
-        "The custom text model file is unavailable on this ComfyUI host"
-      );
     const prepared = applyModelGraphSettings(
       graph,
-      preferences,
-      setup,
-      await this.textLayers(
-        endpoint,
-        textPath,
-        textSettings.text,
-        manifests.find((model) => model.targetPath.split("/").pop() === file)
-          ?.bytes ?? 0
-      ),
-      textPath ?? undefined,
+      await this.preferences(endpoint),
+      await this.settings.getSetupScriptTextModel(),
       this.capabilities(endpoint),
       preserveSpeedup
     );
@@ -1265,30 +1406,84 @@ export class ModelSettingsService {
       : undefined;
   }
 
-  async textModelPath(endpoint: string): Promise<string | null> {
-    if (
-      Date.now() - (this.hosts.get(endpoint)?.checked ?? 0) >
-      HOST_REFRESH_INTERVAL_MS
-    )
-      await this.refresh(endpoint);
-    const preferences = await this.preferences(endpoint);
-    const definition = LOCAL_MODEL_DEFINITIONS.find(
-      (model) => model.id === "text"
-    )!;
-    const selected = preferences.models.text ?? defaultModelPreferences("auto");
-    const variant = resolveModelVariant(
-      definition,
-      selected,
-      await this.settings.getSetupScriptTextModel()
+  async allowsCpuTextInstall() {
+    const settings = await this.preferences(await this.endpoint());
+    return resolveGgufLoadSettings(settings.models.text).mode === "cpu";
+  }
+
+  private async ggufLoadOptions(
+    endpoint: string,
+    file: string | null,
+    preferences?: ModelPreferences,
+    fallbackBytes?: number
+  ): Promise<GgufLoadOptions> {
+    const settings = resolveGgufLoadSettings(preferences);
+    const layers = await this.textLayers(
+      endpoint,
+      file,
+      settings,
+      fallbackBytes
     );
-    const custom = selected.bindings[`${variant.id}:main`];
-    if (!custom) return null;
-    const file = await this.filePath(endpoint, variant.components[0], custom);
-    if (!file)
-      throw new Error(
-        "The selected custom text model is unavailable on this ComfyUI host"
-      );
-    return file;
+    return {
+      layers,
+      context: settings.context,
+      batch: settings.batch,
+      offloadCache: layers !== 0 && settings.offloadCache,
+      memoryMap: settings.memoryMap
+    };
+  }
+
+  private async textLayers(
+    endpoint: string,
+    file: string | null,
+    settings: TextLoadSettings,
+    fallbackBytes = 0
+  ): Promise<number> {
+    if (settings.mode === "cpu") return 0;
+    if (settings.mode === "all") return ALL_GPU_LAYERS;
+    if (settings.mode === "custom") return settings.gpuLayers;
+    const stored = await this.store.endpoint(endpoint);
+    const totalVram = Math.max(
+      0,
+      ...(stored.host?.devices ?? []).map((device) => {
+        const d = asRecord(device);
+        if (d?.type === "cpu") return 0;
+        return typeof d?.vram_total === "number" ? d.vram_total : 0;
+      })
+    );
+    const bytes = file
+      ? ((await stat(file).catch(() => null))?.size ?? fallbackBytes)
+      : fallbackBytes;
+    if (!totalVram || !bytes) return 0;
+    const baseReserveBytes = 2147483648;
+    const reserve =
+      baseReserveBytes + settings.context * BYTES_RESERVED_PER_CONTEXT_TOKEN;
+    const layersThatFit = Math.floor(
+      ((totalVram - reserve) / bytes) * QWEN_TRANSFORMER_LAYERS
+    );
+    if (layersThatFit >= QWEN_TRANSFORMER_LAYERS) return ALL_GPU_LAYERS;
+    return Math.max(0, layersThatFit);
+  }
+
+  async configuredGguf(endpoint: string) {
+    const refresh =
+      Date.now() - (this.hosts.get(endpoint)?.checked ?? 0) >
+      HOST_REFRESH_INTERVAL_MS;
+    const snapshot = await this.inspect({ endpoint, model: "text" }, refresh);
+    const component = snapshot.components[0];
+    const options = await this.ggufLoadOptions(
+      endpoint,
+      component.path,
+      snapshot.settings.models.text,
+      findManifestFileByFilename(component.selectedFile)?.bytes
+    );
+    return {
+      variant: snapshot.variant,
+      path: component.path,
+      filename: component.selectedFile,
+      options,
+      isPackageInstalled: snapshot.isLlamaCppPackageInstalled
+    };
   }
 
   async recordFailure(
@@ -1312,27 +1507,45 @@ export class ModelSettingsService {
         preferences.models[definition.id]?.bindings ?? {}
       ))
         names.add(file);
-      const involved = Object.values(graph).some((node) =>
-        definition.id === "text"
-          ? node.class_type === "SimpleQwenVLggufV2"
-          : typeof node.inputs.unet_name === "string" &&
-            [...names].some((name) =>
-              findFilenameIgnoringCase([String(node.inputs.unet_name)], name)
-            )
+      const mainComponents = definition.variants.flatMap((variant) =>
+        variant.components.filter((component) => component.role === "main")
       );
+      const usesLlama =
+        definition.id === "text" &&
+        Object.values(graph).some(
+          (node) => node.class_type === "SimpleQwenVLggufV2"
+        );
+      const involved =
+        usesLlama ||
+        Object.values(graph).some((node) =>
+          mainComponents.some((component) => {
+            const loadedFilename = node.inputs[component.input];
+            return (
+              isNodeLoadingForClipType(component, node) &&
+              typeof loadedFilename === "string" &&
+              [...names].some((name) =>
+                findFilenameIgnoringCase([loadedFilename], name)
+              )
+            );
+          })
+        );
       if (involved)
-        await this.store.recordProblem(endpoint, definition.id, {
-          status: "error",
-          message,
-          details: {
-            kind: /out of memory|cudaMalloc|failed to allocate.*(?:CUDA|GPU)/i.test(
-              message
-            )
-              ? "gpu-memory"
-              : "load-failure",
-            recordedAt: new Date().toISOString()
+        await this.store.recordProblem(
+          endpoint,
+          modelProblemKey(definition.id, usesLlama),
+          {
+            status: "error",
+            message,
+            details: {
+              kind: /out of memory|cudaMalloc|failed to allocate.*(?:CUDA|GPU)/i.test(
+                message
+              )
+                ? "gpu-memory"
+                : "load-failure",
+              recordedAt: new Date().toISOString()
+            }
           }
-        });
+        );
     }
   }
 

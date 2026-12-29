@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -17,6 +17,12 @@ import {
   videoCopyPng,
   templateLayout
 } from "./storyboards/template";
+
+it("preserves the original MP4 and audio timestamps for a single unmodified Shot", async () => {
+  const shot = path.resolve("tests/fixtures/videoFiles/sample-video.mp4");
+  const cut = await concatenateVideos([shot]);
+  expect(cut.equals(await readFile(shot))).toBe(true);
+});
 
 it("keeps every video frame when the original audio and music both end early", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "mago-cut-test-"));

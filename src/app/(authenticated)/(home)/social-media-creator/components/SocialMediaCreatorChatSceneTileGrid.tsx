@@ -4,10 +4,12 @@ import { SocialMediaCreatorChatSceneTile } from "./SocialMediaCreatorChatSceneTi
 
 type Props = {
   sceneTiles: ShortSceneTile[];
+  isVideoRunInProgress: boolean;
 };
 
 export const SocialMediaCreatorChatSceneTileGrid: React.FC<Props> = ({
-  sceneTiles
+  sceneTiles,
+  isVideoRunInProgress
 }) => (
   <div
     data-testid="social-media-creator-chat-scene-tile-grid"
@@ -21,6 +23,7 @@ export const SocialMediaCreatorChatSceneTileGrid: React.FC<Props> = ({
         sceneVideoUrl={sceneTile.sceneVideoUrl}
         posterUrl={sceneTile.posterUrl}
         renderProgressPercent={sceneTile.renderProgressPercent}
+        isVideoRunInProgress={isVideoRunInProgress}
       />
     ))}
   </div>

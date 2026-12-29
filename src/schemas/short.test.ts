@@ -160,3 +160,136 @@ describe("ShortSchema upscale", () => {
     expect(short.pipeline.stage).toBe("upscale");
   });
 });
+
+describe("ShortSchema subtitles", () => {
+  const finalVideo = {
+    asset_id: "asset-1",
+    url: "https://signed/captioned.mp4",
+    stale: false
+  };
+
+  it("keeps the subtitles state of the finished video", () => {
+    const short = ShortSchema.parse({
+      ...buildShortResponse(baseApproval),
+      final: {
+        ...finalVideo,
+        captions: { enabled: true, status: "PENDING", available: false }
+      }
+    });
+
+    expect(short.final?.captions).toEqual({
+      enabled: true,
+      status: "PENDING",
+      available: false
+    });
+  });
+
+  it("parses a finished video from a backend that sends no subtitles", () => {
+    const short = ShortSchema.parse({
+      ...buildShortResponse(baseApproval),
+      final: finalVideo
+    });
+
+    expect(short.final?.captions).toBeUndefined();
+  });
+
+  it("drops subtitles it cannot read instead of failing the short", () => {
+    const short = ShortSchema.parse({
+      ...buildShortResponse(baseApproval),
+      final: {
+        ...finalVideo,
+        captions: { enabled: true, status: "QUEUED", available: false }
+      }
+    });
+
+    expect(short.final?.asset_id).toBe("asset-1");
+    expect(short.final?.captions).toBeUndefined();
+  });
+});
+
+describe("ShortSchema soundtrack", () => {
+  const finalVideo = {
+    asset_id: "asset-1",
+    url: "https://signed/mixed.mp4",
+    stale: false
+  };
+
+  it("keeps the soundtrack state of the finished video", () => {
+    const short = ShortSchema.parse({
+      ...buildShortResponse(baseApproval),
+      final: {
+        ...finalVideo,
+        soundtrack: {
+          track_asset_id: "track-1",
+          status: "PENDING",
+          available: false
+        }
+      }
+    });
+
+    expect(short.final?.soundtrack).toEqual({
+      track_asset_id: "track-1",
+      status: "PENDING",
+      available: false
+    });
+  });
+
+  it("drops a soundtrack state it cannot read instead of failing the short", () => {
+    const short = ShortSchema.parse({
+      ...buildShortResponse(baseApproval),
+      final: {
+        ...finalVideo,
+        soundtrack: { track_asset_id: null, status: "MIXING", available: false }
+      }
+    });
+
+    expect(short.final?.asset_id).toBe("asset-1");
+    expect(short.final?.soundtrack).toBeUndefined();
+  });
+});
+
+describe("ShortSchema video versions", () => {
+  const version = {
+    asset_id: "asset-1",
+    plan_id: null,
+    variant: "look",
+    url: null,
+    thumbnail_url: null,
+    message_id: null,
+    created_at: null
+  };
+
+  it("keeps a version's look, change, status and whether it is current", () => {
+    const short = ShortSchema.parse({
+      ...buildShortResponse(baseApproval),
+      exports: [
+        {
+          ...version,
+          id: "v2",
+          look: { captions: false, track_asset_id: "track-1" },
+          change: "captions_off",
+          status: "pending",
+          current: true
+        }
+      ]
+    });
+
+    expect(short.exports?.[0]).toMatchObject({
+      id: "v2",
+      look: { captions: false, track_asset_id: "track-1" },
+      change: "captions_off",
+      status: "pending",
+      current: true,
+      url: null
+    });
+  });
+
+  it("reads a version status it does not know as ready", () => {
+    const short = ShortSchema.parse({
+      ...buildShortResponse(baseApproval),
+      exports: [{ ...version, url: "https://signed/v.mp4", status: "queued" }]
+    });
+
+    expect(short.exports?.[0].status).toBe("ready");
+  });
+});

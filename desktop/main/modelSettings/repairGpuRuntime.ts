@@ -37,7 +37,7 @@ export const repairGpuRuntime = async (
   };
   const probe = await runModelProbe(
     python,
-    { action: "runtime" },
+    { action: "runtime", ...(kind === "llama" ? { llama: true } : {}) },
     RUNTIME_PROBE_TIMEOUT_MS,
     signal
   );
@@ -213,7 +213,7 @@ export const repairGpuRuntime = async (
       }
       const verified = await runModelProbe(
         python,
-        { action: "runtime" },
+        { action: "runtime", ...(kind === "llama" ? { llama: true } : {}) },
         RUNTIME_PROBE_TIMEOUT_MS,
         signal
       );

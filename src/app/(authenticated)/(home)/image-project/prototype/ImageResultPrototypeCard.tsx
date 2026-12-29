@@ -50,14 +50,18 @@ export const ImageResultPrototypeCard: React.FC<Props> = ({
   const switchSettingsTab = useSwitchImageProjectSettingsTab(
     onSelectedSettingsTabChange
   );
-  const { data: renderStatusResponse } = useGetImg2ImgRenderStatus({
-    clipId: resultClip.id
+  const { data: renderStatusResponse, isEnabled } = useGetImg2ImgRenderStatus({
+    clipId: resultClip.id,
+    cachedClip: resultClip
   });
   const resultImageUrl = renderStatusResponse?.output_url;
-  const resultState = resolveImageResultState(
-    renderStatusResponse?.render_status,
-    resultImageUrl
-  );
+  const resultState =
+    isEnabled === false
+      ? "unavailable"
+      : resolveImageResultState(
+          renderStatusResponse?.render_status,
+          resultImageUrl
+        );
   const resultSettings = renderStatusResponse?.data?.settings;
   const resultPrompt =
     typeof resultSettings?.prompt === "string" ? resultSettings.prompt : "";
@@ -122,6 +126,11 @@ export const ImageResultPrototypeCard: React.FC<Props> = ({
           </div>
         )}
         {resultState === "failed" && <ImageResultPrototypeFailedBadge />}
+        {resultState === "unavailable" && (
+          <Text variant="xs" color="glyph-tertiary">
+            {t("status.not_available.label")}
+          </Text>
+        )}
       </div>
 
       {isResultFinished && resultImageUrl ? (

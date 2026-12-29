@@ -72,17 +72,17 @@ export const addSetupDestinations = (
       };
     }
     const relative = item.folder.replace(/^models\//, "").replace(/\/$/, "");
+    const [category, ...subfolders] = relative.split("/");
     const aliases: Record<string, string[]> = {
       diffusion_models: ["diffusion_models", "unet"],
       unet: ["unet", "diffusion_models"],
-      text_encoders: ["text_encoders", "clip", "clip_gguf"],
-      "LLM/GGUF": ["LLM"]
+      text_encoders: ["text_encoders", "clip", "clip_gguf"]
     };
-    let folder = (aliases[relative] ?? [relative]).flatMap(
+    let folder = (aliases[category] ?? [category]).flatMap(
       (key) => categories[key] ?? []
     )[0];
-    if (folder && relative === "LLM/GGUF")
-      folder = pathApi(folder).join(folder, "GGUF");
+    if (folder && subfolders.length)
+      folder = pathApi(folder).join(folder, ...subfolders);
     folder ??= root
       ? pathApi(root).join(root, "models", relative)
       : `<ComfyUI>/models/${relative}`;
@@ -100,6 +100,7 @@ export const addSetupDestinations = (
     models: status.models.map(map),
     optionalStepLoras: status.optionalStepLoras.map(map),
     legacySpeedups: status.legacySpeedups?.map(map),
+    encoderBridge: status.encoderBridge?.map(map),
     vfxLoras: status.vfxLoras.map(map),
     optional: status.optional.map((group) => ({
       ...group,

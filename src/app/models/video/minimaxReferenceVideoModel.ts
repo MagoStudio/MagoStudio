@@ -57,6 +57,7 @@ const calcEstimatedRenderTime: CalcEstimatedRenderTimeFunction = (
 export const minimaxReferenceVideoModel: VideoModelDefinition = {
   name: VideoEngine.minimax_reference,
   capabilities: {
+    isRetired: true,
     supportsVideoReferenceToggle: true
   },
   displayName: "MiniMax Reference",

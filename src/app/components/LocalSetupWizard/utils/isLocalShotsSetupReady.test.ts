@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { comfyVersionRequirementName } from "../../../../../desktop/shared/comfyVersionRequirementName";
 import { MINIMAX_H3_STEP_LORAS } from "../../../../../desktop/shared/minimaxH3StepLoras";
+import { REQUIRED_COMFYUI_VERSION } from "../../../../../desktop/shared/requiredComfyVersion";
 
 import { isLocalShotsSetupReady } from "./isLocalShotsSetupReady";
 
@@ -58,6 +60,37 @@ describe("isLocalShotsSetupReady", () => {
       )
     ).toBe(false);
   });
+  it.each([
+    { status: "unknown", expected: true },
+    { status: "missing", expected: false }
+  ] as const)(
+    "returns $expected for an alternate LoRA when the ComfyUI version row is $status",
+    ({ status, expected }) => {
+      expect(
+        isLocalShotsSetupReady(
+          {
+            ready: false,
+            nodes: [
+              {
+                installKind: "core",
+                name: comfyVersionRequirementName(REQUIRED_COMFYUI_VERSION),
+                url: "https://example.com/comfyui",
+                status
+              }
+            ],
+            models: [
+              {
+                ...turboFileWithStatus("missing"),
+                name: MINIMAX_H3_STEP_LORAS[8].loraFile
+              }
+            ],
+            optionalStepLoras: [turboFileWithStatus("installed")]
+          },
+          "pika_flex_4_step"
+        )
+      ).toBe(expected);
+    }
+  );
   it("requires the selected turbo LoRA", () => {
     expect(
       isLocalShotsSetupReady(

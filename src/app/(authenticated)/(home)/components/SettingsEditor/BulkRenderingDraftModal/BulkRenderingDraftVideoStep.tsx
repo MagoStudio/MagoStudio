@@ -1,3 +1,4 @@
+import { CloudRenderLockTooltip } from "@app/components/CloudRenderLock/CloudRenderLockTooltip";
 import { toFixed } from "@app/utils/priceHelper";
 import { CreditCoin } from "@components/CreditCoin";
 import { FileDropZone } from "@components/FileDropZone";
@@ -11,6 +12,7 @@ import { useBulkRenderingFirstFrameUpload } from "@domains/bulkRendersRun/useBul
 import { buildBulkRenderingDraftShotVideoSettings } from "@domains/bulkRendersRun/utils/buildBulkRenderingDraftShotVideoSettings";
 import { buildBulkRenderingMasterVideoSettingsSummary } from "@domains/bulkRendersRun/utils/buildBulkRenderingMasterVideoSettingsSummary";
 import { SettingValidationError } from "@domains/bulkRendersRun/utils/validateBulkRenderingShotVideoSettings";
+import { useCloudRenderLockReason } from "@domains/cloud/useCloudRenderLockReason";
 import { VideoSettings } from "@models/video/types";
 import { BulkRendersRunDraftMasterSettings } from "@store/atoms";
 import { useState } from "react";
@@ -68,6 +70,9 @@ export function BulkRenderingDraftVideoStep({
   onGenerate: () => void;
 }) {
   const { t } = useTranslation();
+  const cloudRenderLockReason = useCloudRenderLockReason({
+    isRenderedInMagoCloud: true
+  });
   const isFirstFrameSupplied = draftShotFirstFrameSource.isFirstFrameSupplied;
   const shots = shotIds.map((shotId) => ({
     id: shotId,
@@ -288,25 +293,27 @@ export function BulkRenderingDraftVideoStep({
             {t("bulk_rendering.draft_video_step_back_button.label")}
           </MainButton>
         )}
-        <MainButton
-          data-testid="bulk-rendering-draft-generate-button"
-          colorScheme="primary"
-          className={FOOTER_BUTTON_WIDTH_CLASS}
-          isDisabled={isGenerateDisabled}
-          loading={isGenerating}
-          onPress={onGenerate}
-        >
-          {t("bulk_rendering.draft_video_step_generate_button.label")}
-          {!isUnlimitedModeActive && estimatedCredits !== undefined && (
-            <CreditCoin
-              count={toFixed(estimatedCredits)}
-              isFree={estimatedCredits === 0}
-              disabled={isGenerateDisabled}
-              marginLeft
-              monochrome
-            />
-          )}
-        </MainButton>
+        <CloudRenderLockTooltip cloudRenderLockReason={cloudRenderLockReason}>
+          <MainButton
+            data-testid="bulk-rendering-draft-generate-button"
+            colorScheme="primary"
+            className={FOOTER_BUTTON_WIDTH_CLASS}
+            isDisabled={isGenerateDisabled || !!cloudRenderLockReason}
+            loading={isGenerating}
+            onPress={onGenerate}
+          >
+            {t("bulk_rendering.draft_video_step_generate_button.label")}
+            {!isUnlimitedModeActive && estimatedCredits !== undefined && (
+              <CreditCoin
+                count={toFixed(estimatedCredits)}
+                isFree={estimatedCredits === 0}
+                disabled={isGenerateDisabled}
+                marginLeft
+                monochrome
+              />
+            )}
+          </MainButton>
+        </CloudRenderLockTooltip>
       </div>
     </div>
   );

@@ -3,6 +3,8 @@ import { pickProjectCoverImageUrl } from "@domains/project/utils/pickProjectCove
 import { resolveProjectPreviewUrl } from "@domains/project/utils/resolveProjectPreviewUrl";
 import { useTranslation } from "react-i18next";
 
+import { isLocalApp } from "@/platform/localDesktop";
+
 import { ProjectCard } from "./ProjectCard";
 
 type Props = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
@@ -33,6 +35,7 @@ export const ProjectListCardButton: React.FC<Props> = ({
         )}
         date={new Date(project.updated_at)}
         subtitle={subtitle}
+        origin={isLocalApp ? project.origin : undefined}
       />
     </button>
   );

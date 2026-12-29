@@ -1,7 +1,9 @@
+import { CloudRenderLockTooltip } from "@app/components/CloudRenderLock/CloudRenderLockTooltip";
 import { Alert } from "@components/Alert";
 import { CreditCoin } from "@components/CreditCoin";
 import { MainButton } from "@components/MainButton";
 import { Message } from "@components/Message";
+import { useCloudRenderLockReason } from "@domains/cloud/useCloudRenderLockReason";
 import { useIsOnboardingActive } from "@domains/onboarding/useIsOnboardingActive";
 import { useBalance } from "@domains/payment/useBalance";
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
@@ -23,7 +25,10 @@ import { useAtomValue } from "jotai";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { resolveRenderProvider } from "@/platform/renderTarget";
+import {
+  resolveRenderProvider,
+  videoRenderTarget
+} from "@/platform/renderTarget";
 
 import { useMockImageToVideoTrackDuringGeneration } from "./hooks/useMockImageToVideoTrackDuringGeneration";
 import { useSubmitImageToVideoRender } from "./hooks/useSubmitImageToVideoRender";
@@ -123,7 +128,11 @@ export const ImageToVideoGenerateBar: React.FC<
       ? t(INSUFFICIENT_CREDITS_REASON_KEY)
       : undefined);
 
+  const cloudRenderLockReason = useCloudRenderLockReason({
+    isRenderedInMagoCloud: videoRenderTarget(selectedModel.name) === "cloud"
+  });
   const isGenerateButtonDisabled =
+    !!cloudRenderLockReason ||
     !selectedProjectId ||
     !!validationErrorMessage ||
     isModelNotAllowedInMode ||
@@ -201,34 +210,36 @@ export const ImageToVideoGenerateBar: React.FC<
         </Alert>
       )}
       <div ref={buttonsContainerRef} className="relative w-full">
-        <MainButton
-          isDisabled={isGenerateButtonDisabled}
-          loading={isGenerating}
-          fullWidth
-          onPress={handleGenerate}
-          onDisabledPress={() => {
-            if (disabledReason) setDisabledMessage(disabledReason);
-          }}
-          title={disabledReason}
-        >
-          {t("projectTimeline.imageToVideo.generateButton.label")}
-          {isRenderedOnUsersOwnProvider ? (
-            <GenerateButtonCostLabel
-              renderProvider={renderProvider}
-              formattedCreditCost={String(impactToShow)}
-              isUnlimitedModeActive={isUnlimitedModeActive}
-              isGenerateButtonDisabled={isGenerateButtonDisabled}
-            />
-          ) : (
-            !isUnlimitedModeActive && (
-              <CreditCoin
-                count={impactToShow}
-                disabled={isGenerateButtonDisabled}
-                marginLeft
+        <CloudRenderLockTooltip cloudRenderLockReason={cloudRenderLockReason}>
+          <MainButton
+            isDisabled={isGenerateButtonDisabled}
+            loading={isGenerating}
+            fullWidth
+            onPress={handleGenerate}
+            onDisabledPress={() => {
+              if (disabledReason) setDisabledMessage(disabledReason);
+            }}
+            title={disabledReason}
+          >
+            {t("projectTimeline.imageToVideo.generateButton.label")}
+            {isRenderedOnUsersOwnProvider ? (
+              <GenerateButtonCostLabel
+                renderProvider={renderProvider}
+                formattedCreditCost={String(impactToShow)}
+                isUnlimitedModeActive={isUnlimitedModeActive}
+                isGenerateButtonDisabled={isGenerateButtonDisabled}
               />
-            )
-          )}
-        </MainButton>
+            ) : (
+              !isUnlimitedModeActive && (
+                <CreditCoin
+                  count={impactToShow}
+                  disabled={isGenerateButtonDisabled}
+                  marginLeft
+                />
+              )
+            )}
+          </MainButton>
+        </CloudRenderLockTooltip>
         {disabledMessage && (
           <Message
             variant="warning"

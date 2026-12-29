@@ -2,8 +2,13 @@ import type {
   ComfySettings,
   ScriptSetupRequirement
 } from "../../shared/contracts";
+import { MINIMAX_H3_BRIDGED_ENCODER_FILENAME } from "../../shared/minimaxH3EncoderBridge";
+import { prepareSetupModelFiles } from "../modelSettings/prepareSetupModelFiles";
 
-import { evaluateScriptSetup } from "./probeScriptSetup";
+import {
+  evaluateScriptSetup,
+  SCRIPT_SETUP_MODEL_FILES
+} from "./probeScriptSetup";
 import { addSetupDestinations } from "./setupDestinations";
 
 const PATH_TIMEOUT_MS = 5000;
@@ -32,16 +37,28 @@ export const resolveSetupRequirements = async (
     read("/experiment/models")
   ]);
   // Resolve URLs from our own catalog; the renderer only supplies a name.
-  const setup = addSetupDestinations(
-    evaluateScriptSetup({}, settings),
-    stats,
-    inventory
-  );
+  const catalog = evaluateScriptSetup({}, settings);
+  if (names.includes(MINIMAX_H3_BRIDGED_ENCODER_FILENAME)) {
+    const { files } = await prepareSetupModelFiles(
+      endpoint,
+      SCRIPT_SETUP_MODEL_FILES,
+      []
+    );
+    const encoder = files.find(
+      (item) => item.name === MINIMAX_H3_BRIDGED_ENCODER_FILENAME
+    );
+    const download = catalog.encoderBridge?.find(
+      (item) => item.name === MINIMAX_H3_BRIDGED_ENCODER_FILENAME
+    );
+    if (encoder && download) download.folder = `models/${encoder.folder}/`;
+  }
+  const setup = addSetupDestinations(catalog, stats, inventory);
   const knownRequirements = [
     ...setup.nodes,
     ...setup.models,
     ...setup.optionalStepLoras,
     ...(setup.legacySpeedups ?? []),
+    ...(setup.encoderBridge ?? []),
     ...setup.vfxLoras,
     ...setup.optional.flatMap((group) => group.requirements)
   ];

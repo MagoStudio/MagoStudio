@@ -48,7 +48,7 @@ export const TimelineTab: React.FC<Props> = ({
     isDownloadingCut,
     downloadableShotCount,
     isAnySceneInCutHiddenUntilDubLands,
-    expectedRefusal,
+    canDownloadCombinedVideo,
     failedExport,
     dismissFailedExport
   } = useExportCut(projectId, shots, cut?.export?.url);
@@ -126,12 +126,12 @@ export const TimelineTab: React.FC<Props> = ({
         />
       )}
       <TabToolbarPortal container={tabToolbarContainer}>
-        {expectedRefusal && (
+        {!canDownloadCombinedVideo && (
           <Text variant="xs" color="glyph-tertiary">
             {t("script_project.export_will_be_separate_files.label")}
           </Text>
         )}
-        {!expectedRefusal && isCombinedVideoWaitingForSoundtrack && (
+        {canDownloadCombinedVideo && isCombinedVideoWaitingForSoundtrack && (
           <Text
             variant="xs"
             color="glyph-tertiary"
@@ -142,7 +142,7 @@ export const TimelineTab: React.FC<Props> = ({
         )}
         <CutDownloadMenu
           canCutBeCombinedIntoOneVideo={
-            !expectedRefusal && !isCombinedVideoWaitingForSoundtrack
+            canDownloadCombinedVideo && !isCombinedVideoWaitingForSoundtrack
           }
           isCutDownloadDisabled={
             downloadableShotCount === 0 ||

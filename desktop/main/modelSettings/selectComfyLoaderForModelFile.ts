@@ -1,21 +1,18 @@
 import { configuredMiniMaxSpeedup } from "../../shared/minimaxH3Speedups";
-import type {
-  ModelComponentDefinition,
-  ModelRuntime
-} from "../../shared/modelSettings";
+import type { ModelComponentDefinition } from "../../shared/modelSettings";
+
+const DIFFUSION_MODEL_LOADERS = ["UNETLoader", "UnetLoaderGGUF"];
 
 export const selectComfyLoaderForModelFile = ({
   component,
   filename,
-  pddFilename,
-  runtime
+  pddFilename
 }: {
   component: Pick<ModelComponentDefinition, "role" | "loader">;
   filename: string;
   pddFilename?: string;
-  runtime: ModelRuntime;
 }): string => {
-  const isComfyMainModel = component.role === "main" && runtime === "comfy";
+  const isDiffusionModel = DIFFUSION_MODEL_LOADERS.includes(component.loader);
   if (
     component.role === "lora" &&
     configuredMiniMaxSpeedup(filename, pddFilename) === "pdd_acc_8_step"
@@ -23,7 +20,7 @@ export const selectComfyLoaderForModelFile = ({
     return "MiniMaxH3PDDAccApply";
   if (component.role === "lora" && component.loader === "MiniMaxH3PDDAccApply")
     return "LoraLoaderModelOnly";
-  if (!isComfyMainModel) return component.loader;
+  if (!isDiffusionModel) return component.loader;
   return filename.toLowerCase().endsWith(".gguf")
     ? "UnetLoaderGGUF"
     : "UNETLoader";

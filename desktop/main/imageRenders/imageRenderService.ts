@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { nativeImage } from "electron";
 import ffmpegPath from "ffmpeg-static";
 
@@ -13,6 +13,10 @@ import type {
   LocalVideoRenderInput
 } from "../../shared/contracts";
 import { assertLocalImageEditInputCount } from "../../shared/localImageEditInputs";
+import type { RenderedVideoMetadata } from "../cloud/parseRenderedVideoMetadata";
+import { probeRenderedVideoMetadata } from "../cloud/probeRenderedVideoMetadata";
+import { toDeliveredFrameRange } from "../cloud/toDeliveredFrameRange";
+import { toDeliveredVideoAssetFields } from "../cloud/toDeliveredVideoAssetFields";
 import type { ComfyLivePrompt } from "../comfy/ComfyProgressMonitor";
 import {
   comfyProgressMonitorFor,
@@ -223,7 +227,7 @@ type StoredVideoOutputRequest = StoredVideoRequest | StoredImageToVideoRequest;
 
 type CompletableVideoRequest = Pick<
   StoredVideoRequest,
-  "settings" | "cropBack" | "sourceThumbnailRelativePath"
+  "settings" | "cropBack" | "sourceThumbnailRelativePath" | "fps"
 >;
 
 const isStoredVideoOutputRequest = (
@@ -848,8 +852,13 @@ export class ImageRenderService {
     if (!this.manager.isOpen()) return [];
     const database = this.manager.get();
     const jobs = await database
-      .select()
+      .select({
+        ...getTableColumns(imageRenderJobs),
+        deliveredFrameCount: assets.frameCount,
+        deliveredFps: assets.fps
+      })
       .from(imageRenderJobs)
+      .leftJoin(assets, eq(imageRenderJobs.assetId, assets.id))
       .orderBy(asc(imageRenderJobs.createdAt));
     const unfinishedPositions = getUnfinishedQueuePositions(jobs);
     const now = new Date();
@@ -896,8 +905,15 @@ export class ImageRenderService {
             referenceImageIds: []
           };
         }
+        const frameCount =
+          job.status === "FINISHED" ? job.deliveredFrameCount : null;
         const frameRange = isStoredVideoOutputRequest(request)
-          ? request.frameRange
+          ? ((frameCount
+              ? toDeliveredFrameRange(request.frameRange, frameCount, {
+                  outputFpsMilli: job.deliveredFps,
+                  shotFps: request.fps
+                })
+              : null) ?? request.frameRange)
           : [request.frame, request.frame];
         const liveComfyPrompt = requestError ? null : this.liveComfyPrompt(job);
         const eta = liveComfyPrompt
@@ -2386,6 +2402,7 @@ export class ImageRenderService {
       await publishFile(renderedVideoPath, outputPath);
     }
     const deliveredSizeBytes = (await stat(outputPath)).size;
+    const deliveredVideo = await probeRenderedVideoMetadata(outputPath);
 
     let thumbnailRelative: string | null = path.join(
       "thumbnails",
@@ -2431,9 +2448,13 @@ export class ImageRenderService {
           sourcePath: path.join(root, outputRelative),
           thumbnailRelativePath: thumbnailRelative,
           sizeBytes: deliveredSizeBytes,
+          ...(deliveredVideo
+            ? toDeliveredVideoAssetFields(deliveredVideo, request.fps)
+            : {}),
           status: "available",
           dataJson: JSON.stringify({
             queue_status: "FINISHED",
+            ...(deliveredVideo ? { videoTimingMeasured: true } : {}),
             seed: typeof result.seed === "number" ? result.seed : undefined,
             data: { render_settings: { magov2: request.settings } }
           }),
@@ -2452,7 +2473,7 @@ export class ImageRenderService {
         .update(clips)
         .set({
           dataJson: JSON.stringify({
-            ...data,
+            ...this.withDeliveredRange(data, deliveredVideo),
             status: "success",
             generated_at: now.toISOString()
           }),
@@ -2460,6 +2481,106 @@ export class ImageRenderService {
         })
         .where(eq(clips.id, job.clipId));
     });
+  }
+
+  private withDeliveredRange(
+    data: Record<string, unknown>,
+    video: RenderedVideoMetadata | null
+  ) {
+    const range =
+      video && toDeliveredFrameRange(data.frame_range, video.frameCount);
+    return range ? { ...data, frame_range: range } : data;
+  }
+
+  async measureLegacyVideos(
+    onMeasured: (projectId: string, assetId: string) => void
+  ): Promise<void> {
+    const library = this.manager.get();
+    const candidates = await library
+      .select({
+        projectId: imageRenderJobs.projectId,
+        clipId: imageRenderJobs.clipId,
+        assetId: assets.id,
+        sourcePath: assets.sourcePath,
+        dataJson: assets.dataJson
+      })
+      .from(imageRenderJobs)
+      .innerJoin(assets, eq(assets.id, imageRenderJobs.assetId))
+      .where(
+        and(
+          eq(imageRenderJobs.status, "FINISHED"),
+          eq(assets.type, "video"),
+          eq(assets.status, "available")
+        )
+      );
+    const isCurrentLibrary = () =>
+      this.manager.isOpen() && this.manager.get() === library;
+    for (const candidate of candidates) {
+      if (!isCurrentLibrary()) return;
+      const { projectId, clipId, assetId, sourcePath } = candidate;
+      await runBackgroundTask(
+        `Measure completed video ${assetId}`,
+        async () => {
+          if (
+            parseJson<Record<string, unknown>>(candidate.dataJson)
+              .videoTimingMeasured
+          )
+            return;
+          const video = await probeRenderedVideoMetadata(sourcePath);
+          if (!video || !isCurrentLibrary()) return;
+          const updated = await this.manager.transaction(async (database) => {
+            const [current] = await database
+              .select({
+                clipData: clips.dataJson,
+                assetData: assets.dataJson,
+                fps: assets.fps
+              })
+              .from(clips)
+              .innerJoin(assets, eq(assets.id, clips.assetId))
+              .where(
+                and(
+                  eq(clips.id, clipId),
+                  eq(assets.id, assetId),
+                  eq(assets.sourcePath, sourcePath),
+                  eq(assets.status, "available")
+                )
+              )
+              .limit(1);
+            if (!current) return false;
+            const clipData = parseJson<Record<string, unknown>>(
+              current.clipData
+            );
+            const assetData = parseJson<Record<string, unknown>>(
+              current.assetData
+            );
+            if (assetData.videoTimingMeasured) return false;
+            await database
+              .update(clips)
+              .set({
+                dataJson: JSON.stringify(
+                  this.withDeliveredRange(clipData, video)
+                )
+              })
+              .where(eq(clips.id, clipId));
+            await database
+              .update(assets)
+              .set({
+                ...toDeliveredVideoAssetFields(
+                  video,
+                  (current.fps ?? 0) / 1000
+                ),
+                dataJson: JSON.stringify({
+                  ...assetData,
+                  videoTimingMeasured: true
+                })
+              })
+              .where(eq(assets.id, assetId));
+            return true;
+          });
+          if (updated) onMeasured(projectId, assetId);
+        }
+      );
+    }
   }
 
   private async extractVideoThumbnail(

@@ -9,10 +9,13 @@ const makeQueryClient = () => {
   return new QueryClient({
     defaultOptions: {
       queries: {
+        networkMode: "always",
+        refetchOnReconnect: true,
         refetchOnWindowFocus: false,
         gcTime: GARBAGE_COLLECTION_TIME_MINUTES * MINUTE
       },
       mutations: {
+        networkMode: "always",
         gcTime: GARBAGE_COLLECTION_TIME_MINUTES * MINUTE
       }
     }

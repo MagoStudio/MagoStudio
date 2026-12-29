@@ -44,6 +44,7 @@ const stubShareSheet = ({
 
 describe("saveVideoThroughShareSheetOrDownload", () => {
   beforeEach(() => {
+    mocks.downloadFile.mockResolvedValue(true);
     mocks.fetchFileBypassingPlaybackCache.mockResolvedValue({
       ok: true,
       blob: async () => new Blob(["video"], { type: "video/mp4" })
@@ -120,11 +121,12 @@ describe("saveVideoThroughShareSheetOrDownload", () => {
       share: () => Promise.reject(new DOMException("closed", "AbortError"))
     });
 
-    await saveVideoThroughShareSheetOrDownload({
+    const { wasVideoSaved } = await saveVideoThroughShareSheetOrDownload({
       videoUrl: VIDEO_URL,
       filename: FILENAME
     });
 
+    expect(wasVideoSaved).toBe(false);
     expect(mocks.triggerBlobDownload).not.toHaveBeenCalled();
   });
 
@@ -136,11 +138,12 @@ describe("saveVideoThroughShareSheetOrDownload", () => {
         Promise.reject(new DOMException("too late", "NotAllowedError"))
     });
 
-    await saveVideoThroughShareSheetOrDownload({
+    const { wasVideoSaved } = await saveVideoThroughShareSheetOrDownload({
       videoUrl: VIDEO_URL,
       filename: FILENAME
     });
 
+    expect(wasVideoSaved).toBe(true);
     expect(mocks.triggerBlobDownload).toHaveBeenCalledWith(
       expect.any(Blob),
       FILENAME
@@ -168,6 +171,7 @@ describe("saveVideoThroughShareSheetOrDownload", () => {
 
   it("falls back to the plain download when the video cannot be fetched", async () => {
     stubPrimaryPointer("coarse");
+    mocks.downloadFile.mockResolvedValue(false);
     mocks.fetchFileBypassingPlaybackCache.mockRejectedValue(
       new TypeError("Failed to fetch")
     );
@@ -176,11 +180,12 @@ describe("saveVideoThroughShareSheetOrDownload", () => {
       share: async () => {}
     });
 
-    await saveVideoThroughShareSheetOrDownload({
+    const result = await saveVideoThroughShareSheetOrDownload({
       videoUrl: VIDEO_URL,
       filename: FILENAME
     });
 
+    expect(result.wasVideoSaved).toBe(false);
     expect(share).not.toHaveBeenCalled();
     expect(mocks.downloadFile).toHaveBeenCalledWith(VIDEO_URL, FILENAME);
   });

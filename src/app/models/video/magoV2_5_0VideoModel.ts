@@ -134,7 +134,7 @@ export const magoV2_5_0RenderModel: VideoModelDefinition = {
   displayName: "Mago Dreamlike (slow)",
   description: "Frame-by-frame animation for artistic renders",
   type: "render",
-  status: "team_only",
+  status: "hidden",
   category: ModelCategory.PRIVATE,
   modeAvailability: {
     isRelaxedModeAvailable: true
@@ -150,6 +150,7 @@ export const magoV2_5_0RenderModel: VideoModelDefinition = {
     }
   } satisfies RenderDurationLimits,
   capabilities: {
+    isRetired: true,
     supportsFacemeshBlending: true
   },
   extraKeys: {

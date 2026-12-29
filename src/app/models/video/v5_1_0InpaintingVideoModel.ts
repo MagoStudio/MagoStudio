@@ -67,11 +67,11 @@ const calcEstimatedRenderTime: CalcEstimatedRenderTimeFunction = (
 
 export const v5_1_0InpaintingRenderModel: VideoModelDefinition = {
   name: VideoEngine.V5_1_0,
-  capabilities: {},
+  capabilities: { isRetired: true },
   displayName: "Mago Inpaint",
   description: "Inpainting with mask support",
   type: "render",
-  status: "active",
+  status: "hidden",
   category: ModelCategory.TRANSFORMATION_VFX,
   isSourceImageRequired: true,
   isWanModel: true,

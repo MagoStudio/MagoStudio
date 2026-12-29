@@ -69,7 +69,7 @@ export const ImageProjectPrototypeGeneratedImagesPanel: React.FC<Props> = ({
           {resultClipsNewestFirst.map((resultClip) => (
             <li key={resultClip.id}>
               <ImageProjectPrototypeGeneratedImageRow
-                clipId={resultClip.id}
+                resultClip={resultClip}
                 onPress={() => onResultPress(resultClip.id)}
               />
             </li>

@@ -31,6 +31,8 @@ export const PresetModal: React.FC<PresetModalProps> = ({
   const visiblePresets = MAGO_PRESETS.filter((preset) => {
     const model = RENDER_MODELS.find((m) => m.name === preset.model);
     if (!model) return false;
+    if (model.status === "hidden" || model.status === "deprecated")
+      return false;
     if (model.status === "team_only" && !isTeamMember) return false;
     return isVideoModelAvailable(model.name, undefined, providerPreferences);
   });

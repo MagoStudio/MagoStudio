@@ -14,7 +14,7 @@ it.each(["model", "component"])(
   async (kind) => {
     await i18n.changeLanguage("en");
     const snapshot = await createModelSettingsFixture().api.inspect({
-      model: "minimax"
+      model: "qwen-image"
     });
     const onClose = vi.fn();
     const onChange = vi.fn();
@@ -22,7 +22,8 @@ it.each(["model", "component"])(
       <Modal open onClose={onClose} title="Local settings">
         {kind === "model" ? (
           <ModelTypeSelect
-            value="minimax"
+            value="qwen-image"
+            models={["qwen-image", "qwen-edit"]}
             onChange={onChange}
             disabled={false}
             snapshots={[snapshot]}
@@ -41,16 +42,16 @@ it.each(["model", "component"])(
     const modal = screen.getByRole("dialog");
     await user.click(
       screen.getByRole("button", {
-        name: kind === "model" ? /Model type/ : /Component/
+        name: kind === "model" ? /Model$/ : /Component/
       })
     );
     const option = screen.getByRole("option", {
-      name: kind === "model" ? /^Qwen3\.8 27B/ : /^Video VAE/
+      name: kind === "model" ? /^Qwen Image Edit/ : /^VAE/
     });
     expect(modal).toContainElement(option);
     await user.dblClick(option);
     expect(onChange).toHaveBeenCalledWith(
-      kind === "model" ? "text" : "videoVae"
+      kind === "model" ? "qwen-edit" : "vae"
     );
     expect(onClose).not.toHaveBeenCalled();
     await user.click(screen.getByTestId("modal-backdrop"));

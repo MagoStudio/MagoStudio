@@ -1,17 +1,19 @@
 import { Text } from "@components/Text";
 import { useGetImg2ImgRenderStatus } from "@home/components/Navbar/Img2ImgModalV2/hooks/useGetImg2ImgRenderStatus";
+import type { Clip } from "@schemas/clip";
 
 type Props = {
-  clipId: string;
+  resultClip: Clip;
   onPress: () => void;
 };
 
 export const ImageProjectPrototypeGeneratedImageRow: React.FC<Props> = ({
-  clipId,
+  resultClip,
   onPress
 }) => {
   const { data: renderStatusResponse } = useGetImg2ImgRenderStatus({
-    clipId
+    clipId: resultClip.id,
+    cachedClip: resultClip
   });
   const thumbnailUrl =
     renderStatusResponse?.thumbnail_url ?? renderStatusResponse?.output_url;

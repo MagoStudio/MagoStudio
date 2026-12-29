@@ -31,6 +31,7 @@ describe("applyRequiredComfyVersion", () => {
         "0.38.0"
       );
       expect(result.ready).toBe(true);
+      expect(result.isComfyVersionTooOld).toBe(false);
       expect(result.nodes[0]).toMatchObject({
         name: "ComfyUI 0.38.0 or later",
         status: "installed"
@@ -45,6 +46,7 @@ describe("applyRequiredComfyVersion", () => {
       "0.38.0"
     );
     expect(result.ready).toBe(false);
+    expect(result.isComfyVersionTooOld).toBe(true);
     expect(result.nodes[0].status).toBe("missing");
   });
 
@@ -56,6 +58,7 @@ describe("applyRequiredComfyVersion", () => {
         "0.38.0"
       );
       expect(result.ready).toBe(true);
+      expect(result.isComfyVersionTooOld).toBe(false);
       expect(result.nodes[0].status).toBe("unknown");
     }
   });

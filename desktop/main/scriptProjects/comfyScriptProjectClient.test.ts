@@ -5,8 +5,10 @@ import {
   MINIMAX_H3_SPEEDUPS
 } from "../../shared/minimaxH3Speedups";
 import { MINIMAX_H3_STEP_LORAS } from "../../shared/minimaxH3StepLoras";
-import { ComfyClient } from "../comfy/ComfyClient";
+import { ComfyClient, COMFY_LOST_PROMPT_MESSAGE } from "../comfy/ComfyClient";
+import type { ComfyGraph } from "../comfy/comfyGraph";
 import { ComfyQwenClient } from "../imageRenders/comfyQwenClient";
+import { TextGenerationError } from "../vlm/structuredText";
 
 import {
   buildMiniMaxH3Graph,
@@ -15,6 +17,7 @@ import {
   LOCAL_H3_MODELS,
   LOCAL_SCRIPT_VIDEO_CRF,
   LOCAL_SCRIPT_MODEL_FILES,
+  LOCAL_SCRIPT_TEXT_MODEL_FILES,
   withOpeningFrameGuide
 } from "./comfyScriptProjectClient";
 
@@ -58,78 +61,199 @@ describe("ComfyScriptProjectClient", () => {
     );
   });
 
-  it("busts ComfyUI's text-output cache for repeated casting requests", async () => {
-    const submittedSeeds: number[] = [];
-    const submittedConfigs: Array<Record<string, unknown>> = [];
-    let promptNumber = 0;
-    const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.endsWith("/experiment/models")) {
-        return Response.json([
-          { name: "clip_gguf", folders: ["C:\\ComfyUI\\models\\text_encoders"] }
-        ]);
-      }
-      if (url.endsWith("/models/clip_gguf")) {
-        return Response.json([
-          "casting/english/" + LOCAL_SCRIPT_MODEL_FILES.llmQ3
-        ]);
-      }
-      if (url.endsWith("/prompt")) {
-        const requestBody = typeof init?.body === "string" ? init.body : "{}";
-        const body = JSON.parse(requestBody) as {
-          prompt: Record<
-            string,
-            { inputs?: { seed?: number; value?: string } }
-          >;
-        };
-        submittedSeeds.push(Number(body.prompt["2"].inputs?.seed));
-        submittedConfigs.push(
-          JSON.parse(body.prompt["1"].inputs?.value ?? "{}") as Record<
-            string,
-            unknown
-          >
-        );
-        promptNumber += 1;
-        return Response.json({ prompt_id: `prompt-${promptNumber}` });
-      }
-      const promptId = url.split("/").at(-1) ?? "";
-      return Response.json({
-        [promptId]: {
-          status: { status_str: "success", completed: true },
-          outputs: { "3": { text: ["{}"] } }
+  const stubTextGeneration = (
+    promptStatus: Record<string, unknown>,
+    comfyVersion?: string,
+    variant: keyof typeof LOCAL_SCRIPT_TEXT_MODEL_FILES = "qwen38-27b-w4a8"
+  ) => {
+    const submittedGraphs: ComfyGraph[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/system_stats"))
+          return Response.json({ system: { comfyui_version: comfyVersion } });
+        if (url.endsWith("/models/clip_gguf"))
+          return Response.json([
+            "shared/" + LOCAL_SCRIPT_TEXT_MODEL_FILES[variant]
+          ]);
+        if (url.endsWith("/experiment/models"))
+          return Response.json([
+            { name: "clip_gguf", folders: ["/host/models/text_encoders"] }
+          ]);
+        if (url.endsWith("/prompt")) {
+          const requestBody = typeof init?.body === "string" ? init.body : "{}";
+          submittedGraphs.push(
+            (JSON.parse(requestBody) as { prompt: ComfyGraph }).prompt
+          );
+          return Response.json({
+            prompt_id: `prompt-${submittedGraphs.length}`
+          });
         }
-      });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    vi.spyOn(Math, "random").mockReturnValueOnce(0.1).mockReturnValueOnce(0.2);
-
+        return Response.json({
+          [url.split("/").at(-1) ?? ""]: {
+            status: promptStatus,
+            outputs: { "3": { text: ["{}"] } }
+          }
+        });
+      })
+    );
     const client = new ComfyScriptProjectClient(
       "http://127.0.0.1:8188",
-      "qwen38-27b-q3",
+      variant,
       new ComfyClient("http://127.0.0.1:8188", offlineProgressMonitor)
     );
-    await client.runCasting("same script");
+    return { client, submittedGraphs };
+  };
+
+  it.each(["qwen38-27b-q3", "qwen38-27b-q5"] as const)(
+    "runs all four text operations through llama.cpp for %s",
+    async (variant) => {
+      const { client, submittedGraphs } = stubTextGeneration(
+        { status_str: "success", completed: true },
+        "0.38.0",
+        variant
+      );
+      await client.runCasting("casting");
+      await client.runPromptAdaptation("adapt");
+      await client.runVideoPrompt("video");
+      await client.runScriptChat("chat");
+      expect(submittedGraphs.map((graph) => graph["2"].inputs.mode)).toEqual([
+        "direct_clean",
+        "subprocess",
+        "subprocess",
+        "direct_clean"
+      ]);
+      expect(
+        submittedGraphs.map(
+          (graph) => JSON.parse(String(graph["1"].inputs.value)).max_tokens
+        )
+      ).toEqual([16000, 4600, 8000, 16000]);
+      for (const graph of submittedGraphs) {
+        expect(graph["2"].class_type).toBe("SimpleQwenVLggufV2");
+        expect(JSON.parse(String(graph["1"].inputs.value)).model_path).toBe(
+          "/host/models/text_encoders/shared/" +
+            LOCAL_SCRIPT_TEXT_MODEL_FILES[variant]
+        );
+        expect(graph["3"].inputs.source).toEqual(["2", 0]);
+      }
+    }
+  );
+
+  it("generates text with ComfyUI's own nodes and a fresh seed for repeated casting requests", async () => {
+    const { client, submittedGraphs } = stubTextGeneration({
+      status_str: "success",
+      completed: true
+    });
+    vi.spyOn(Math, "random").mockReturnValueOnce(0.1).mockReturnValueOnce(0.2);
+
+    await expect(client.runCasting("same script")).resolves.toBe("{}");
     await client.runCasting("same script");
 
-    expect(submittedSeeds).toEqual([
-      Math.floor(0.1 * 2 ** 32),
-      Math.floor(0.2 * 2 ** 32)
-    ]);
-    expect(new Set(submittedSeeds).size).toBe(2);
-    expect(submittedConfigs).toEqual([
-      expect.objectContaining({
-        model_path:
-          "C:\\ComfyUI\\models\\text_encoders\\casting\\english\\Qwen3.8-27B-UD-Q3_K_XL.gguf",
-        n_ctx: 32_768,
-        max_tokens: 16_000
-      }),
-      expect.objectContaining({
-        model_path:
-          "C:\\ComfyUI\\models\\text_encoders\\casting\\english\\Qwen3.8-27B-UD-Q3_K_XL.gguf",
-        n_ctx: 32_768,
-        max_tokens: 16_000
+    expect(
+      submittedGraphs.map((graph) => graph["2"].inputs["sampling_mode.seed"])
+    ).toEqual([Math.floor(0.1 * 2 ** 32), Math.floor(0.2 * 2 ** 32)]);
+    expect(submittedGraphs[0]["1"]).toEqual({
+      class_type: "CLIPLoader",
+      inputs: {
+        clip_name: LOCAL_SCRIPT_MODEL_FILES.llm,
+        type: "stable_diffusion"
+      }
+    });
+    expect(submittedGraphs[0]["2"]).toMatchObject({
+      class_type: "TextGenerate",
+      inputs: {
+        clip: ["1", 0],
+        max_length: 16_000,
+        use_default_template: false,
+        prompt: expect.stringMatching(
+          /<\|im_start\|>user\nsame script<\|im_end\|>\n<\|im_start\|>assistant\n<think>\n$/
+        )
+      }
+    });
+  });
+
+  it.each([
+    "runCasting",
+    "runVideoPrompt",
+    "runScriptChat",
+    "runPromptAdaptation"
+  ] as const)(
+    "blocks %s before submitting to an older ComfyUI host",
+    async (operation) => {
+      const { client, submittedGraphs } = stubTextGeneration({}, "0.37.9");
+      await expect(client[operation]("prompt")).rejects.toThrow("0.38.0");
+      expect(submittedGraphs).toHaveLength(0);
+    }
+  );
+  it("reports a failed ComfyUI text run as a text generation error so callers can fall back", async () => {
+    const { client } = stubTextGeneration({
+      status_str: "error",
+      completed: false,
+      messages: [
+        [
+          "execution_error",
+          { node_type: "TextGenerate", exception_message: "CUDA out of memory" }
+        ]
+      ]
+    });
+
+    const casting = client.runCasting("script");
+    await expect(casting).rejects.toBeInstanceOf(TextGenerationError);
+    await expect(casting).rejects.toThrow("ran out of GPU memory");
+  });
+
+  it.each(["CLIPLoader", "PreviewAny", undefined])(
+    "surfaces a failure outside text generation (%s) during prompt adaptation",
+    async (nodeType) => {
+      const { client } = stubTextGeneration({
+        status_str: "error",
+        messages: [
+          [
+            "execution_error",
+            { node_type: nodeType, exception_message: "Model unavailable" }
+          ]
+        ]
+      });
+      const adaptation = client.runPromptAdaptation("prompt");
+      await expect(adaptation).rejects.toThrow("Model unavailable");
+      await expect(adaptation).rejects.not.toBeInstanceOf(TextGenerationError);
+    }
+  );
+
+  it("surfaces an interrupted text run instead of letting callers fall back", async () => {
+    const { client } = stubTextGeneration({
+      status_str: "error",
+      completed: false,
+      messages: [["execution_interrupted", { node_type: "TextGenerate" }]]
+    });
+
+    const adaptation = client.runPromptAdaptation("prompt");
+    await expect(adaptation).rejects.toThrow();
+    await expect(adaptation).rejects.not.toBeInstanceOf(TextGenerationError);
+  });
+
+  it("surfaces a text run lost in a ComfyUI restart instead of letting callers fall back", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const url = String(input);
+        if (url.endsWith("/prompt"))
+          return Response.json({ prompt_id: "lost" });
+        return Response.json(
+          url.endsWith("/queue") ? { queue_running: [], queue_pending: [] } : {}
+        );
       })
-    ]);
+    );
+    const client = new ComfyScriptProjectClient(
+      "http://127.0.0.1:8188",
+      "qwen38-27b-w4a8",
+      new ComfyClient("http://127.0.0.1:8188", offlineProgressMonitor)
+    );
+
+    const adaptation = client.runPromptAdaptation("prompt");
+    await expect(adaptation).rejects.toThrow(COMFY_LOST_PROMPT_MESSAGE);
+    await expect(adaptation).rejects.not.toBeInstanceOf(TextGenerationError);
   });
 
   it("uses Comfy V3 autogrow paths for MiniMax H3 references", () => {

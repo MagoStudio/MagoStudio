@@ -1,4 +1,5 @@
 import { isCloudResourceAlreadyGoneError } from "@domains/cloud/isCloudResourceAlreadyGoneError";
+import { waitUntilOnlineOrAborted } from "@utils/waitUntilOnlineOrAborted";
 
 import { backendApiClient } from "@/lib/backend-api-client";
 import { getLocalDesktopApi } from "@/platform/localDesktop";
@@ -21,6 +22,7 @@ export const cancelCloudQueueItem = async ({
   queueItem: QueueItem;
   shouldDeleteCloudOutputLayer: boolean;
 }): Promise<void> => {
+  await waitUntilOnlineOrAborted();
   const cloudQueueRow = await fetchCloudQueueRowForQueueItem(queueItem);
   if (cloudQueueRow?.cloudQueueItemId) {
     await deleteCloudResourceUnlessAlreadyGone(

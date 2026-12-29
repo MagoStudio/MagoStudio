@@ -2,6 +2,7 @@ import { CircularProgress } from "@components/CircularProgress";
 import { Text } from "@components/Text";
 import { useTranslation } from "react-i18next";
 
+import { ModelOperationMessage } from "./ModelOperationMessage";
 import { modelOperationStatusColor } from "./modelOperationStatusColor";
 import type {
   ModelSettingsOperation,
@@ -37,7 +38,7 @@ export const ModelOperationStatus = ({
           color={modelOperationStatusColor[status]}
           className="wrap-anywhere"
         >
-          {message}
+          <ModelOperationMessage message={message} />
         </Text>
       ))}
     </div>

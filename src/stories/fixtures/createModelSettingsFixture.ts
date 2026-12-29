@@ -1,6 +1,15 @@
 import { defaultModelPreferences } from "../../../desktop/shared/defaultModelPreferences";
 import { LOCAL_MODEL_DEFINITIONS } from "../../../desktop/shared/localModelDefinitions";
-import { LOCAL_MODEL_BUNDLES } from "../../../desktop/shared/localModelManifest";
+import {
+  LOCAL_MODEL_BUNDLES,
+  MINIMAX_H3_NATIVE_ENCODER
+} from "../../../desktop/shared/localModelManifest";
+import {
+  MINIMAX_H3_NATIVE_ENCODER_FILENAME,
+  MINIMAX_H3_ENCODER_BRIDGE_ADAPTER,
+  MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_FILENAME,
+  isMiniMaxH3EncoderBridgeNeeded
+} from "../../../desktop/shared/minimaxH3EncoderBridge";
 import type {
   EndpointModelSettings,
   ModelFileCheckSummary,
@@ -16,15 +25,23 @@ export type ModelSettingsFixtureOptions = {
   comfyVersion?: string;
   isRecommendedFileInstalled?: boolean;
   areCustomFileNodesMissing?: boolean;
+  isEncoderBridgeOffered?: boolean;
 };
 
 export const createModelSettingsFixture = ({
   comfyVersion = "0.38.0",
   isRecommendedFileInstalled = true,
-  areCustomFileNodesMissing = false
+  areCustomFileNodesMissing = false,
+  isEncoderBridgeOffered = false
 }: ModelSettingsFixtureOptions = {}) => {
   const settings: EndpointModelSettings = { models: {}, memoryPolicy: "auto" };
-  const setupTextVariant = "qwen38-27b-q3";
+  let isEncoderBridgeAdapterInstalled = !isEncoderBridgeOffered;
+  if (isEncoderBridgeOffered) {
+    const minimax = defaultModelPreferences("int8");
+    minimax.bindings["int8:encoder"] = MINIMAX_H3_NATIVE_ENCODER_FILENAME;
+    settings.models.minimax = minimax;
+  }
+  const setupTextVariant = "qwen38-27b-w4a8";
   const latestFileCheckByFilename = new Map<string, ModelFileCheckSummary>([
     [
       "custom-main.gguf",
@@ -90,14 +107,14 @@ export const createModelSettingsFixture = ({
       loadersAvailable: true,
       missingWorkflowNodes: [],
       missingUpscaleNodes: [],
-      isLlamaCppPackageInstalled: definition.runtime === "llama" ? true : null,
       components: variant.components.map((component) => {
         const selectedFile =
           preferences.bindings[`${variant.id}:${component.role}`] ??
           component.filename;
-        const manifestFiles = LOCAL_MODEL_BUNDLES.flatMap(
-          (bundle) => bundle.files
-        );
+        const manifestFiles = [
+          ...LOCAL_MODEL_BUNDLES.flatMap((bundle) => bundle.files),
+          MINIMAX_H3_NATIVE_ENCODER
+        ];
         const manifest = manifestFiles.find(
           (file) => file.targetPath.split("/").pop() === selectedFile
         );
@@ -110,7 +127,10 @@ export const createModelSettingsFixture = ({
               ? [component.filename, selectedFile]
               : []),
             `custom-${component.role}${component.filename.endsWith(".gguf") ? ".gguf" : ".safetensors"}`,
-            "wrong-shape.gguf"
+            ...(model === "minimax" && component.role === "encoder"
+              ? [MINIMAX_H3_NATIVE_ENCODER_FILENAME]
+              : []),
+            "wrong-shape.safetensors"
           ])
         ];
         return {
@@ -118,6 +138,10 @@ export const createModelSettingsFixture = ({
           selectedFile,
           choices: choiceFilenames.map((filename) => ({
             filename,
+            ...(filename === MINIMAX_H3_NATIVE_ENCODER_FILENAME &&
+            !isEncoderBridgeOffered
+              ? { isInstalled: false }
+              : {}),
             path: `D:/ComfyUI/models/${component.category}/${filename}`,
             hasPassedModelCheck: filename.startsWith("custom-"),
             formatCheckOutcome:
@@ -133,6 +157,21 @@ export const createModelSettingsFixture = ({
                 (file) => file.targetPath.split("/").pop() === filename
               )?.sha256 ?? null,
             actualSha256: null,
+            ...(isMiniMaxH3EncoderBridgeNeeded({
+              model,
+              role: component.role,
+              filename
+            })
+              ? {
+                  encoderBridgeAdapter: {
+                    filename: MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_FILENAME,
+                    isInstalled: isEncoderBridgeAdapterInstalled,
+                    setupDownloadName:
+                      MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_FILENAME,
+                    sourceUrl: MINIMAX_H3_ENCODER_BRIDGE_ADAPTER.url
+                  }
+                }
+              : {}),
             missingNodes:
               areCustomFileNodesMissing && filename.startsWith("custom-")
                 ? [
@@ -177,7 +216,7 @@ export const createModelSettingsFixture = ({
       recordFileCheck(
         request.filename,
         request.action,
-        request.filename === "wrong-shape.gguf"
+        request.filename === "wrong-shape.safetensors"
           ? {
               status: "mismatch",
               message:
@@ -210,5 +249,8 @@ export const createModelSettingsFixture = ({
       settings
     })
   };
-  return { api, settings };
+  const installEncoderBridgeAdapter = () => {
+    isEncoderBridgeAdapterInstalled = true;
+  };
+  return { api, settings, installEncoderBridgeAdapter };
 };

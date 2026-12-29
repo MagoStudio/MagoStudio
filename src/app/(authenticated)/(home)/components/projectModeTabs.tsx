@@ -17,6 +17,7 @@ type ProjectModeTabsOptions = {
    * until it is actually wired, rather than shown and broken.
    */
   isPlanAvailable?: boolean;
+  isMaskTabAvailable?: boolean;
 };
 
 export const GLOBAL_TIMELINE_TAB_ID = "global-timeline";
@@ -26,7 +27,8 @@ export const getProjectModeTabs = ({
   t,
   isEditFrameAvailable,
   isTeamMember = false,
-  isPlanAvailable = !isLocalApp
+  isPlanAvailable = !isLocalApp,
+  isMaskTabAvailable = false
 }: ProjectModeTabsOptions) => [
   {
     id: "render-video",
@@ -39,6 +41,15 @@ export const getProjectModeTabs = ({
     icon: <Icon iconSet="24" iconName="edit-frame" />,
     ...(isEditFrameAvailable === false ? { isDisabled: true } : {})
   },
+  ...(isMaskTabAvailable
+    ? [
+        {
+          id: "mask",
+          name: t("titles.mask.label"),
+          icon: <Icon iconSet="24" iconName="mask" />
+        }
+      ]
+    : []),
   {
     id: "upscale",
     name: t("titles.upscale.label"),

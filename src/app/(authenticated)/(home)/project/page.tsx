@@ -15,6 +15,7 @@ import { useProjectTypeRedirect } from "@domains/scriptProject/useProjectTypeRed
 import { useBackfillSelectedShotId } from "@domains/shot/useBackfillSelectedShotId";
 import { useSelectedShotId } from "@domains/shot/useSelectedShotId";
 import { useBackfillSelectedTrackIds } from "@domains/track/useBackfillSelectedTrackIds";
+import { useDoesSelectedShotHaveMaskTrack } from "@domains/track/useDoesSelectedShotHaveMaskTrack";
 import { useFilteredAndSortedTracks } from "@domains/track/useFilteredAndSortedTracks";
 import { useGetVideoTrackReadiness } from "@domains/track/useGetVideoTrackReadiness";
 import { useInitializeInputTrackId } from "@domains/track/useInitializeInputTrackId";
@@ -185,8 +186,12 @@ const Project = () => {
     data: { videoTrack }
   } = useFilteredAndSortedTracks();
 
+  const isRenderSettingsPanelOfferedInTool =
+    tool !== "edit-frame" && tool !== "mask";
   const shouldShowSettingsEditor =
-    isSettingsEditorOpen && isVideoAvailable && tool !== "edit-frame";
+    isSettingsEditorOpen &&
+    isVideoAvailable &&
+    isRenderSettingsPanelOfferedInTool;
 
   const showOnboardingStylizeFrame =
     isOnboardingActive && onboardingStep === "generate-image";
@@ -219,10 +224,12 @@ const Project = () => {
   const { t } = useTranslation();
   const isEditFrameAvailable = !!videoTrack;
   const isTeamMember = useIsTeamMember();
+  const isMaskTabAvailable = useDoesSelectedShotHaveMaskTrack();
   const toolTabs = getProjectModeTabs({
     t,
     isEditFrameAvailable,
-    isTeamMember
+    isTeamMember,
+    isMaskTabAvailable
   });
   useEffect(() => {
     if (isProjectLoading) return;
@@ -246,10 +253,17 @@ const Project = () => {
     }
     if (tool === "edit-frame" && !isEditFrameAvailable) {
       setTool("render-video");
+      return;
+    }
+    const isSelectedShotResolved = !!selectedShotId;
+    if (tool === "mask" && isSelectedShotResolved && !isMaskTabAvailable) {
+      setTool("render-video");
     }
   }, [
     tool,
     isEditFrameAvailable,
+    isMaskTabAvailable,
+    selectedShotId,
     isProjectLoading,
     setTool,
     isOnboardingActive,
@@ -315,7 +329,9 @@ const Project = () => {
                   <div className="flex flex-col flex-1 min-h-0 w-full">
                     {!(maskViewportActive && tool === "mask") && (
                       <div className={"flex w-full"}>
-                        <SettingsEditorHeader />
+                        {isRenderSettingsPanelOfferedInTool && (
+                          <SettingsEditorHeader />
+                        )}
                         <ViewportToolbar />
                       </div>
                     )}

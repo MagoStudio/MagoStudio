@@ -31,6 +31,7 @@ export const CutPlayerVideo: React.FC<Props> = ({
   const downloadState = useAssetDownloadState(clip.assetId);
   const isDownloading =
     downloadState === "queued" || downloadState === "downloading";
+  const hasDownloadFailed = downloadState === "failed";
   const { playableVideoUrl } = useCachedVideoPreview({
     assetId: clip.assetId,
     videoUrl: clip.videoUrl,
@@ -58,7 +59,7 @@ export const CutPlayerVideo: React.FC<Props> = ({
     });
   }
   if (!pinnedSource.videoUrl) {
-    return isActive && !isDownloading ? (
+    return isActive && !isDownloading && !hasDownloadFailed ? (
       <CircularProgress aria-label={t("status.loading_video.label")} />
     ) : null;
   }

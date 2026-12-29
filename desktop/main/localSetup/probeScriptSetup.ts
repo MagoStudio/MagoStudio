@@ -1,5 +1,3 @@
-import path from "node:path";
-
 /* oxlint-disable eslint/no-magic-numbers -- graph dimensions are probe placeholders */
 import type {
   ComfySettings,
@@ -7,7 +5,16 @@ import type {
   ScriptSetupStatus
 } from "../../shared/contracts";
 import { findFilenameIgnoringCase } from "../../shared/findFilenameIgnoringCase";
-import { pikaH3FlexTurboLoraUrl } from "../../shared/localModelManifest";
+import { isNodeRequirementMet } from "../../shared/isNodeRequirementMet";
+import {
+  MINIMAX_H3_NATIVE_ENCODER,
+  QWEN38_TEXT_MODEL_FILES,
+  pikaH3FlexTurboLoraUrl
+} from "../../shared/localModelManifest";
+import {
+  MINIMAX_H3_BRIDGED_ENCODER_FILENAME,
+  MINIMAX_H3_ENCODER_BRIDGE_NODE
+} from "../../shared/minimaxH3EncoderBridge";
 import {
   LEGACY_H3_SPEEDUP_DOWNLOADS,
   MINIMAX_H3_SPEEDUPS,
@@ -26,7 +33,7 @@ import { asRecord } from "../comfy/asRecord";
 import { ComfyClient } from "../comfy/ComfyClient";
 import { LTX_TILED_SAMPLER_CLASS } from "../imageRenders/comfyLtxUpscaleClient";
 import {
-  readConfiguredTextModelPath,
+  readConfiguredGguf,
   readMiniMaxSpeedupBinding
 } from "../modelSettings/modelRuntimeHooks";
 import { prepareSetupModelFiles } from "../modelSettings/prepareSetupModelFiles";
@@ -36,13 +43,14 @@ import {
 } from "../scriptProjects/comfyScriptProjectClient";
 
 import { applyRequiredComfyVersion } from "./applyRequiredComfyVersion";
+import { MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_MODEL_FILE } from "./minimaxH3EncoderBridgeAdapterModelFile";
 import { MINIMAX_H3_VFX_LORA_FILES } from "./minimaxH3VfxLoraFiles";
 import { optionalScriptSetups } from "./optionalScriptSetups";
-import { addSetupDestinations } from "./setupDestinations";
+import { addSetupDestinations, inferSetupFolders } from "./setupDestinations";
 
 const defaultSettings = {
   vlmBackend: "qwen3-vl-2b-gguf",
-  scriptTextModel: "qwen38-27b-q5"
+  scriptTextModel: "qwen38-27b-w4a8"
 } as const;
 type SetupSettings = Pick<ComfySettings, "vlmBackend" | "scriptTextModel">;
 
@@ -56,6 +64,8 @@ const NODE_URLS: Record<string, string> = {
   MiniMaxH3PDDAccApply:
     "https://github.com/Jalen-Brunson/ComfyUI-MiniMax-H3-PDD-Acc",
   CrossViewWarp: "https://github.com/cseti007/ComfyUI-CrossViewWarp",
+  [MINIMAX_H3_ENCODER_BRIDGE_NODE]:
+    "https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders",
   MiniMaxChunkFeedForward: "https://github.com/kijai/ComfyUI-KJNodes",
   VHS_LoadVideo: "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite"
 };
@@ -78,7 +88,7 @@ const stepLoraFile = (steps: MiniMaxH3StepLoraSteps): ModelFile => ({
   url: pikaH3FlexTurboLoraUrl(MINIMAX_H3_STEP_LORAS[steps].loraFile),
   sha256: MINIMAX_H3_STEP_LORAS[steps].loraFileSha256
 });
-const modelFiles: ModelFile[] = [
+export const SCRIPT_SETUP_MODEL_FILES: ModelFile[] = [
   {
     name: files.videoUnet,
     node: "UNETLoader",
@@ -87,6 +97,8 @@ const modelFiles: ModelFile[] = [
   },
   {
     name: files.videoClipVanilla,
+    url: MINIMAX_H3_NATIVE_ENCODER.url,
+    sha256: MINIMAX_H3_NATIVE_ENCODER.sha256,
     node: "CLIPLoader",
     input: "clip_name",
     folder: "text_encoders"
@@ -137,7 +149,7 @@ export const evaluateScriptSetup = (
   info: Record<string, unknown>,
   settings: SetupSettings = defaultSettings,
   templates = {
-    models: modelFiles,
+    models: SCRIPT_SETUP_MODEL_FILES,
     nodes: nodeNames(),
     optional: optionalScriptSetups(settings)
   }
@@ -152,16 +164,19 @@ export const evaluateScriptSetup = (
         : "missing"
   });
   const modelRequirement = (
-    file: (typeof modelFiles)[number]
+    file: (typeof SCRIPT_SETUP_MODEL_FILES)[number]
   ): ScriptSetupRequirement => {
     const node = asRecord(info[file.node]);
+    const isEncoderBridgeNodeMissing =
+      file.node === MINIMAX_H3_ENCODER_BRIDGE_NODE && !node;
     return {
       name: file.name,
       folder: `models/${file.folder}/`,
       url: file.url ?? `${MODEL_ROOT}/${file.folder}/${file.name}`,
       ...(file.sha256 ? { downloadSha256: file.sha256 } : {}),
-      status:
-        !node || node.probeError
+      status: isEncoderBridgeNodeMissing
+        ? "missing"
+        : !node || node.probeError
           ? "unknown"
           : [
                 file.inventoryFilename ?? file.name,
@@ -203,6 +218,18 @@ export const evaluateScriptSetup = (
         return !info[node] ? { ...file, status: "missing" as const } : file;
       })
     ],
+    encoderBridge: [
+      nodeRequirement(MINIMAX_H3_ENCODER_BRIDGE_NODE),
+      modelRequirement(MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_MODEL_FILE),
+      modelRequirement({
+        name: MINIMAX_H3_BRIDGED_ENCODER_FILENAME,
+        node: "CLIPLoader",
+        input: "clip_name",
+        folder: "text_encoders",
+        url: QWEN38_TEXT_MODEL_FILES["qwen38-27b-w4a8"].url,
+        sha256: QWEN38_TEXT_MODEL_FILES["qwen38-27b-w4a8"].sha256
+      })
+    ],
     optionalStepLoras: optionalStepLoraFiles.map(modelRequirement),
     vfxLoras: MINIMAX_H3_VFX_LORA_FILES.map(modelRequirement)
   };
@@ -214,7 +241,7 @@ export const probeScriptSetup = async (
 ): Promise<ScriptSetupStatus> => {
   const client = new ComfyClient(endpoint);
   const [core, optional] = await Promise.all([
-    prepareSetupModelFiles(endpoint, modelFiles, nodeNames()),
+    prepareSetupModelFiles(endpoint, SCRIPT_SETUP_MODEL_FILES, nodeNames()),
     Promise.all(
       optionalScriptSetups(settings).map(async (group) => ({
         ...group,
@@ -222,22 +249,6 @@ export const probeScriptSetup = async (
       }))
     )
   ]);
-  let customText: string | null = null;
-  let textError = false;
-  try {
-    customText = await readConfiguredTextModelPath(endpoint);
-  } catch {
-    textError = true;
-  }
-  if (customText) {
-    const text = optional.find((group) => group.id === "script-text")!;
-    text.files = text.files.map((file) => ({
-      ...file,
-      name: path.basename(customText!),
-      url: "",
-      sha256: undefined
-    }));
-  }
   const names = core.nodes;
   const entries = await Promise.all(
     names.map(async (name) => {
@@ -251,12 +262,13 @@ export const probeScriptSetup = async (
   const optionalNames = [
     ...new Set([
       "MiniMaxH3PDDAccApply",
+      MINIMAX_H3_ENCODER_BRIDGE_NODE,
       ...optional.flatMap((group) => [
         ...group.nodes,
         ...group.files.map((file) => file.node)
       ])
     ])
-  ].filter((name) => !names.includes(name) && name !== "scriptTextInventory");
+  ].filter((name) => !names.includes(name));
   await Promise.all(
     optionalNames.map(async (name) => {
       try {
@@ -276,32 +288,28 @@ export const probeScriptSetup = async (
       .then((response) => response.json())
       .catch(() => null)
   ]);
-  try {
-    const [fileResponse, folderResponse] = await Promise.all([
-      client.request("/models/clip_gguf", { method: "GET" }),
-      client.request("/experiment/models", { method: "GET" })
-    ]);
-    const available = await fileResponse.json();
-    const folders = await folderResponse.json();
-    const folder = Array.isArray(folders)
-      ? folders.find((item) => asRecord(item)?.name === "clip_gguf")
-      : null;
-    const paths = asRecord(folder)?.folders;
-    if (
-      !Array.isArray(available) ||
-      !Array.isArray(paths) ||
-      !paths.some((path) => typeof path === "string" && path.length)
-    )
-      throw new Error("Model inventory unavailable");
-    info.scriptTextInventory = { input: { required: { model: [available] } } };
-  } catch {
-    info.scriptTextInventory = { probeError: true };
+  if (
+    settings.scriptTextModel !== "qwen38-27b-w4a8" &&
+    info.SimpleQwenVLggufV2
+  ) {
+    const configured = await readConfiguredGguf(
+      endpoint,
+      settings.scriptTextModel
+    );
+    const files = await client.getJson("/models/clip_gguf").catch(() => null);
+    const folder = inferSetupFolders(stats, inventory).categories.clip_gguf;
+    if (configured?.isPackageInstalled === false)
+      delete info.SimpleQwenVLggufV2;
+    else if (configured?.path)
+      info.SimpleQwenVLggufV2 = {
+        input: { required: { model_path: [[configured.filename]] } }
+      };
+    else if (Array.isArray(files) && folder?.length)
+      info.SimpleQwenVLggufV2 = {
+        input: { required: { model_path: [files] } }
+      };
+    else info.SimpleQwenVLggufV2 = { probeError: true };
   }
-  if (customText)
-    info.scriptTextInventory = {
-      input: { required: { model: [[path.basename(customText)]] } }
-    };
-  if (textError) info.scriptTextInventory = { probeError: true };
   const result = addSetupDestinations(
     applyRequiredComfyVersion(
       evaluateScriptSetup(info, settings, {
@@ -315,12 +323,6 @@ export const probeScriptSetup = async (
     stats,
     inventory
   );
-  if (customText) {
-    for (const requirement of result.optional.find(
-      (group) => group.id === "script-text"
-    )!.requirements)
-      if (requirement.folder) requirement.folder = path.dirname(customText);
-  }
   const binding = await readMiniMaxSpeedupBinding(endpoint);
   result.defaultSpeedup = binding?.preset ?? "pika_flex_8_step";
   if (binding) {
@@ -341,7 +343,7 @@ export const probeScriptSetup = async (
               !pdd ||
               !["BasicScheduler", "LoraLoaderModelOnly"].includes(item.name)
           )
-          .every((item) => item.status === "installed") &&
+          .every(isNodeRequirementMet) &&
         result.models
           .filter((item) => item.name !== MINIMAX_H3_STEP_LORAS[8].loraFile)
           .every((item) => item.status === "installed")

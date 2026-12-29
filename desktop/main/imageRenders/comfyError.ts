@@ -1,3 +1,5 @@
+import { findComfyExecutionError } from "../comfy/findComfyExecutionError";
+
 const MAX_DISPLAY_ERROR_LENGTH = 500;
 
 type JsonRecord = Record<string, unknown>;
@@ -22,24 +24,6 @@ const parseJson = (value: unknown): unknown => {
   } catch {
     return value;
   }
-};
-
-const findExecutionError = (value: unknown): JsonRecord | null => {
-  if (Array.isArray(value)) {
-    if (value[0] === "execution_error") return record(value[1]);
-    for (let index = value.length - 1; index >= 0; index -= 1) {
-      const found = findExecutionError(value[index]);
-      if (found) return found;
-    }
-  }
-  const item = record(value);
-  if (!item) return null;
-  if (text(item.exception_message) || text(item.exception_type)) return item;
-  for (const child of Object.values(item)) {
-    const found = findExecutionError(child);
-    if (found) return found;
-  }
-  return null;
 };
 
 const firstNodeError = (
@@ -68,7 +52,7 @@ export const isComfyOutOfMemoryError = (value: string): boolean =>
 /** Turns ComfyUI prompt-validation and execution payloads into safe UI text. */
 export const formatComfyError = (input: unknown): string => {
   const value = parseJson(input);
-  const execution = findExecutionError(value);
+  const execution = findComfyExecutionError(value);
   if (execution) {
     const exception =
       text(execution.exception_message) ??

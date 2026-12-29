@@ -1,9 +1,13 @@
+import { SoundtrackDialog } from "@app/(authenticated)/(home)/script-project/components/Soundtrack/SoundtrackDialog";
 import { useProjectCut } from "@domains/scriptProject/useProjectCut";
 import { buildShortExportSceneTiles } from "@domains/socialMediaCreator/utils/buildShortExportSceneTiles";
 import { buildShortSceneTiles } from "@domains/socialMediaCreator/utils/buildShortSceneTiles";
+import { buildShortSceneTilesShownByAgent } from "@domains/socialMediaCreator/utils/buildShortSceneTilesShownByAgent";
 import { buildShortStageHistoryFromPipeline } from "@domains/socialMediaCreator/utils/buildShortStageHistoryFromPipeline";
 import { buildShortStorySummaryFromArc } from "@domains/socialMediaCreator/utils/buildShortStorySummaryFromArc";
 import { buildShortStorySummaryFromStory } from "@domains/socialMediaCreator/utils/buildShortStorySummaryFromStory";
+import { listScenesShownWhileVideoIsRemade } from "@domains/socialMediaCreator/utils/listScenesShownWhileVideoIsRemade";
+import { pickLiveStatusLineTimerStartedAt } from "@domains/socialMediaCreator/utils/pickLiveStatusLineTimerStartedAt";
 import { pickShortVideoTimeLeft } from "@domains/socialMediaCreator/utils/pickShortVideoTimeLeft";
 import { placeShortResultsInChat } from "@domains/socialMediaCreator/utils/placeShortResultsInChat";
 import {
@@ -13,11 +17,11 @@ import {
 import { recordLostServerConnectionInHistory } from "@domains/socialMediaCreator/utils/recordLostServerConnectionInHistory";
 import { resolveShortChatCardView } from "@domains/socialMediaCreator/utils/resolveShortChatCardView";
 import { useQueue } from "@hooks/queue/useQueue";
-import { useToast } from "@store/useToast";
 import { cn } from "@utils";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useChatScrollFollowingNewestContent } from "../hooks/useChatScrollFollowingNewestContent";
 import { useCurrentTimeTickingEverySecond } from "../useCurrentTimeTickingEverySecond";
 import { useShortVideoFilesLoadedForShareSheet } from "../useShortVideoFilesLoadedForShareSheet";
 import { useShortVideoMakingTimePrediction } from "../useShortVideoMakingTimePrediction";
@@ -28,6 +32,7 @@ import {
 } from "../useSocialMediaCreatorShortChat";
 import { useSpeechToText } from "../useSpeechToText";
 import { useStoryCountWhenShortOpened } from "../useStoryCountWhenShortOpened";
+import { useTrackShortVideoReady } from "../useTrackShortVideoReady";
 
 import { ShortRenderSettingsPopover } from "./ShortRenderSettingsPopover";
 import { SocialMediaCreatorAgentStepPrompt } from "./SocialMediaCreatorAgentStepPrompt";
@@ -44,10 +49,12 @@ import { SocialMediaCreatorChatStoryCard } from "./SocialMediaCreatorChatStoryCa
 import { SocialMediaCreatorChatUserBubble } from "./SocialMediaCreatorChatUserBubble";
 import { SocialMediaCreatorChatVideoPlayer } from "./SocialMediaCreatorChatVideoPlayer";
 import { SocialMediaCreatorChatVideoProgress } from "./SocialMediaCreatorChatVideoProgress";
+import { SocialMediaCreatorChatWarning } from "./SocialMediaCreatorChatWarning";
 import { SocialMediaCreatorFirstIdeaQuestions } from "./SocialMediaCreatorFirstIdeaQuestions";
 import { SocialMediaCreatorGateQuestion } from "./SocialMediaCreatorGateQuestion";
 import { SocialMediaCreatorLastKnownAgentActivity } from "./SocialMediaCreatorLastKnownAgentActivity";
 import { SocialMediaCreatorManualShortSteps } from "./SocialMediaCreatorManualShortSteps";
+import { SocialMediaCreatorNewMessagesButton } from "./SocialMediaCreatorNewMessagesButton";
 import { SocialMediaCreatorPicturesFullWindowViewer } from "./SocialMediaCreatorPicturesFullWindowViewer";
 import { SocialMediaCreatorScriptReaderDialog } from "./SocialMediaCreatorScriptReaderDialog";
 import { SocialMediaCreatorShortCastCard } from "./SocialMediaCreatorShortCastCard";
@@ -57,6 +64,7 @@ import { SocialMediaCreatorShortLengthDropdown } from "./SocialMediaCreatorShort
 import { SocialMediaCreatorShortModeSwitcher } from "./SocialMediaCreatorShortModeSwitcher";
 import { SocialMediaCreatorTimedAgentActivity } from "./SocialMediaCreatorTimedAgentActivity";
 import { SocialMediaCreatorTrendCards } from "./SocialMediaCreatorTrendCards";
+import { SocialMediaCreatorTrendFriendsQuestion } from "./SocialMediaCreatorTrendFriendsQuestion";
 import { StoryImageAccess } from "./StoryImageAccess";
 
 type Props = {
@@ -71,6 +79,8 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
   const {
     hasShortStarted,
     isShortRenderSettingsIconShown,
+    isSettingsPanelOpen,
+    setIsSettingsPanelOpen,
     isShortLengthDropdownShown,
     chosenShortRenderSettings,
     setChosenShortRenderSettings,
@@ -83,10 +93,16 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
     setDraft,
     sendDraft,
     startWithTrendAsIdea,
+    chooseAnotherTrend,
+    trendFriendsQuestion,
+    isFriendsAnswerIncomplete,
     firstIdeaQuestions,
     attachedImages,
+    hasReachedAttachedImageLimit,
+    warnThatImageLimitIsReached,
     attachImages,
     removeAttachedImage,
+    removeAllAttachedImages,
     isWaitingForReply,
     isAgentAnsweringUserMessage,
     turnAwaitingAnswer,
@@ -100,11 +116,14 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
     videoUpscale,
     upscaleVideo,
     isVideoUpscaleStarting,
+    shortSoundtrack,
     shortId,
     hasShortLoaded,
     shortStoryArcEntries,
     shortExports,
     chatMessagesInOrder,
+    shortChatMessages,
+    sceneNumbersApprovedForVideo,
     videoDownloadFileName,
     refreshFinishedVideoLink,
     shortPipeline,
@@ -129,19 +148,22 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
     chatImageByAssetId,
     shortImageQuestions,
     shortMode,
-    chooseShortMode
+    chooseShortMode,
+    videoModelLabelKey,
+    chatWarningMessage,
+    showChatWarning,
+    closeChatWarning
   } = shortChat;
+  const videoModelName = videoModelLabelKey && t(videoModelLabelKey);
   const [isScriptReaderOpen, setIsScriptReaderOpen] = useState(false);
-  const { showErrorToast } = useToast();
   const speechToText = useSpeechToText({
     onTranscript: setDraft,
     onProblem: (problem) =>
-      showErrorToast({
-        message: t(`social_media_creator.manual.microphone.problem.${problem}`)
-      })
+      showChatWarning(
+        t(`social_media_creator.manual.microphone.problem.${problem}`)
+      )
   });
   const shortScriptTitle = shortScript?.split("\n")[0]?.trim() || shortName;
-  const chatBottomRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
 
   const displayedMessageRoles: ("user" | "assistant")[] = [
@@ -323,7 +345,10 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
               imageQuestionNumber={shortImageQuestions.imageQuestionNumber}
               imageQuestionCount={shortImageQuestions.imageQuestionCount}
               isDisabled={isWaitingForReply}
-              onAnswer={shortImageQuestions.answerImageQuestion}
+              onAnswer={(...imageQuestionAnswer) => {
+                followNewestContentAgain();
+                shortImageQuestions.answerImageQuestion(...imageQuestionAnswer);
+              }}
               onWriteInstructions={() => {
                 shortImageQuestions.skipImageQuestions();
                 chatInputRef.current?.focus();
@@ -333,15 +358,26 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
           )}
         </Fragment>
       ));
+  const latestChatTurn = chatTurns.at(-1);
+  const agentReplyWithLatestChange =
+    latestChatTurn?.role === "assistant" ? latestChatTurn : undefined;
   const renderChangeCardsOfTurn = (turn: ShortChatTurn) => {
     if (turn.role !== "assistant" || turn.cards.length === 0) return null;
+    const sceneTilesShownByAgent = buildShortSceneTilesShownByAgent({
+      cards: turn.cards,
+      shortScenes,
+      cutShots: shortCutShots
+    });
+    const isRunOfThisTurnsChangeStarting =
+      isAgentAnsweringUserMessage && turn === agentReplyWithLatestChange;
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 empty:hidden">
         {turn.cards.map((card, cardIndex) => {
           const view = resolveShortChatCardView({
             card,
             short,
-            sheetGroups: shortCastSheetGroups
+            sheetGroups: shortCastSheetGroups,
+            isRunOfThisChangeStarting: isRunOfThisTurnsChangeStarting
           });
           const key = `${card.type}-${card.token ?? card.timeline_id ?? ""}-${cardIndex}`;
           if (view === null) return null;
@@ -370,12 +406,25 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
             ) : null;
           return <SocialMediaCreatorChatChangeCard key={key} view={view} />;
         })}
+        {sceneTilesShownByAgent.length > 0 && (
+          <SocialMediaCreatorChatSceneTileGrid
+            sceneTiles={sceneTilesShownByAgent}
+            isVideoRunInProgress={false}
+          />
+        )}
       </div>
     );
   };
 
+  const isAutoRunRemakingVideo =
+    !isManualShort &&
+    shortExports.some((shortExport) => shortExport.variant !== "look") &&
+    shortPipeline?.status === "running" &&
+    shortPipeline.stage === "scenes";
+  const isVideoProgressShown =
+    isShortVideoBeingRendered || isAutoRunRemakingVideo;
   const { data: allQueueItems } = useQueue({
-    areRendersExpectedToAppear: isShortVideoBeingRendered
+    areRendersExpectedToAppear: isVideoProgressShown
   });
   const shortSceneRenderQueueItems = (allQueueItems ?? []).filter(
     (queueItem) => queueItem.project_id === shortId
@@ -384,7 +433,7 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
     useShortVideoMakingTimePrediction({
       shortId,
       hasShortLoaded,
-      isShortVideoBeingRendered,
+      isShortVideoBeingRendered: isVideoProgressShown,
       shortPipelineStatus: shortPipeline?.status,
       sceneCount: shortSceneCount,
       shortSceneRenderQueueItems,
@@ -393,13 +442,23 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
   useShortVideoReadyAnnouncement({
     shortId,
     hasShortLoaded,
-    isShortVideoBeingRendered,
+    isShortVideoBeingRendered: isVideoProgressShown,
     shortPipelineStatus: shortPipeline?.status
   });
-  const isScriptBeingWritten = agentActivity === "writingScript";
-  const liveStatusLineTimerStartedAt =
-    videoMakingStartedAt ??
-    (isScriptBeingWritten ? liveActivityStartedAt : null);
+  useTrackShortVideoReady({
+    shortId,
+    isShortLocal: shortChat.local,
+    hasShortLoaded,
+    isShortVideoBeingRendered: isVideoProgressShown,
+    shortPipelineStatus: shortPipeline?.status,
+    finalVideoAssetId: finalVideo?.asset_id ?? null,
+    videoMakingStartedAt
+  });
+  const liveStatusLineTimerStartedAt = pickLiveStatusLineTimerStartedAt({
+    activityHistoryEntries: recordedActivityHistory.entries,
+    isLatestActivityShownLive: isLatestActivityInHistoryShownLive,
+    videoMakingStartedAt
+  });
   const shortVideoTimeLeft = pickShortVideoTimeLeft({
     predictedVideoMakingTimeMinutes,
     videoMakingElapsedMs:
@@ -407,11 +466,23 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
   });
 
   const { data: shortCut } = useProjectCut(shortId, {
-    isAnyShotRendering: isShortVideoBeingRendered
+    isAnyShotRendering: isVideoProgressShown
   });
-  const shortCutShots = shortCut?.shots ?? [];
+  const shortCutShots = shortCut?.shots;
+  const areScenesBeingPutTogether =
+    shortPipeline?.status === "running" && shortPipeline.stage === "export";
+  const areScenesBeingRemade =
+    isVideoProgressShown && !areScenesBeingPutTogether;
   const shortSceneTiles = buildShortSceneTiles({
-    shortScenes,
+    shortScenes: areScenesBeingRemade
+      ? listScenesShownWhileVideoIsRemade({
+          shortScenes,
+          cutShots: shortCutShots ?? [],
+          shortExports,
+          chatMessages: shortChatMessages,
+          sceneNumbersApprovedForVideo
+        })
+      : shortScenes,
     cutShots: shortCutShots,
     sceneRenderQueueItems: shortSceneRenderQueueItems
   });
@@ -433,8 +504,20 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
   });
   const isShortVideoFileLoadedForShareSheet =
     useShortVideoFilesLoadedForShareSheet(
-      shortExports.map((shortExport) => shortExport.url)
+      shortExports.flatMap((shortExport) =>
+        shortExport.url ? [shortExport.url] : []
+      )
     );
+  const versionReadyTextKeyByChange: Record<string, string> = {
+    captions_off: "social_media_creator.agentSteps.versions.captionsOff",
+    captions_on: "social_media_creator.agentSteps.versions.captionsOn",
+    soundtrack: "social_media_creator.agentSteps.versions.soundtrack",
+    original_sound: "social_media_creator.agentSteps.versions.originalSound"
+  };
+  const versionFailedTextKeyByChange: Record<string, string> = {
+    soundtrack: "social_media_creator.agentSteps.soundtrack.mixFailed",
+    original_sound: "social_media_creator.agentSteps.soundtrack.mixFailed"
+  };
   const renderCombinedVideosAfterTurn = (displayedTurnCount: number) =>
     combinedVideosInChat
       .filter(
@@ -442,95 +525,200 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
           combinedVideoInChat.afterDisplayedMessageCount === displayedTurnCount
       )
       .map(({ shortResult: combinedVideo }) => {
+        const versionKey = combinedVideo.id ?? combinedVideo.asset_id;
+        const isLookVersion = combinedVideo.variant === "look";
+        const versionStatus = combinedVideo.status ?? "ready";
+        const versionUrl = combinedVideo.url;
+        if (versionStatus === "superseded" && (isLookVersion || !versionUrl))
+          return null;
         const isCombinedVideoTheCurrentVideo =
+          combinedVideo.current ??
           combinedVideo.asset_id === finalVideo?.asset_id;
         const isVideoUpscaleRunning =
           isVideoUpscaleStarting || videoUpscale?.status === "running";
+        const isSubtitlesPassRunning =
+          finalVideo?.captions?.status === "PENDING";
+        const isSoundtrackBeingMixed =
+          finalVideo?.soundtrack?.status === "PENDING";
+        const isCurrentVideoBeingFinished =
+          isSubtitlesPassRunning || isSoundtrackBeingMixed;
         const isChangeSomethingOfferedOnCombinedVideo =
           isCombinedVideoTheCurrentVideo &&
           !isNewShortVideoBeingMade &&
-          !isVideoUpscaleRunning;
+          !isVideoUpscaleRunning &&
+          !isCurrentVideoBeingFinished;
         const isUpscaleOfferedOnCombinedVideo =
           isCombinedVideoTheCurrentVideo &&
           videoUpscale !== null &&
-          ((videoUpscale.status === "available" && !isNewShortVideoBeingMade) ||
+          ((videoUpscale.status === "available" &&
+            !isNewShortVideoBeingMade &&
+            !isCurrentVideoBeingFinished) ||
             isVideoUpscaleRunning);
         const upscaleOfferedOnCombinedVideo = isUpscaleOfferedOnCombinedVideo
           ? videoUpscale
           : null;
-        const combinedVideoSceneTiles = buildShortExportSceneTiles({
-          exportCreatedAt: combinedVideo.created_at,
-          shortScenes,
-          cutShots: shortCutShots
-        });
+        const isSoundtrackOfferedOnCombinedVideo =
+          isCombinedVideoTheCurrentVideo &&
+          shortSoundtrack.soundtrack !== undefined &&
+          !isNewShortVideoBeingMade &&
+          !isVideoUpscaleRunning;
+        const hasSoundtrackVersions =
+          (shortSoundtrack.soundtrack?.versions.length ?? 0) > 0;
+        const isSoundtrackBeingAdded =
+          shortSoundtrack.isSoundtrackComposing || isSoundtrackBeingMixed;
+        const currentVideoActions = [
+          ...(isChangeSomethingOfferedOnCombinedVideo
+            ? [
+                {
+                  label: t(
+                    "social_media_creator.agentSteps.download.editLabel"
+                  ),
+                  testId: "short-chat-change-something",
+                  onPress: () => {
+                    askForChange();
+                    chatInputRef.current?.focus();
+                  }
+                }
+              ]
+            : []),
+          ...(upscaleOfferedOnCombinedVideo
+            ? [
+                {
+                  label: t("social_media_creator.agentSteps.actions.upscale", {
+                    resolution: upscaleOfferedOnCombinedVideo.final_resolution
+                  }),
+                  testId: "short-chat-upscale-video",
+                  credits: upscaleOfferedOnCombinedVideo.estimated_credits,
+                  isActionPending: isVideoUpscaleRunning,
+                  isActionDisabled: isWaitingForReply,
+                  onPress: upscaleVideo
+                }
+              ]
+            : []),
+          ...(isSoundtrackOfferedOnCombinedVideo
+            ? [
+                {
+                  label: isSoundtrackBeingAdded
+                    ? t(
+                        "social_media_creator.agentSteps.actions.addingSoundtrack"
+                      )
+                    : hasSoundtrackVersions
+                      ? t(
+                          "social_media_creator.agentSteps.actions.changeSoundtrack"
+                        )
+                      : t(
+                          "social_media_creator.agentSteps.actions.generateSoundtrack"
+                        ),
+                  testId: "short-chat-soundtrack",
+                  isActionPending: isSoundtrackBeingAdded,
+                  isActionDisabled: isWaitingForReply,
+                  onPress: shortSoundtrack.openSoundtrackDialog
+                }
+              ]
+            : [])
+        ];
+        const combinedVideoSceneTiles = isLookVersion
+          ? []
+          : buildShortExportSceneTiles({
+              exportCreatedAt: combinedVideo.created_at,
+              shortScenes,
+              cutShots: shortCutShots ?? []
+            });
+        const versionReadyTextKey =
+          (combinedVideo.change &&
+            versionReadyTextKeyByChange[combinedVideo.change]) ||
+          "social_media_creator.agentSteps.download.label";
+        const versionFailedTextKey =
+          (combinedVideo.change &&
+            versionFailedTextKeyByChange[combinedVideo.change]) ||
+          "social_media_creator.agentSteps.versions.failed";
         return (
-          <Fragment key={combinedVideo.asset_id}>
+          <Fragment key={versionKey}>
             {combinedVideoSceneTiles.length > 0 && (
               <SocialMediaCreatorChatSceneTileGrid
                 sceneTiles={combinedVideoSceneTiles}
+                isVideoRunInProgress={versionStatus === "pending"}
               />
             )}
-            <SocialMediaCreatorChatVideoPlayer
-              assetId={combinedVideo.asset_id}
-              videoUrl={combinedVideo.url}
-              thumbnailUrl={combinedVideo.thumbnail_url}
-              downloadFileName={videoDownloadFileName}
-              onVideoLinkExpired={refreshFinishedVideoLink}
-              makingTimeLabel={null}
-            />
-            <SocialMediaCreatorAgentStepPrompt
-              prompt={{
-                promptId: `videoReady-${combinedVideo.asset_id}`,
-                text: t("social_media_creator.agentSteps.download.label"),
-                actions: [
-                  {
-                    label: isShortVideoFileLoadedForShareSheet(
-                      combinedVideo.url
-                    )
-                      ? t("social_media_creator.agentSteps.actions.saveVideo")
-                      : t("social_media_creator.agentSteps.actions.download"),
-                    testId: "short-chat-download-video",
-                    isActionPending:
-                      videoUrlBeingDownloaded === combinedVideo.url,
-                    onPress: () => downloadVideoTry(combinedVideo.url)
-                  },
-                  ...(isChangeSomethingOfferedOnCombinedVideo
-                    ? [
+            {versionStatus === "pending" && (
+              <SocialMediaCreatorChatMarkdown
+                markdown={t(
+                  "social_media_creator.agentSteps.versions.beingMade"
+                )}
+              />
+            )}
+            {versionStatus === "failed" && (
+              <SocialMediaCreatorAgentStepPrompt
+                prompt={{
+                  promptId: `versionFailed-${versionKey}`,
+                  text: t(versionFailedTextKey),
+                  actions: isCombinedVideoTheCurrentVideo
+                    ? currentVideoActions
+                    : []
+                }}
+                isDisabled={false}
+              />
+            )}
+            {!versionUrl &&
+              versionStatus === "ready" &&
+              isCombinedVideoTheCurrentVideo && (
+                <SocialMediaCreatorAgentStepPrompt
+                  prompt={{
+                    promptId: `videoReadyWithoutLink-${versionKey}`,
+                    text: t(versionReadyTextKey),
+                    actions: currentVideoActions
+                  }}
+                  isDisabled={false}
+                />
+              )}
+            {versionUrl &&
+              (versionStatus === "ready" || versionStatus === "superseded") && (
+                <>
+                  <SocialMediaCreatorChatVideoPlayer
+                    shortId={shortId}
+                    isShortLocal={shortChat.local}
+                    assetId={combinedVideo.asset_id}
+                    versionKey={versionKey}
+                    videoUrl={versionUrl}
+                    thumbnailUrl={combinedVideo.thumbnail_url}
+                    downloadFileName={videoDownloadFileName}
+                    onVideoLinkExpired={refreshFinishedVideoLink}
+                    makingTimeLabel={null}
+                    videoModelName={
+                      isCombinedVideoTheCurrentVideo ? videoModelName : null
+                    }
+                  />
+                  <SocialMediaCreatorAgentStepPrompt
+                    prompt={{
+                      promptId: `videoReady-${versionKey}`,
+                      text: t(versionReadyTextKey),
+                      actions: [
                         {
-                          label: t(
-                            "social_media_creator.agentSteps.download.editLabel"
-                          ),
-                          testId: "short-chat-change-something",
-                          onPress: () => {
-                            askForChange();
-                            chatInputRef.current?.focus();
-                          }
-                        }
+                          label: isShortVideoFileLoadedForShareSheet(versionUrl)
+                            ? t(
+                                "social_media_creator.agentSteps.actions.saveVideo"
+                              )
+                            : t(
+                                "social_media_creator.agentSteps.actions.download"
+                              ),
+                          testId: "short-chat-download-video",
+                          isActionPending:
+                            videoUrlBeingDownloaded === versionUrl,
+                          onPress: () =>
+                            downloadVideoTry({
+                              assetId: combinedVideo.asset_id,
+                              videoUrl: versionUrl
+                            })
+                        },
+                        ...(isCombinedVideoTheCurrentVideo
+                          ? currentVideoActions
+                          : [])
                       ]
-                    : []),
-                  ...(upscaleOfferedOnCombinedVideo
-                    ? [
-                        {
-                          label: t(
-                            "social_media_creator.agentSteps.actions.upscale",
-                            {
-                              resolution:
-                                upscaleOfferedOnCombinedVideo.final_resolution
-                            }
-                          ),
-                          testId: "short-chat-upscale-video",
-                          credits:
-                            upscaleOfferedOnCombinedVideo.estimated_credits,
-                          isActionPending: isVideoUpscaleRunning,
-                          isActionDisabled: isWaitingForReply,
-                          onPress: upscaleVideo
-                        }
-                      ]
-                    : [])
-                ]
-              }}
-              isDisabled={false}
-            />
+                    }}
+                    isDisabled={false}
+                  />
+                </>
+              )}
           </Fragment>
         );
       });
@@ -619,15 +807,15 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
     )
     .join(",");
 
+  const { trendAwaitingFriends } = trendFriendsQuestion;
+  const isFriendsQuestionOpen = trendAwaitingFriends !== null;
   const hasUserPostedFirstIdea =
     hasShortStarted ||
     chatTurns.length > 0 ||
+    isFriendsQuestionOpen ||
     firstIdeaQuestions.ideaAwaitingGenre !== null;
 
-  const isShowingTrendCards =
-    !hasShortStarted &&
-    chatTurns.length === 0 &&
-    firstIdeaQuestions.ideaAwaitingGenre === null;
+  const isShowingTrendCards = !hasUserPostedFirstIdea;
 
   const isAgentQuestionOpen = turnAwaitingAnswer !== null;
   const isImageQuestionOpen = shortImageQuestions.imageBeingAskedAbout !== null;
@@ -636,36 +824,47 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
   const isGateQuestionShown = isWaitingAtGate && !isAgentAnsweringUserMessage;
   const chatInputPlaceholder = firstIdeaQuestions.isAwaitingGenre
     ? t("social_media_creator.genreQuestion.ownGenrePlaceholder")
-    : isAnyChatQuestionOpen
-      ? t("social_media_creator.shorts.choiceCard.typedAnswerPlaceholder")
-      : isWaitingAtGate
-        ? t("social_media_creator.manual.changePlaceholder")
-        : t("social_media_creator.batch.inputPlaceholder.label");
+    : isFriendsQuestionOpen
+      ? t("social_media_creator.trends.friendsQuestion.namesPlaceholder")
+      : isAnyChatQuestionOpen
+        ? t("social_media_creator.shorts.choiceCard.typedAnswerPlaceholder")
+        : isWaitingAtGate
+          ? t("social_media_creator.manual.changePlaceholder")
+          : t("social_media_creator.batch.inputPlaceholder.label");
   const addExampleToDraft = (example: string) => {
     speechToText.cancelListening();
     setDraft(draft.trim() ? `${draft.trimEnd()}\n${example}` : example);
     chatInputRef.current?.focus();
   };
 
-  // oxlint-disable-next-line custom-react/no-use-effect -- external sync: the newest message only exists in the DOM after it renders, so the scroll position has to be set afterwards
-  useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [
-    chatTurns.length,
-    agentActivity,
-    stepPrompt?.promptId,
-    serverUnreachablePrompt?.promptId,
-    castMembersInChatScrollSignature,
-    combinedVideosInChat.length,
-    storyArcsInChat.length,
-    storiesInChat.length,
-    gateQuestion?.gate,
-    isGateQuestionShown,
-    gateAnswers.length,
-    changeQuestionMessageCounts.length,
-    isShortVideoBeingRendered,
-    firstIdeaQuestions.ideaAwaitingGenre
-  ]);
+  const {
+    chatScrollAreaRef,
+    chatEndRef,
+    areNewMessagesBelow,
+    followNewestContentAgain,
+    goToNewMessages
+  } = useChatScrollFollowingNewestContent({
+    newestMessageSignature: [
+      chatTurns.length,
+      stepPrompt?.promptId,
+      serverUnreachablePrompt?.promptId,
+      castMembersInChatScrollSignature,
+      combinedVideosInChat.length,
+      storyArcsInChat.length,
+      storiesInChat.length,
+      gateQuestion?.gate,
+      isGateQuestionShown,
+      gateAnswers.length,
+      changeQuestionMessageCounts.length,
+      isFriendsQuestionOpen,
+      firstIdeaQuestions.ideaAwaitingGenre
+    ].join("|"),
+    agentStatusSignature: [
+      agentActivity,
+      isVideoProgressShown,
+      chatWarningMessage
+    ].join("|")
+  });
 
   return (
     <div
@@ -673,6 +872,7 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
       className="flex min-h-0 w-full flex-1 flex-col gap-2"
     >
       <div
+        ref={chatScrollAreaRef}
         data-testid="social-media-creator-page-scroll"
         className="min-h-0 flex-1 overflow-y-auto scrollbar-custom [container-type:size]"
       >
@@ -689,12 +889,34 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
 
             {isShowingTrendCards && (
               <SocialMediaCreatorTrendCards
-                onChooseTrend={startWithTrendAsIdea}
+                onChooseTrend={(trend) => {
+                  speechToText.cancelListening();
+                  startWithTrendAsIdea(trend);
+                }}
+              />
+            )}
+
+            {trendAwaitingFriends && (
+              <SocialMediaCreatorTrendFriendsQuestion
+                trendTitle={trendAwaitingFriends.trendTitle}
+                friendsWithPicture={trendFriendsQuestion.friendsWithPicture}
+                onAddPictureOfFriend={trendFriendsQuestion.addPictureOfFriend}
+                onWriteNames={() => chatInputRef.current?.focus()}
+                onChooseAnotherTrend={() => {
+                  speechToText.cancelListening();
+                  chooseAnotherTrend();
+                }}
               />
             )}
 
             <SocialMediaCreatorFirstIdeaQuestions
-              firstIdeaQuestions={firstIdeaQuestions}
+              firstIdeaQuestions={{
+                ...firstIdeaQuestions,
+                chooseGenreForIdea: (genre) => {
+                  followNewestContentAgain();
+                  firstIdeaQuestions.chooseGenreForIdea(genre);
+                }
+              }}
             />
 
             {chatTurns.map((turn, turnIndex) => (
@@ -713,7 +935,10 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
                       agentQuestion={turn.agentQuestion}
                       isAwaitingAnswer={turn === turnAwaitingAnswer}
                       isDisabled={isWaitingForReply}
-                      onAnswer={answerAgentQuestion}
+                      onAnswer={(answer) => {
+                        followNewestContentAgain();
+                        answerAgentQuestion(answer);
+                      }}
                       onWriteOwnAnswer={() => chatInputRef.current?.focus()}
                     />
                   ) : (
@@ -751,13 +976,23 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
             {areScenesOfStoppedFirstVideoShown && (
               <SocialMediaCreatorChatSceneTileGrid
                 sceneTiles={shortSceneTiles}
+                isVideoRunInProgress={false}
               />
             )}
 
             {stepPrompt && (
               <SocialMediaCreatorAgentStepPrompt
                 key={stepPrompt.promptId}
-                prompt={stepPrompt}
+                prompt={{
+                  ...stepPrompt,
+                  actions: stepPrompt.actions.map((action) => ({
+                    ...action,
+                    onPress: () => {
+                      followNewestContentAgain();
+                      action.onPress();
+                    }
+                  }))
+                }}
                 isDisabled={isWaitingForReply}
               />
             )}
@@ -770,18 +1005,18 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
                 examples={gateQuestion.examples}
                 isDisabled={isWaitingForReply}
                 isGoingAhead={gateQuestion.isGoingAhead}
-                onGoAhead={gateQuestion.goAhead}
+                onGoAhead={() => {
+                  followNewestContentAgain();
+                  gateQuestion.goAhead();
+                }}
                 onPickExample={addExampleToDraft}
               />
             )}
 
-            {isShortVideoBeingRendered && (
+            {isVideoProgressShown && (
               <SocialMediaCreatorChatVideoProgress
                 sceneTiles={shortSceneTiles}
-                areScenesBeingPutTogether={
-                  shortPipeline?.status === "running" &&
-                  shortPipeline.stage === "export"
-                }
+                areScenesBeingPutTogether={areScenesBeingPutTogether}
                 shortVideoTimeLeft={shortVideoTimeLeft}
               />
             )}
@@ -803,25 +1038,43 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
             {serverUnreachablePrompt && (
               <SocialMediaCreatorAgentStepPrompt
                 key={serverUnreachablePrompt.promptId}
-                prompt={serverUnreachablePrompt}
+                prompt={{
+                  ...serverUnreachablePrompt,
+                  actions: serverUnreachablePrompt.actions.map((action) => ({
+                    ...action,
+                    onPress: () => {
+                      followNewestContentAgain();
+                      action.onPress();
+                    }
+                  }))
+                }}
                 isDisabled={false}
               />
             )}
-            <div ref={chatBottomRef} />
+            <div ref={chatEndRef} />
           </div>
         </div>
       </div>
 
-      <div className="mx-auto flex w-full max-w-90 shrink-0 flex-col gap-2 px-3 pb-3 md:max-w-156">
+      <div className="relative mx-auto flex w-full max-w-90 shrink-0 flex-col px-3 pb-3 md:max-w-156">
+        {areNewMessagesBelow && (
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 pb-1">
+            <SocialMediaCreatorNewMessagesButton
+              onGoToNewMessages={goToNewMessages}
+            />
+          </div>
+        )}
         {shortChat.local ? (
-          <StoryImageAccess
-            choice={shortChat.imageChoice}
-            model={shortChat.localImageModel}
-            textModel={shortChat.textModel}
-          />
+          <div className="pb-2">
+            <StoryImageAccess
+              choice={shortChat.imageChoice}
+              model={shortChat.localImageModel}
+              textModel={shortChat.textModel}
+            />
+          </div>
         ) : (
           !hasShortStarted && (
-            <div className="text-center text-xs text-glyph-secondary">
+            <div className="pb-2 text-center text-xs text-glyph-secondary">
               {t("social_media_creator.cloudModels")}
             </div>
           )
@@ -830,7 +1083,7 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
           (shortChat.queuedEdits > 0 || shortChat.rememberedEdits > 0) && (
             <div
               role="status"
-              className="text-center text-xs text-glyph-secondary"
+              className="pb-2 text-center text-xs text-glyph-secondary"
             >
               {t(
                 short?.before_video_approval && shortChat.queuedEdits > 0
@@ -843,16 +1096,28 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
               )}
             </div>
           )}
+        {chatWarningMessage && (
+          <SocialMediaCreatorChatWarning
+            message={chatWarningMessage}
+            onClose={closeChatWarning}
+          />
+        )}
         <SocialMediaCreatorBatchChatInput
           textareaRef={chatInputRef}
           isSubmitDisabled={shortChat.imageChoice.disabled}
           value={draft}
           isSending={isWaitingForReply}
           isInputWaitingForUser={
-            (isGateQuestionShown || isAnyChatQuestionOpen) && !isWaitingForReply
+            (isGateQuestionShown ||
+              isAnyChatQuestionOpen ||
+              isFriendsQuestionOpen) &&
+            !isWaitingForReply
           }
+          isAnswerIncomplete={isFriendsAnswerIncomplete}
           placeholder={chatInputPlaceholder}
           attachedImages={attachedImages}
+          hasReachedAttachedImageLimit={hasReachedAttachedImageLimit}
+          onAttachPressAtImageLimit={warnThatImageLimitIsReached}
           controlsBesideAttachButton={
             <>
               {isShortLengthDropdownShown && (
@@ -864,6 +1129,8 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
               )}
               {isShortRenderSettingsIconShown && (
                 <ShortRenderSettingsPopover
+                  isSettingsPanelOpen={isSettingsPanelOpen}
+                  setIsSettingsPanelOpen={setIsSettingsPanelOpen}
                   chosenShortRenderSettings={chosenShortRenderSettings}
                   onChange={setChosenShortRenderSettings}
                   shortPromptDefaults={shortPromptDefaults}
@@ -893,17 +1160,30 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
           }}
           onAttachImages={attachImages}
           onRemoveImage={removeAttachedImage}
+          onRemoveAllImages={removeAllAttachedImages}
           onSubmit={() => {
             speechToText.cancelListening();
+            followNewestContentAgain();
             sendDraft();
           }}
         />
-        {isShortLengthDropdownShown && (
-          <SocialMediaCreatorShortModeSwitcher
-            shortMode={shortMode}
-            onChooseShortMode={chooseShortMode}
-          />
-        )}
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows,opacity,visibility] duration-300 ease-out motion-reduce:transition-none",
+            isShortLengthDropdownShown
+              ? "grid-rows-[1fr] opacity-100"
+              : "invisible grid-rows-[0fr] opacity-0"
+          )}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="pt-2">
+              <SocialMediaCreatorShortModeSwitcher
+                shortMode={shortMode}
+                onChooseShortMode={chooseShortMode}
+              />
+            </div>
+          </div>
+        </div>
       </div>
 
       {shortScript && (
@@ -924,6 +1204,31 @@ export const SocialMediaCreatorShortChat: React.FC<Props> = ({ shortChat }) => {
           shownPictureId={fullWindowCastMemberToken}
           onShowPicture={setFullWindowCastMemberToken}
           onClose={() => setFullWindowCastMemberToken(null)}
+        />
+      )}
+
+      {shortId && shortSoundtrack.soundtrack && (
+        <SoundtrackDialog
+          projectId={shortId}
+          soundtrack={shortSoundtrack.soundtrack}
+          isOpen={shortSoundtrack.isSoundtrackDialogOpen}
+          draftSoundtrackPrompt={shortSoundtrack.draftSoundtrackPrompt}
+          isSoundtrackComposeSubmitting={
+            shortSoundtrack.isSoundtrackComposeSubmitting
+          }
+          pinnedSoundtrackVersionId={
+            shortSoundtrack.pinnedSoundtrackVersion?.asset_id ?? null
+          }
+          chosenSoundtrackGainDb={shortSoundtrack.soundtrack.gain_db}
+          onDraftSoundtrackPromptChange={
+            shortSoundtrack.setDraftSoundtrackPrompt
+          }
+          onGenerateSoundtrack={shortSoundtrack.generateSoundtrack}
+          onPinSoundtrackVersion={shortSoundtrack.pinSoundtrackVersion}
+          onDownloadSoundtrackVersion={
+            shortSoundtrack.downloadSoundtrackVersion
+          }
+          onClose={shortSoundtrack.closeSoundtrackDialog}
         />
       )}
     </div>

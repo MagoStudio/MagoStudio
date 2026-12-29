@@ -1,7 +1,9 @@
+import { CloudProjectIcon } from "@app/components/CloudProjectIcon";
 import { useLibraryIssues } from "@app/components/LibraryHealth";
-import { CloudIcon } from "@components/CloudIcon";
 import { Skeleton } from "@components/Skeleton";
 import { Text } from "@components/Text";
+import { useMagoCloudUnavailableReason } from "@domains/cloud/useMagoCloudUnavailableReason";
+import { cn } from "@utils";
 import { useTranslation } from "react-i18next";
 
 import { ProjectPreviewImage } from "./ProjectPreviewImage";
@@ -36,6 +38,7 @@ export const ProjectCard: React.FC<Props> = ({
   projectId
 }) => {
   const { t } = useTranslation();
+  const isMagoCloudUnavailable = !!useMagoCloudUnavailableReason();
   const issue = useLibraryIssues().find(
     (item) => item.projectId === projectId && item.kind === "project"
   );
@@ -90,14 +93,15 @@ export const ProjectCard: React.FC<Props> = ({
         <div className="absolute inset-0 w-full h-full group-hover:bg-surface-bg-100-opacity-80 rounded-3xl transition-colors duration-200"></div>
         {origin === "cloud" && (
           <div
-            className="absolute left-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-[#075cff] text-white shadow-[0_4px_12px_rgba(0,91,255,0.4)]"
+            className={cn(
+              "absolute left-3 top-3 flex h-9 w-9 items-center justify-center rounded-full",
+              isMagoCloudUnavailable
+                ? "bg-surface-primary shadow-popover"
+                : "bg-[#075cff] text-white shadow-[0_4px_12px_rgba(0,91,255,0.4)]"
+            )}
             data-testid="project-origin-cloud"
-            aria-label={t("project_origin.ariaLabel", {
-              origin: "cloud",
-              defaultValue: "Project origin: cloud"
-            })}
           >
-            <CloudIcon />
+            <CloudProjectIcon />
           </div>
         )}
       </div>

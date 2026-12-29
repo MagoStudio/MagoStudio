@@ -27,7 +27,7 @@ const mountWithBackgroundDownload = (
     <QueryClientProvider client={new QueryClient()}>
       <LocalSetupRequirementDownload
         item={{
-          name: "Qwen3.8-27B-UD-Q3_K_XL.gguf",
+          name: "qwen3.8_27b_w4a8.safetensors",
           url: "https://huggingface.co/example",
           downloadUrl: "https://huggingface.co/example/model.gguf",
           installKind: "model",
@@ -144,7 +144,7 @@ describe("LocalSetupRequirementDownload", () => {
     );
     await waitFor(() =>
       expect(localSetup.cancelDownload).toHaveBeenCalledWith(
-        "Qwen3.8-27B-UD-Q3_K_XL.gguf"
+        "qwen3.8_27b_w4a8.safetensors"
       )
     );
   });

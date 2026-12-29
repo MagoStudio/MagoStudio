@@ -5,6 +5,7 @@
       "labelWithProgress": "Lokal installation {{percentage}} %"
     },
     "existingComfy": {
+      "textGeneration": "{{model}} — textgenerering",
       "title": "Använder din egen ComfyUI",
       "checking": "Kontrollerar ComfyUI och installationen…",
       "speedups": {
@@ -76,11 +77,11 @@
       "groups": {
         "minimal": {
           "name": "Minimal",
-          "description": "ComfyUI, MiniMax H3-video med alla tre Pika Flex-varianter och VFX-LoRA samt Qwen3-VL för bildtexter."
+          "description": "ComfyUI, MiniMax H3 med Qwen3.8 27B W4A8 och H3-adaptern, alla tre Pika Flex-lägen, VFX-LoRA och Qwen3-VL för bildtexter."
         },
         "local-llm": {
           "name": "Lokal LLM",
-          "description": "Qwen3.8 27B för att skriva manus och prompter. Q5 eller Q3, väljs utifrån ditt videominne."
+          "description": "W4A8 delar fil med MiniMax H3. Q3 och Q5 kräver llama.cpp."
         },
         "qwen-image": {
           "name": "Qwen Image",
@@ -102,7 +103,8 @@
       "continue": "Fortsätt",
       "loadError": "Det gick inte att läsa vilka modeller som är installerade.",
       "startFailed": "Det gick inte att starta nedladdningen.",
-      "insufficientSpace": "Du behöver {{required}} GB i Magos installationsmapp. Den har {{free}} GB ledigt."
+      "insufficientSpace": "Du behöver {{required}} GB i Magos installationsmapp. Den har {{free}} GB ledigt.",
+      "includedInMinimal": "Ingår i Minimal"
     },
     "updateInstallation": {
       "label": "Uppdatera installation",
@@ -255,8 +257,6 @@
       "endpointAriaLabel": "ComfyUI API-slutpunkt",
       "textModelLabel": "Textmodell",
       "textModelCloud": "Gemini (Mago Cloud)",
-      "textModelQwenQ3": "Qwen3.8 27B Q3 (lokal, mindre minne)",
-      "textModelQwenQ5": "Qwen3.8 27B Q5 (lokal, högre kvalitet)",
       "comfyVersion": "ComfyUI {{version}}",
       "comfyVersionTooOld": "Mago Studio kräver ComfyUI {{required}} eller senare. Uppdatera ComfyUI och starta sedan om det."
     },
@@ -1836,6 +1836,9 @@
     }
   },
   "notifications": {
+    "video_file_not_found": {
+      "description": "Videofilen hittades inte. Den har troligen flyttats eller raderats."
+    },
     "cloud_sign_in_failed": {
       "description": "Det gick inte att öppna inloggningen. Försök igen."
     },
@@ -4582,7 +4585,7 @@
       "description": "Mago-motorn fungerar utmärkt för att stilisera eller transformera alla slags videor. Du behöver stilisera/transformera en bildruta som används som referens för klippet.\n\nMagos karaktärsmotor passar bäst för karaktärsbyte där läppsynk och ansiktsuttryck är viktiga.\n\nDreamlike-motorn är en äldre motor som passar för mer konstnärliga renderingar."
     },
     "upscale_engine": {
-      "description": "Upscaler håller sig trogen källan – inga tillagda detaljer, ingen omtolkning.\n\nCreative Upscaler genererar nya detaljer. Användbar när Upscaler inte räcker.\n\nMago SDR-to-HDR utökar ljusstyrka och färgomfång för HDR-skärmar, utan att ändra upplösning eller detaljer."
+      "description": "Topaz Upscaler ger en skarp och trogen uppskalning från Topaz, upp till 4K."
     },
     "style_reference": {
       "label": "Stilreferens",
@@ -6155,7 +6158,9 @@
     "label": "Starta om scenariot"
   },
   "project_origin": {
-    "ariaLabel": "Projektets ursprung: moln"
+    "ariaLabel": "Projektets ursprung: moln",
+    "cloudSignedOut": "Molnprojekt. Du är inte inloggad på Mago Cloud.",
+    "cloudOffline": "Molnprojekt. Du är offline."
   },
   "runLocally": {
     "title": "Kör Mago lokalt gratis",
@@ -6168,7 +6173,22 @@
     "connectCloud": "Anslut Mago Cloud",
     "description": "Modellerna för lokal rendering laddas fortfarande ned, så den här renderingen kan inte köras på ditt grafikkort än. Du kan ansluta molnversionen och rendera där under tiden."
   },
+  "cloudProjectUnavailable": {
+    "signedOut": {
+      "title": "Du är inte inloggad på Mago Cloud",
+      "description": "Det här är ett molnprojekt. Du ser kopian som är sparad på den här datorn. Logga in för att spara ändringar och rendera."
+    },
+    "noNetwork": {
+      "title": "Du är offline",
+      "description": "Det här är ett molnprojekt. Du ser kopian som är sparad på den här datorn. Ändringar skickas när du är online igen. Ha Mago öppet tills dess, annars går de förlorade."
+    }
+  },
+  "cloudRenderLock": {
+    "signedOut": "Logga in på Mago Cloud för att rendera.",
+    "noNetwork": "Du är offline. Anslut till internet för att rendera med Mago Cloud."
+  },
   "libraryHealth": {
+    "missingFile": "Filen hittades inte. Den har troligen flyttats eller raderats: {{path}}",
     "title": "Biblioteket behöver åtgärdas ({{count}})",
     "kinds": {
       "database": "Databas",
@@ -6210,8 +6230,12 @@
     },
     "installedOnly": "Filen är installerad",
     "unverifiedFile": "Filen är inte verifierad",
-    "heading": "Modellinställningar",
-    "modelType": "Modelltyp",
+    "model": "Modell",
+    "domains": {
+      "text": "Text",
+      "video": "Video",
+      "image": "Bild"
+    },
     "filesHeading": "Filer och varianter",
     "loadHeading": "Inläsningsinställningar",
     "debugHeading": "Felsökningsinfo",
@@ -6276,7 +6300,14 @@
     "contextWarning": "Mindre kontext minskar svarsutrymmet och kanske inte rymmer långa manus. Öka kontexten om laddaren rapporterar en för lång prompt.",
     "cacheOffload": "Lagra uppmärksamhetscache på GPU",
     "memoryMap": "Minnesmappa modellfilen",
-    "textRuntimeHint": "Automatiskt läge reserverar minne för kontext och körmiljö. Kontrollera llama.cpp separat; fungerande bildgenerering på GPU bevisar inte GPU-stöd för text.",
+    "probe": {
+      "ggufExpected": "Välj en textmodell i GGUF-format för Q3 eller Q5.",
+      "ggufShapeMismatch": "En Qwen 27B-modell i GGUF-format med arkitekturen qwen35, inbäddningsbredd 5120, 64 baslager och högst ett prediktionslager krävs.",
+      "textModelCompatible": "Modellens arkitektur och dimensioner stämmer. Testa inläsningen separat.",
+      "safetensorsExpected": "Inbyggd textgenerering kräver en safetensors-fil. Välj Q3 eller Q5 för GGUF.",
+      "textModelShapeMismatch": "Textvikter för Qwen 27B med inbäddningsbredd 5120 och 64 lager krävs.",
+      "ggufLoadPassed": "GGUF-modellen lästes in."
+    },
     "memoryPolicy": "ComfyUI:s minnespolicy",
     "serverPolicyHint": "Delas av alla modeller på denna ComfyUI-värd. Hanterade portabla installationer använder detta vid nästa start.",
     "lowVram": "Lågt VRAM (starta om ComfyUI)",
@@ -6304,6 +6335,12 @@
     "recommendedFileSection": "Rekommenderad modell",
     "localFilesSection": "Lokala filer",
     "notInstalled": "Inte installerad",
+    "encoderBridge": {
+      "label": "Qwen3.8 27B W4A8 med H3-adapter (experimentell)",
+      "hint": "Använder filen för Lokal LLM som textkodare för MiniMax H3. Kvaliteten med referenser är inte verifierad ännu.",
+      "adapterMissing": "H3-adaptern är inte installerad på ComfyUI-värden ännu.",
+      "requirementsMissing": "Installera H3-adaptern och dess nodpaket innan du väljer den här textkodaren."
+    },
     "recommendedFileMissing": "Den här filen är inte installerad på ComfyUI-värden än.",
     "fileInstalled": "{{file}}: installerad",
     "filePassedCheck": "{{file}}: klarade en kontroll",
@@ -6315,11 +6352,14 @@
     "missingUpscaleNodesHint": "Installera nodpaketet och starta om ComfyUI för att skala upp videor med LTX.",
     "missingWorkflowNodesHeading": "ComfyUI-noder saknas för {{model}}",
     "missingWorkflowNodesHint": "{{model}} kan inte köras förrän noderna är installerade. Installera dem och starta om ComfyUI.",
-    "llamaCppPackageMissing": "llama.cpp (llama-cpp-python) är inte installerat i ComfyUI:s Python, så modellen kan inte köras. Använd Reparera GPU-körmiljö nedan för att installera det.",
     "missingNodeNames": "Noder som saknas: {{names}}",
     "updateComfyUi": "Uppdatera ComfyUI",
     "speedup": "Accelerations-LoRA",
-    "speedupChoices": "Accelerationsval"
+    "speedupChoices": "Accelerationsval",
+    "llamaRequired": "Q3 och Q5 kräver nodpaketet Simple Qwen och llama-cpp-python i ComfyUI.",
+    "llamaMissing": "llama-cpp-python saknas. Installera nodpaketet Simple Qwen eller välj Reparera GPU-miljö.",
+    "ggufVariant": "{{variant}} (llama.cpp)",
+    "w4a8Recommended": "W4A8 (rekommenderas)"
   },
   "sidebar_credits": {
     "open_credits_page": {
@@ -6629,19 +6669,39 @@
       "saveVideo": {
         "ariaLabel": "Spara videon"
       },
-      "madeIn": "Skapad på {{time}}"
+      "madeIn": "Skapad på {{time}}",
+      "fileSize": "{{megabytes}} MB"
     },
     "trends": {
       "label": "Ingen idé än? Börja med en trend.",
       "titles": {
-        "first": "Historiska personer som influerare",
-        "second": "Romantisk Harry Potter-manga i juletid",
-        "third": "Såpopera med frukt och grönt"
+        "historicalInfluencers": "Historiska personer som influerare",
+        "christmasRomanceManga": "Romantisk manga i juletid",
+        "veggieSoapOpera": "Såpopera med grönsaker",
+        "catMovieScenes": "Filmscener med katter",
+        "friendsInAChristmasMovie": "Julfilm med dig och en vän"
       },
       "prompts": {
-        "first": "Gör en video där en historisk person är influerare. Personen filmar en vlogg om sina morgonrutiner och pratar direkt in i mobilkameran som en modern influerare. Använd stora texter och snabba klipp.",
-        "second": "Gör en romantisk manga i julmiljö där två unga trollkarlar på en magisk internatskola blir kära. Visa blyga blickar, rodnande kinder, levande ljus, snö utanför fönstren, julpynt och stora texter.",
-        "third": "Gör en komisk såpopera där frukter och grönsaker med ansikten spelar en överdrivet dramatisk scen i ett kök. Använd flämtningar, långsamma inzoomningar och melodramatiska repliker."
+        "historicalInfluencers": "Gör en video där en historisk person är influerare. Personen filmar en vlogg om sina morgonrutiner och pratar direkt in i mobilkameran som en modern influerare. Använd stora texter och snabba klipp.",
+        "christmasRomanceManga": "Gör en romantisk manga i julmiljö där två unga trollkarlar på en magisk internatskola blir kära. Visa blyga blickar, rodnande kinder, levande ljus, snö utanför fönstren, julpynt och stora texter.",
+        "veggieSoapOpera": "Gör en komisk såpopera där frukter och grönsaker med ansikten spelar en överdrivet dramatisk scen i ett kök. Använd flämtningar, långsamma inzoomningar och melodramatiska repliker.",
+        "catMovieScenes": "Gör en video i trenden Filmscener med katter: en ikonisk filmscen där alla skådespelare är katter, i matchande kostymer och på en matchande inspelningsplats. Använd dramatiskt ljus, stora närbilder och mycket allvarliga kattansikten.",
+        "friendsInAChristmasMovie": "Gör en video i trenden Julfilm med dig och en vän: min vän och jag spelar huvudrollerna i en känd julfilmsscen, med snö utanför, varmt ljus, mysiga tröjor, lekfulla skämt och ett lyckligt slut. Våra ansikten ska gå att känna igen."
+      },
+      "friendsQuestion": {
+        "question": "Lägg till två referensbilder och skriv båda namnen",
+        "picture": {
+          "me": "Din bild",
+          "friend": "Bild på din vän"
+        },
+        "pictureHint": {
+          "me": "Ett tydligt foto på ditt ansikte",
+          "friend": "Ett tydligt foto på din väns ansikte"
+        },
+        "writeNames": "Skriv båda namnen",
+        "chooseAnotherTrend": "Välj en annan trend",
+        "namesPlaceholder": "Ditt namn och din väns namn",
+        "whoIsWho": "Den första bilden är jag. Den andra bilden är min vän. Våra namn, i samma ordning: {{names}}."
       }
     },
     "genreQuestion": {
@@ -6670,25 +6730,26 @@
       "writingScript": "Skriver manus",
       "castingScript": "Rollsätter manuset gratis",
       "workingOutPrice": "Beräknar priset",
-      "connectingAssetsToScenes": "Kopplar materialet till scenerna",
       "workingOnVideo": "Arbetar med din video",
       "creatingMoodBoard": "Bestämmer bildstilen",
       "creatingAssets": "Skapar rollfigurer och platser",
       "generatingVideo": "Genererar videon",
       "combiningScenes": "Sätter ihop scenerna till en video",
       "upscalingVideo": "Skalar upp videon",
-      "lostServerConnection": "Anslutningen till servern bröts tillfälligt"
+      "lostServerConnection": "Anslutningen till servern bröts tillfälligt",
+      "preparingScenes": "Förbereder scenerna",
+      "generatingNewAssets": "Skapar nya bilder"
     },
     "manual": {
       "mode": {
         "ariaLabel": "Så gör jag din video",
         "manual": {
           "label": "Manuellt",
-          "description": "Godkänn varje steg"
+          "description": "Tre stopp: berättelse, bilder, video"
         },
         "auto": {
           "label": "Godkänn automatiskt",
-          "description": "Tre stopp för berättelse, manus och bilder"
+          "description": "Direkt till videon"
         }
       },
       "gateQuestion": {
@@ -6765,14 +6826,11 @@
         "forSubject": "{{job}} → {{subject}}"
       },
       "changeCard": {
-        "drawing": "Ritar…",
-        "updated": "Uppdaterad",
         "failed": "Det här misslyckades",
         "queued": "Efter aktuell version",
         "kept": "Din",
         "before": "Före",
-        "after": "Ny",
-        "scene": "Scen {{number}}"
+        "after": "Efter"
       },
       "microphone": {
         "speak": "Tala",
@@ -6928,7 +6986,21 @@
         "checkCredits": "Kontrollera mina krediter",
         "download": "Ladda ner",
         "saveVideo": "Spara video",
-        "upscale": "Skala upp till {{resolution}}"
+        "upscale": "Skala upp till {{resolution}}",
+        "generateSoundtrack": "Skapa soundtrack",
+        "changeSoundtrack": "Byt soundtrack",
+        "addingSoundtrack": "Lägger till soundtrack…"
+      },
+      "soundtrack": {
+        "mixFailed": "Det gick inte att skapa den här versionen. Välj ett soundtrack igen eller skapa ett nytt."
+      },
+      "versions": {
+        "beingMade": "Skapar den nya versionen av din video…",
+        "failed": "Det gick inte att skapa den här versionen. Försök igen.",
+        "captionsOff": "Här är din video utan undertexter.",
+        "captionsOn": "Här är din video med undertexter.",
+        "soundtrack": "Här är din video med soundtracket.",
+        "originalSound": "Här är din video med originalljudet."
       }
     },
     "visualStyle": {
@@ -7205,7 +7277,16 @@
       },
       "insufficientCredits": {
         "label": "Du behöver krediter eller ett abonnemang för att generera en prompt."
-      }
+      },
+      "newMessages": {
+        "label": "Nya meddelanden"
+      },
+      "clearAllImages": {
+        "label": "Ta bort alla"
+      },
+      "attachedImageLimitAlreadyReached": "Du kan bifoga upp till {{maxAttachedImageCount}} bilder. Ta bort en för att lägga till en ny.",
+      "attachedImageLimitReached_one": "Du kan bifoga upp till {{maxAttachedImageCount}} bilder. {{count}} lades inte till.",
+      "attachedImageLimitReached_other": "Du kan bifoga upp till {{maxAttachedImageCount}} bilder. {{count}} lades inte till."
     },
     "localStoryName": "Mago Story",
     "localFeedback": {
@@ -7229,7 +7310,9 @@
       "unknownMember": "Okänd rollfigur.",
       "take": "Den tagningen är inte tillgänglig.",
       "lastScene": "Behåll minst en scen i berättelsen.",
-      "interrupted": "Appen stängdes under det här steget. Fortsätt när dina modeller är redo."
+      "interrupted": "Appen stängdes under det här steget. Fortsätt när dina modeller är redo.",
+      "stylePicks": "Du gav mig {{styleImageCount}} stilbilder och varje bild kan använda högst {{styleImagesPerPicture}}, så jag valde de som passar bäst, enligt bildnummer:\n{{picks}}\n\nOm du vill att jag använder andra kan du bifoga färre stilbilder.",
+      "stylePicksWithUnused": "Du gav mig {{styleImageCount}} stilbilder och varje bild kan använda högst {{styleImagesPerPicture}}, så jag valde de som passar bäst, enligt bildnummer:\n{{picks}}\n\nAnvänds inte: {{unusedImages}}.\n\nOm du vill att jag använder andra kan du bifoga färre stilbilder."
     },
     "localEditsBeforeVideo": "Innan videon skapas · {{queued}}   |   Sparade till senare · {{remembered}}",
     "localEdits": "Köade ändringar · {{queued}}   |   Sparade till senare · {{remembered}}",

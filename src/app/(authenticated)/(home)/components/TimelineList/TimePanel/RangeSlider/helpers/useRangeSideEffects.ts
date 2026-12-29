@@ -5,7 +5,7 @@ import { getDefaultRenderFrames } from "@models/video/types";
 import { isPlayingAtom } from "@store/atoms";
 import { trackRangeAtom } from "@store/atoms/trackRangeAtom";
 import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { debounce } from "lodash";
 import { useEffect, useMemo, useRef } from "react";
 
@@ -39,6 +39,7 @@ export const useRangeSideEffects = ({
 
   const trackRange = useAtomValue(trackRangeAtom);
   const setTrackRange = useSetAtom(trackRangeAtom);
+  const jotaiStore = useStore();
   const [rangeMinFr, rangeMaxFr] = trackRange;
   const { projectSettings, setProjectSettings } =
     useLocalStorageProjectSettings(selectedProjectId, selectedShotId);
@@ -121,6 +122,9 @@ export const useRangeSideEffects = ({
       (nextMin === rangeMinFr && nextMax === rangeMaxFr)
     )
       return;
+    const wasTrackRangeReplacedSinceRender =
+      jotaiStore.get(trackRangeAtom) !== trackRange;
+    if (wasTrackRangeReplacedSinceRender) return;
     const range: [number, number] = [nextMin, nextMax];
     setTrackRange(range);
     trackingWithProjectId.timelineActions.rangeSelector(
@@ -133,6 +137,8 @@ export const useRangeSideEffects = ({
     rangeMinFr,
     rangeMaxFr,
     selectedProjectId,
-    setTrackRange
+    setTrackRange,
+    jotaiStore,
+    trackRange
   ]);
 };

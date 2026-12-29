@@ -401,14 +401,9 @@ void app
           ?.memoryPolicy ?? "auto",
       miniMaxSpeedupBinding: (endpoint) =>
         modelSettingsService.miniMaxSpeedupBinding(endpoint),
-      textModelPath: (endpoint) => modelSettingsService.textModelPath(endpoint),
-      allowsCpuTextInstall: async () => {
-        const endpoint = await librarySettings.getComfyEndpoint();
-        return (
-          (await modelSettingsService.store.endpoint(endpoint)).settings?.models
-            .text?.text.mode === "cpu"
-        );
-      },
+      configuredGguf: (endpoint) =>
+        modelSettingsService.configuredGguf(endpoint),
+      allowsCpuTextInstall: () => modelSettingsService.allowsCpuTextInstall(),
       failed: (endpoint, message, graph) =>
         modelSettingsService.recordFailure(endpoint, message, graph)
     });
@@ -486,6 +481,15 @@ void app
     void runBackgroundTask("Interrupted render recovery", async () => {
       await imageRenderService.reconcileInterruptedRenders();
       imageRenderService.start();
+      await imageRenderService.measureLegacyVideos((projectId, assetId) => {
+        if (deepLinkTarget && !deepLinkTarget.isDestroyed()) {
+          deepLinkTarget.webContents.send(
+            IPC_CHANNELS.videoTimingMeasured,
+            projectId,
+            assetId
+          );
+        }
+      });
     });
 
     app.on("activate", () => {

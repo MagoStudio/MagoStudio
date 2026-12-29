@@ -95,6 +95,7 @@ const ipcChannels = {
   assetsGenerateVideoFilmstrip: "assets:generate-video-filmstrip",
   imageRendersSubmit: "image-renders:submit",
   imageRendersListQueue: "image-renders:list-queue",
+  videoTimingMeasured: "image-renders:video-timing-measured",
   imageRendersCancel: "image-renders:cancel",
   imageRendersMarkInteracted: "image-renders:mark-interacted",
   comfyGet: "comfy:get",
@@ -304,6 +305,20 @@ const api: MagoDesktopApi = {
     }
   },
   imageRenders: {
+    onVideoTimingMeasured: (listener) => {
+      const subscription = (
+        _event: unknown,
+        projectId: string,
+        assetId: string
+      ) => listener(projectId, assetId);
+      ipcRenderer.on(ipcChannels.videoTimingMeasured, subscription);
+      return () => {
+        ipcRenderer.removeListener(
+          ipcChannels.videoTimingMeasured,
+          subscription
+        );
+      };
+    },
     submit: (input) =>
       ipcRenderer.invoke(ipcChannels.imageRendersSubmit, input),
     listQueue: () => ipcRenderer.invoke(ipcChannels.imageRendersListQueue),

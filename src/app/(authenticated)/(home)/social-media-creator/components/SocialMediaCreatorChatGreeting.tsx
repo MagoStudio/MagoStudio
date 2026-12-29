@@ -9,7 +9,7 @@ export const SocialMediaCreatorChatGreeting = () => {
       component="p"
       variant="xl"
       color="glyph-primary"
-      className="font-instrumentSerif text-[29px] leading-[38px]"
+      className="mb-5 font-instrumentSerif text-[29px] leading-[27px] md:text-[44px] md:leading-[41px]"
     >
       {t("social_media_creator.batch.greeting.label")}
     </Text>

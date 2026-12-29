@@ -37,7 +37,7 @@ export const SocialMediaCreatorGenrePicker: React.FC<Props> = ({
               <img
                 src={imageSrc}
                 alt={genreLabel}
-                className="aspect-square w-full rounded-lg border border-glyph-invert-main object-cover transition-colors group-hover:border-glyph-stroke-2"
+                className="aspect-square w-full rounded-lg object-cover ring-element-primary-on-pic/45 transition-shadow group-hover:ring-1"
               />
               <Text component="span" variant="xs" color="glyph-primary">
                 {genreLabel}

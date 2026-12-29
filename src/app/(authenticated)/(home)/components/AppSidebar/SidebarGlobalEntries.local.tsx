@@ -4,6 +4,8 @@ import { SidebarLink } from "@components/SidebarLink";
 import { ROUTES } from "@config/constants";
 import { useBulkRendersRunsAcrossProjects } from "@domains/bulkRendersRun/useBulkRendersRuns";
 import { countBulkRendersRunsByActivity } from "@domains/bulkRendersRun/utils/countBulkRendersRunsByActivity";
+import { hasUnfinishedBulkRendersRun } from "@domains/bulkRendersRun/utils/hasUnfinishedBulkRendersRun";
+import { isBulkRenderingAvailableForAnyModel } from "@domains/bulkRendersRun/utils/isBulkRenderingAvailableForAnyModel";
 import { useBalance } from "@domains/payment/useBalance";
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
 import { getNavbarSubscriptionEntry } from "@domains/payment/utils/getNavbarSubscriptionEntry";
@@ -13,6 +15,7 @@ import { UserMenu } from "@home/components/Navbar/UserMenu";
 import { PaymentNavbarCredits } from "@home/payment/components/PaymentNavbarCredits";
 import { trackingUtils } from "@hooks/tracking/trackingUtils";
 import { useIsTeamMember } from "@hooks/userLocalStorage/useIsTeamMember";
+import { RENDER_MODELS } from "@models/video/constants";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
@@ -48,6 +51,14 @@ export const SidebarGlobalEntries: React.FC<Props> = ({
     bulkRendersRuns ?? []
   );
 
+  const isBulkRenderingNavEntryVisible =
+    isTeamMember &&
+    (isBulkRenderingPanelOpen ||
+      hasUnfinishedBulkRendersRun(bulkRendersRuns ?? []) ||
+      isBulkRenderingAvailableForAnyModel(RENDER_MODELS, {
+        isTeamMember
+      }));
+
   const { data: balanceData } = useBalance();
   const userCreditsCount = balanceData?.amount ?? 0;
   const { doesSubscriptionGrantAccess, isLoading: isSubscriptionLoading } =
@@ -71,7 +82,7 @@ export const SidebarGlobalEntries: React.FC<Props> = ({
           onClick={onTogglePlansDrawer}
         />
       )}
-      {isTeamMember && (
+      {isBulkRenderingNavEntryVisible && (
         <BulkRenderingNavButton
           isSelected={isBulkRenderingPanelOpen}
           onClick={onToggleBulkRenderingPanel}

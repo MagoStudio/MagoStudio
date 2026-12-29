@@ -65,7 +65,7 @@ export const installNodePackRequirements = async ({
     ) {
       const probe = await runModelProbe(
         python,
-        { action: "runtime" },
+        { action: "runtime", llama: true },
         LLAMA_PROBE_TIMEOUT_MS,
         signal
       );

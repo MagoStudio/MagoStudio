@@ -1,3 +1,4 @@
+import { CloudRenderLockTooltip } from "@app/components/CloudRenderLock/CloudRenderLockTooltip";
 import { useLocalSheetModelInstallGate } from "@app/components/LocalSetupWizard/hooks/useLocalSheetModelInstallGate";
 import { SetupMagoStudioButton } from "@app/components/LocalSetupWizard/SetupMagoStudioButton";
 import { Accordion } from "@components/Accordion";
@@ -5,6 +6,7 @@ import { Checkbox } from "@components/Checkbox";
 import { Dropdown } from "@components/Dropdown";
 import { MainButton } from "@components/MainButton";
 import { Text } from "@components/Text";
+import { useCloudRenderLockReason } from "@domains/cloud/useCloudRenderLockReason";
 import { usePlanDetail } from "@domains/plan/usePlanDetail";
 import { useProject } from "@domains/project/useProject";
 import {
@@ -112,6 +114,9 @@ export const AssetsTab: React.FC<Props> = ({
     projectId,
     isSheetRenderModel(sheetRenderModel) ? sheetRenderModel : undefined
   );
+  const cloudRenderLockReason = useCloudRenderLockReason({
+    isRenderedInMagoCloud: !!project && isSheetRenderModel(sheetRenderModel)
+  });
   const { isLocalSheetModelInstalled, requiredLocalInstall } =
     useLocalSheetModelInstallGate({ sheetRenderModel, isLocalProject });
   const [searchQuery, setSearchQuery] = useState("");
@@ -494,39 +499,47 @@ export const AssetsTab: React.FC<Props> = ({
   const isLocalSheetRenderLocked = !isLocalSheetModelInstalled;
 
   const generateSheetsButton = (
-    <GenerateRunButton
-      label={t("script_project.generate_sheets_button.label")}
-      countLabel={t("script_project.generate_sheets_button.count", {
-        count: staleKeyCount
-      })}
-      cost={
-        !project
-          ? null
-          : isSheetRenderModel(sheetRenderModel)
-            ? {
-                kind: "credits",
-                amount: staleEnabledTokens.reduce(
-                  (sum, token) =>
-                    sum + creditsForSheet(enabledKinds.get(token)),
-                  0
-                )
-              }
-            : { kind: "local" }
-      }
-      isDisabled={
-        !canRender ||
-        !isWideEnvironmentReferenceEditable ||
-        staleKeyCount === 0 ||
-        isGeneratingSheets ||
-        isLocalSheetRenderLocked
-      }
-      isPending={isGeneratingSheets}
-      isPriceLoading={
-        isDryRunFetching || isSavingSheetRenderModel || isSavingSheetResolution
-      }
-      onPress={startSheetGeneration}
-      testId="script-project-generate-sheets"
-    />
+    <CloudRenderLockTooltip
+      cloudRenderLockReason={cloudRenderLockReason}
+      placement="bottom"
+    >
+      <GenerateRunButton
+        label={t("script_project.generate_sheets_button.label")}
+        countLabel={t("script_project.generate_sheets_button.count", {
+          count: staleKeyCount
+        })}
+        cost={
+          !project
+            ? null
+            : isSheetRenderModel(sheetRenderModel)
+              ? {
+                  kind: "credits",
+                  amount: staleEnabledTokens.reduce(
+                    (sum, token) =>
+                      sum + creditsForSheet(enabledKinds.get(token)),
+                    0
+                  )
+                }
+              : { kind: "local" }
+        }
+        isDisabled={
+          !canRender ||
+          !isWideEnvironmentReferenceEditable ||
+          staleKeyCount === 0 ||
+          isGeneratingSheets ||
+          isLocalSheetRenderLocked ||
+          !!cloudRenderLockReason
+        }
+        isPending={isGeneratingSheets}
+        isPriceLoading={
+          isDryRunFetching ||
+          isSavingSheetRenderModel ||
+          isSavingSheetResolution
+        }
+        onPress={startSheetGeneration}
+        testId="script-project-generate-sheets"
+      />
+    </CloudRenderLockTooltip>
   );
 
   return (

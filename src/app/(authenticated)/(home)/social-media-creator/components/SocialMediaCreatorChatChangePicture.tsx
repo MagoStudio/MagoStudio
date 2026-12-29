@@ -1,11 +1,15 @@
-import { AnimatedGradient } from "@components/AnimatedGradient";
 import { Text } from "@components/Text";
+import { cn } from "@utils";
 
+import { getChatPictureTileClassName } from "./getChatPictureTileClassName";
+import { SocialMediaCreatorFailedPictureIcon } from "./SocialMediaCreatorFailedPictureIcon";
 import { SocialMediaCreatorOpenPictureButton } from "./SocialMediaCreatorOpenPictureButton";
+import { SocialMediaCreatorPaintingGradient } from "./SocialMediaCreatorPaintingGradient";
 
 type Props = {
   imageUrl: string | null;
   isBeingDrawn: boolean;
+  hasPictureFailed?: boolean;
   label: string;
   pictureName: string;
   badge?: string;
@@ -15,15 +19,22 @@ type Props = {
 export const SocialMediaCreatorChatChangePicture: React.FC<Props> = ({
   imageUrl,
   isBeingDrawn,
+  hasPictureFailed = false,
   label,
   pictureName,
   badge,
   onOpen
 }) => (
   <div className="flex min-w-0 flex-col gap-1">
-    <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-glyph-invert-main bg-surface-primary">
-      {isBeingDrawn && <AnimatedGradient />}
-      {!isBeingDrawn && imageUrl && (
+    <div
+      className={cn(
+        "aspect-square",
+        getChatPictureTileClassName({ hasPictureFailed })
+      )}
+    >
+      {isBeingDrawn && <SocialMediaCreatorPaintingGradient />}
+      {hasPictureFailed && <SocialMediaCreatorFailedPictureIcon />}
+      {!isBeingDrawn && !hasPictureFailed && imageUrl && (
         <SocialMediaCreatorOpenPictureButton
           pictureName={pictureName}
           className="size-full"

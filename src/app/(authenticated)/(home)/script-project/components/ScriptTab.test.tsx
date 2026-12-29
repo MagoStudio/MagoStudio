@@ -17,6 +17,7 @@ import { STORAGE_KEY } from "@/platform/providerPreferences";
 import { ScriptTab } from "./ScriptTab";
 
 const mocks = vi.hoisted(() => ({
+  readChat: vi.fn(),
   postMessage: vi.fn(),
   cast: vi.fn(),
   reportFailure: vi.fn(),
@@ -62,11 +63,14 @@ vi.mock("./SheetRenderModelDropdown", () => ({
   SheetRenderModelDropdown: () => null
 }));
 vi.mock("@domains/scriptProject/data/useGetScriptChatMessages", () => ({
-  useGetScriptChatMessages: () => ({
-    data: { messages: [], pending: false },
-    isError: false,
-    refetch: vi.fn()
-  })
+  useGetScriptChatMessages: (id: string | null) => {
+    mocks.readChat(id);
+    return {
+      data: { messages: [], pending: false },
+      isError: false,
+      refetch: vi.fn()
+    };
+  }
 }));
 vi.mock("@domains/scriptProject/data/usePostScriptChatMessage", () => ({
   usePostScriptChatMessage: (options: typeof mocks.chatOptions) => {
@@ -85,7 +89,7 @@ vi.mock("@domains/scriptProject/useReportScriptProjectFailure", () => ({
 }));
 vi.mock("@domains/scriptProject/useSaveProjectSettingsPatch", () => ({
   useSaveProjectSettingsPatch: () => ({
-    project: undefined,
+    project: { origin: mocks.origin },
     saveProjectSettingsPatch: vi.fn()
   })
 }));
@@ -189,9 +193,23 @@ describe("Script tab text setup modal", () => {
     );
   });
 
+  it("does not submit chat or Cast for a cached cloud Project offline", () => {
+    mocks.origin = "cloud";
+    installBridge();
+    renderTab();
+    expect(
+      screen.getByTestId("script-project-generate-from-script")
+    ).toBeDisabled();
+    expect(mocks.readChat).toHaveBeenCalledWith(null);
+    expect(mocks.readChat).not.toHaveBeenCalledWith("project-1");
+    expect(mocks.postMessage).not.toHaveBeenCalled();
+    expect(mocks.cast).not.toHaveBeenCalled();
+  });
+
   it("sends Cloud Director chat and casting without probing local models", async () => {
     mocks.origin = "cloud";
     const bridge = installBridge();
+    bridge.account.mode = "cloud";
     renderTab();
     enterMessage();
     await waitFor(() => expect(mocks.postMessage).toHaveBeenCalledOnce());

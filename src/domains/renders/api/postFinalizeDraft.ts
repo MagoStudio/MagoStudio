@@ -14,7 +14,8 @@ export const postFinalizeDraft = async ({
     {
       parent_layer_id: destinationRenderTrackId,
       resolution: finalResolution
-    }
+    },
+    { shouldFailWhenOffline: true }
   );
   return response.data;
 };

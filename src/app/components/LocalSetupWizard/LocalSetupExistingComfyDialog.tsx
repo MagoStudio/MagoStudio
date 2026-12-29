@@ -469,8 +469,14 @@ const ConnectionForm = ({ onComplete }: { onComplete: () => void }) => {
                         startDownloadOnceLicensesAccepted
                       }
                       debugMissing={debugMissing}
-                      key={group.title}
-                      title={group.title}
+                      key={group.id}
+                      title={
+                        group.id === "script-text"
+                          ? t("localSetup.existingComfy.textGeneration", {
+                              model: group.title
+                            })
+                          : group.title
+                      }
                       items={group.requirements.filter(
                         (item) => item.installKind === "model"
                       )}

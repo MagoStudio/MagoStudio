@@ -67,7 +67,7 @@ export const magoV5_0_0RenderModel: VideoModelDefinition = {
   displayName: "Mago Style Transfer",
   description: "Style transfer with great lip-sync and facial expressions",
   type: "render",
-  status: "active",
+  status: "hidden",
   category: ModelCategory.STYLIZATION,
   modeAvailability: {
     isRelaxedModeAvailable: true
@@ -85,6 +85,7 @@ export const magoV5_0_0RenderModel: VideoModelDefinition = {
   isSourceImageRequired: true,
   isWanModel: true,
   capabilities: {
+    isRetired: true,
     wireSourceRoles: ["reference_frame"],
     supportsBulkRendering: true
   },

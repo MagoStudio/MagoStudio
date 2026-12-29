@@ -1,4 +1,5 @@
 import type {
+  LocalScriptTextModel,
   OptionalScriptSetupId,
   ScriptSetupRequirement
 } from "../../shared/contracts";
@@ -8,21 +9,25 @@ import { listComfyRenderModelNodes } from "../imageRenders/comfyModelValidation"
 import { optionalScriptSetups } from "../localSetup/optionalScriptSetups";
 import { evaluateScriptSetup } from "../localSetup/probeScriptSetup";
 
-const nodesOfSetupGroup = (setupGroupId: OptionalScriptSetupId) =>
+const nodesOfSetupGroup = (
+  setupGroupId: OptionalScriptSetupId,
+  scriptTextModel: LocalScriptTextModel = "qwen38-27b-w4a8"
+) =>
   optionalScriptSetups({
     vlmBackend: "qwen3-vl-2b-gguf",
-    scriptTextModel: "qwen38-27b-q5"
+    scriptTextModel
   }).find((setupGroup) => setupGroup.id === setupGroupId)?.nodes ?? [];
 
 const nodeNames = (requirements: ScriptSetupRequirement[]) =>
   requirements.map((requirement) => requirement.name);
 
 const listNodesOfWorkflowsUsingModelType = (
-  model: LocalModelType
+  model: LocalModelType,
+  scriptTextModel?: LocalScriptTextModel
 ): string[] => {
   switch (model) {
     case "text":
-      return nodesOfSetupGroup("script-text");
+      return nodesOfSetupGroup("script-text", scriptTextModel);
     case "minimax":
       return nodeNames(evaluateScriptSetup({}).nodes);
     case "qwen-image":
@@ -34,7 +39,10 @@ const listNodesOfWorkflowsUsingModelType = (
   }
 };
 
-export const listModelTypeWorkflowNodes = (model: LocalModelType): string[] => {
+export const listModelTypeWorkflowNodes = (
+  model: LocalModelType,
+  scriptTextModel?: LocalScriptTextModel
+): string[] => {
   const loadersCheckedPerModelFile = new Set(
     LOCAL_MODEL_DEFINITIONS.find(
       (definition) => definition.id === model
@@ -42,7 +50,7 @@ export const listModelTypeWorkflowNodes = (model: LocalModelType): string[] => {
       variant.components.map((component) => component.loader)
     ) ?? []
   );
-  return [...new Set(listNodesOfWorkflowsUsingModelType(model))].filter(
-    (nodeName) => !loadersCheckedPerModelFile.has(nodeName)
-  );
+  return [
+    ...new Set(listNodesOfWorkflowsUsingModelType(model, scriptTextModel))
+  ].filter((nodeName) => !loadersCheckedPerModelFile.has(nodeName));
 };

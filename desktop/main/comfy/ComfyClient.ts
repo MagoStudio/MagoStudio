@@ -5,6 +5,9 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 
+import { comfyVersionRequirementName } from "../../shared/comfyVersionRequirementName";
+import { isComfyVersionAtLeast } from "../../shared/isComfyVersionAtLeast";
+import { REQUIRED_COMFYUI_VERSION } from "../../shared/requiredComfyVersion";
 import {
   formatComfyError,
   formatComfyHttpError
@@ -23,11 +26,15 @@ import type { ComfyGraph } from "./comfyGraph";
 import { comfyMimeTypeForFile } from "./comfyMimeTypeForFile";
 import type { ComfyProgressMonitor } from "./ComfyProgressMonitor";
 import { comfyProgressMonitorFor } from "./comfyProgressMonitors";
+import { ComfyPromptExecutionError } from "./ComfyPromptExecutionError";
+import { findComfyExecutionError } from "./findComfyExecutionError";
 import { normalizeComfyEndpoint } from "./normalizeComfyEndpoint";
 import { promptQueueContains } from "./promptQueueContains";
 import { readComfyPromptWithSafetyPoll } from "./readComfyPromptWithSafetyPoll";
+import { wasPromptInterrupted } from "./wasPromptInterrupted";
 
 const REQUEST_TIMEOUT_MS = 30_000;
+const VERSION_CHECK_TIMEOUT_MS = 5_000;
 const DOWNLOAD_TIMEOUT_MS = 300_000;
 const UPLOAD_SUBFOLDER = "mago";
 const CONTENT_HASH_NAME_LENGTH = 32;
@@ -40,7 +47,12 @@ export const COMFY_LOST_PROMPT_MESSAGE =
 export type ComfyPromptStatus =
   | { state: "queued" | "running" }
   | { state: "finished"; outputs: Record<string, unknown> }
-  | { state: "error"; message: string };
+  | {
+      state: "error";
+      errorCause: "execution" | "interrupted" | "lost";
+      failedNodeType?: string;
+      message: string;
+    };
 
 export type ComfyPromptWaitResult =
   | { kind: "finished"; outputs: Record<string, unknown> }
@@ -72,6 +84,16 @@ export class ComfyClient {
 
   async checkAvailable(): Promise<void> {
     await this.getJson("/system_stats");
+  }
+
+  async assertSupportedVersion(): Promise<void> {
+    const stats = await this.json("/system_stats", {
+      method: "GET",
+      signal: AbortSignal.timeout(VERSION_CHECK_TIMEOUT_MS)
+    }).catch(() => null);
+    const version = asRecord(stats?.system)?.comfyui_version;
+    if (isComfyVersionAtLeast(version) === false)
+      throw new Error(comfyVersionRequirementName(REQUIRED_COMFYUI_VERSION));
   }
 
   async getJson(pathname: string): Promise<Record<string, unknown>> {
@@ -172,7 +194,11 @@ export class ComfyClient {
       return { state: "queued" };
     const lateHistoryEntry = await this.readHistoryEntry(promptId);
     if (lateHistoryEntry) return this.statusFromHistory(lateHistoryEntry);
-    return { state: "error", message: COMFY_LOST_PROMPT_MESSAGE };
+    return {
+      state: "error",
+      errorCause: "lost",
+      message: COMFY_LOST_PROMPT_MESSAGE
+    };
   }
 
   async downloadBuffer(
@@ -270,7 +296,10 @@ export class ComfyClient {
         readOverHttp: () => this.readPromptStatus(promptId)
       });
       lastStatusCheckAt = statusCheckedAt ?? lastStatusCheckAt;
-      if (result.state === "error") throw new Error(result.message);
+      if (result.state === "error")
+        throw result.errorCause === "execution"
+          ? new ComfyPromptExecutionError(result.message, result.failedNodeType)
+          : new Error(result.message);
       if (result.state === "finished")
         return { kind: "finished", outputs: result.outputs };
       const now = Date.now();
@@ -284,11 +313,20 @@ export class ComfyClient {
 
   private statusFromHistory(entry: Record<string, unknown>): ComfyPromptStatus {
     const status = asRecord(entry.status);
-    if (status?.status_str === "error")
+    if (status?.status_str === "error") {
+      const failedNodeType = findComfyExecutionError(
+        status.messages
+      )?.node_type;
       return {
         state: "error",
+        failedNodeType:
+          typeof failedNodeType === "string" ? failedNodeType : undefined,
+        errorCause: wasPromptInterrupted(status.messages)
+          ? "interrupted"
+          : "execution",
         message: formatComfyError(status.messages ?? status)
       };
+    }
     const outputs = asRecord(entry.outputs) ?? {};
     const hasOutputs = Object.keys(outputs).length > 0;
     const isComplete =

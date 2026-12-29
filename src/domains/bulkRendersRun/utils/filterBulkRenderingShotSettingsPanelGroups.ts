@@ -9,6 +9,7 @@ const UI_COMPONENTS_NOT_EDITABLE_PER_SHOT: ReadonlySet<AvailableUiComponentKey> 
     "ModifyFrameInput",
     "AppliedMaskTile",
     "MultiImageUploader",
+    "MultiImageUploaderWithModifyFrameButton",
     "SingleImageUploader",
     "TwoAngleImageUploader",
     "MaskInput",

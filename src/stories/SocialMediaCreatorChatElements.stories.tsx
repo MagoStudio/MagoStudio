@@ -1,4 +1,5 @@
 import { Text } from "@components/Text";
+import { i18n } from "@config/i18n";
 import {
   DEFAULT_SHORT_LENGTH_OPTION_KEY,
   SHORT_LENGTH_OPTION_KEYS,
@@ -39,10 +40,11 @@ import { SocialMediaCreatorShortLengthDropdown } from "@home/social-media-creato
 import { SocialMediaCreatorShortModeSwitcher } from "@home/social-media-creator/components/SocialMediaCreatorShortModeSwitcher";
 import { SocialMediaCreatorTimedAgentActivity } from "@home/social-media-creator/components/SocialMediaCreatorTimedAgentActivity";
 import { SocialMediaCreatorTrendCards } from "@home/social-media-creator/components/SocialMediaCreatorTrendCards";
+import { SocialMediaCreatorTrendFriendsQuestion } from "@home/social-media-creator/components/SocialMediaCreatorTrendFriendsQuestion";
 import { useShortImageQuestions } from "@home/social-media-creator/useShortImageQuestions";
 import { ShortArc, ShortImage, ShortMode, ShortStory } from "@schemas/short";
 import { Meta, StoryObj } from "@storybook/react-vite";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const SAMPLE_PICTURE_SRCS = {
@@ -141,8 +143,9 @@ const SAMPLE_FINISHED_ACTIVITIES: ShownAgentActivity[] = [
   "writingScript",
   "castingScript",
   "creatingAssets",
+  "generatingNewAssets",
   "lostServerConnection",
-  "connectingAssetsToScenes",
+  "preparingScenes",
   "generatingVideo",
   "combiningScenes",
   "upscalingVideo"
@@ -333,6 +336,7 @@ const ChatInputExample: React.FC<{
             images.filter((image) => image.imageId !== removedImageId)
           )
         }
+        onRemoveAllImages={() => setAttachedImages([])}
         onSubmit={doNothing}
       />
       {isBeforeFirstIdea && (
@@ -605,7 +609,7 @@ const Stops: React.FC = () => {
 
 const Pictures: React.FC = () => (
   <ChatSection title="Pictures">
-    <ChatElement name="Characters, places and objects: ready, being drawn, no picture yet, failed">
+    <ChatElement name="Characters, places and objects: ready, being drawn or in the queue, run stopped before it, failed">
       <div className="grid grid-cols-4 gap-2">
         <SocialMediaCreatorShortCastCard
           castMemberName={SAMPLE_CAST_NAME}
@@ -639,6 +643,11 @@ const Pictures: React.FC = () => (
         view={buildCastChange({ changeState: "queued" })}
       />
     </ChatElement>
+    <ChatElement name="Changed picture: no run is going yet">
+      <SocialMediaCreatorChatChangeCard
+        view={buildCastChange({ changeState: "waitingForRun" })}
+      />
+    </ChatElement>
     <ChatElement name="Changed picture: failed">
       <SocialMediaCreatorChatChangeCard
         view={buildCastChange({ changeState: "failed" })}
@@ -652,16 +661,6 @@ const Pictures: React.FC = () => (
           changeState: "updated",
           isKeptAsUploaded: true
         })}
-      />
-    </ChatElement>
-    <ChatElement name="Changed scene">
-      <SocialMediaCreatorChatChangeCard
-        view={{
-          kind: "scene",
-          sceneNumber: 2,
-          posterUrl: SAMPLE_PICTURE_SRCS.cabin,
-          changeState: "updated"
-        }}
       />
     </ChatElement>
   </ChatSection>
@@ -686,11 +685,17 @@ const Video: React.FC = () => {
         />
       </ChatElement>
       <ChatElement name="Finished video, with its scenes">
-        <SocialMediaCreatorChatSceneTileGrid sceneTiles={SCENE_TILES_READY} />
+        <SocialMediaCreatorChatSceneTileGrid
+          sceneTiles={SCENE_TILES_READY}
+          isVideoRunInProgress={false}
+        />
         <SocialMediaCreatorChatVideoPlayer
+          isShortLocal={false}
+          shortId="storybook-short"
           assetId="storybook-video"
           videoUrl={SAMPLE_CLIP_SRCS.third}
           thumbnailUrl={null}
+          videoModelName="HappyWan"
           makingTimeLabel={null}
           downloadFileName="the-empty-ship.mp4"
           onVideoLinkExpired={doNothing}
@@ -828,6 +833,17 @@ const StartScreenAndInput: React.FC = () => (
     <ChatElement name="Trend cards">
       <SocialMediaCreatorTrendCards onChooseTrend={doNothing} />
     </ChatElement>
+    <ChatElement name="Trend about two friends: asks for both pictures and names">
+      <SocialMediaCreatorTrendFriendsQuestion
+        trendTitle={i18n.t(
+          "social_media_creator.trends.titles.friendsInAChristmasMovie"
+        )}
+        friendsWithPicture={["me"]}
+        onAddPictureOfFriend={doNothing}
+        onWriteNames={doNothing}
+        onChooseAnotherTrend={doNothing}
+      />
+    </ChatElement>
     <ChatElement name="Input before the first idea, with the mode switcher">
       <ChatInputExample isBeforeFirstIdea />
     </ChatElement>
@@ -858,12 +874,19 @@ export default meta;
 
 type Story = StoryObj;
 
-export const AllElements: Story = {
-  render: () => (
+const AllChatElements: React.FC = () => {
+  const chatAreaRef = useRef<HTMLDivElement>(null);
+  return (
     <div className="relative isolate h-dvh overflow-hidden">
-      <SocialMediaCreatorOnboardingBackground isShown />
+      <SocialMediaCreatorOnboardingBackground
+        isShown
+        chatAreaRef={chatAreaRef}
+      />
       <div className="h-full overflow-y-auto scrollbar-custom">
-        <div className="mx-auto flex w-full max-w-208 flex-col gap-12 p-6">
+        <div
+          ref={chatAreaRef}
+          className="mx-auto flex w-full max-w-208 flex-col gap-12 p-6"
+        >
           <UserReplies />
           <AgentReplies />
           <AgentStatusLines />
@@ -875,5 +898,9 @@ export const AllElements: Story = {
         </div>
       </div>
     </div>
-  )
+  );
+};
+
+export const AllElements: Story = {
+  render: () => <AllChatElements />
 };

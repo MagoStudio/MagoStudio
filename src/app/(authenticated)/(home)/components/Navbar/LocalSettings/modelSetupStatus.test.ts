@@ -5,6 +5,17 @@ import { createModelSettingsFixture } from "@/stories/fixtures/createModelSettin
 import { modelSetupStatus } from "./modelSetupStatus";
 
 describe("model selector setup status", () => {
+  it.each(["minimax", "text"] as const)(
+    "checks the minimum version for %s when available",
+    async (model) => {
+      const snapshot = await createModelSettingsFixture({
+        comfyVersion: "0.37.9"
+      }).api.inspect({ model });
+      expect(modelSetupStatus(snapshot)).toBe(false);
+      snapshot.comfyVersion = null;
+      expect(modelSetupStatus(snapshot)).toBe(true);
+    }
+  );
   it("marks a complete model green", async () => {
     const snapshot = await createModelSettingsFixture().api.inspect({
       model: "minimax"
@@ -49,16 +60,6 @@ describe("model selector setup status", () => {
         status: "missing"
       }
     ];
-    expect(modelSetupStatus(snapshot)).toBe(false);
-  });
-  it("marks the text model red when llama.cpp is missing from ComfyUI's Python", async () => {
-    const snapshot = await createModelSettingsFixture().api.inspect({
-      model: "text"
-    });
-    snapshot.components.forEach((component) => {
-      component.status = "installed";
-    });
-    snapshot.isLlamaCppPackageInstalled = false;
     expect(modelSetupStatus(snapshot)).toBe(false);
   });
   it("marks failed checks red, but not successful checks", async () => {

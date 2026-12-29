@@ -5,9 +5,9 @@ import { LOCAL_MODEL_DEFINITIONS } from "../../shared/localModelDefinitions";
 import { listModelTypeWorkflowNodes } from "./listModelTypeWorkflowNodes";
 
 describe("listModelTypeWorkflowNodes", () => {
-  it("lists the text workflow nodes besides the Qwen loader", () => {
+  it("lists the text workflow nodes besides the text encoder loader", () => {
     expect(listModelTypeWorkflowNodes("text")).toEqual([
-      "PrimitiveStringMultiline",
+      "TextGenerate",
       "PreviewAny"
     ]);
   });

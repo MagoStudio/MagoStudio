@@ -21,7 +21,8 @@ export const postProjectSoundtrack = async ({
   const cloudProjectId = await resolveSoundtrackProjectId(projectId, true);
   const response = await backendApiClient.post(
     `/projects/${cloudProjectId}/soundtrack`,
-    { prompt, duration_s: durationSeconds }
+    { prompt, duration_s: durationSeconds },
+    { shouldFailWhenOffline: true }
   );
   return SoundtrackComposeResultSchema.parse(response.data);
 };

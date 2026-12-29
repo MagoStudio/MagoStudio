@@ -9,6 +9,7 @@ import { fetchPlanSteps } from "@domains/plan/fetchPlanSteps";
 import { extractShotImageAssetIdsFromShotOverrides } from "@domains/plan/utils/extractShotImageAssetIdsFromShotOverrides";
 import { getShotImageOverridesFromSteps } from "@domains/plan/utils/getShotImageOverridesFromSteps";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
+import { useDoesSelectedShotHaveMaskTrack } from "@domains/track/useDoesSelectedShotHaveMaskTrack";
 import {
   getProjectModeTabs,
   PLAN_TAB_ID
@@ -49,7 +50,12 @@ export default function PlanPage() {
     if (planId) setView({ kind: "detail", planId });
   });
   const { handleTabChange } = useProjectModeNavigation();
-  const projectModeTabs = getProjectModeTabs({ t, isTeamMember });
+  const isMaskTabAvailable = useDoesSelectedShotHaveMaskTrack();
+  const projectModeTabs = getProjectModeTabs({
+    t,
+    isTeamMember,
+    isMaskTabAvailable
+  });
   const selectedProjectId = useSelectedProjectId();
 
   // oxlint-disable-next-line custom-react/no-use-effect -- syncs auth state with router redirect

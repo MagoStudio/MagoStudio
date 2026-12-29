@@ -1,5 +1,6 @@
 import { getImg2ImgRenderStatus } from "@home/components/Navbar/Img2ImgModalV2/hooks/useGetImg2ImgRenderStatus";
 import { RenderMode } from "@hooks/types";
+import { createClip } from "@tests/factories/clip";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { backendApiClient } from "@/lib/backend-api-client";
@@ -78,7 +79,9 @@ it("refreshes the cloud Image project after submission and reads a mirrored clip
     .spyOn(backendApiClient, "get")
     .mockResolvedValue({ data: { render_status: "success", output_url: url } });
   await postImageProjectRender("project", payload);
-  expect(post).toHaveBeenCalledWith("/assets/img2img/render", payload);
+  expect(post).toHaveBeenCalledWith("/assets/img2img/render", payload, {
+    shouldFailWhenOffline: true
+  });
   expect(syncCloudProjectMetadata).toHaveBeenCalledWith("project");
   expect((await getImg2ImgRenderStatus("clip", "project")).output_url).toBe(
     "mago-media://cloud-storage/?url=" + encodeURIComponent(url)
@@ -155,5 +158,29 @@ it("keeps a missing local clip lookup inside the library", async () => {
   await expect(getImg2ImgRenderStatus("clip", "project")).rejects.toThrow(
     "Local image render not found"
   );
+  expect(get).not.toHaveBeenCalled();
+});
+
+it("reads cached cloud image bytes offline without contacting staging", async () => {
+  installDesktop("cloud");
+  Object.defineProperty(window.mago!.account, "mode", { value: "offline" });
+  const get = vi.spyOn(backendApiClient, "get");
+  const clip = createClip({
+    id: "done",
+    data: { status: "success", settings: { prompt: "boat" } }
+  });
+  clip.asset.filepath = "mago-media://asset/saved";
+  clip.asset.data.cloudMirror = true;
+  clip.asset.data.status = "ingested";
+  await expect(
+    getImg2ImgRenderStatus("done", "project", clip)
+  ).resolves.toMatchObject({
+    render_status: "success",
+    output_url: clip.asset.filepath,
+    data: { settings: { prompt: "boat" } }
+  });
+  await expect(
+    getImg2ImgRenderStatus("missing", "project", clip)
+  ).rejects.toThrow("Local image render not found");
   expect(get).not.toHaveBeenCalled();
 });

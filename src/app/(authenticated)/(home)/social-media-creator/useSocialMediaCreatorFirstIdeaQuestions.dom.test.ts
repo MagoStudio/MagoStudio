@@ -28,7 +28,10 @@ describe("useSocialMediaCreatorFirstIdeaQuestions", () => {
 
     expect(onIdeaReadyToSend).toHaveBeenCalledWith({
       messageText: "A taxi stops for Mika\n\nLength: 30 seconds",
-      images: []
+      images: [],
+      ideaSource: "own_idea",
+      trendTitle: null,
+      lengthSeconds: 30
     });
     expect(result.current.isAwaitingGenre).toBe(false);
   });
@@ -62,7 +65,10 @@ describe("useSocialMediaCreatorFirstIdeaQuestions", () => {
 
     expect(onIdeaReadyToSend).toHaveBeenCalledWith({
       messageText: "A taxi stops for Mika\n\nLength: 60 seconds",
-      images: []
+      images: [],
+      ideaSource: "own_idea",
+      trendTitle: null,
+      lengthSeconds: 60
     });
   });
 
@@ -80,7 +86,10 @@ describe("useSocialMediaCreatorFirstIdeaQuestions", () => {
     expect(onIdeaReadyToSend).toHaveBeenCalledWith({
       messageText:
         "Make a video in the trend Historical figures as influencers.\n\nGenre: Historical figures as influencers\n\nLength: 30 seconds",
-      images: []
+      images: [],
+      ideaSource: "trend_card",
+      trendTitle: "Historical figures as influencers",
+      lengthSeconds: 30
     });
   });
 });

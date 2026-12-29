@@ -1,5 +1,6 @@
 /* oxlint-disable custom-react/no-use-effect -- legitimate useEffect for external sync */
 
+import { getPlaybackFrame } from "@domains/track/utils/frameCoordinates/getPlaybackFrame";
 import { currentVideoFrameAtom, isPlayingAtom } from "@store/atoms";
 import { useAtom, useSetAtom } from "jotai";
 import { useEffect } from "react";
@@ -11,7 +12,8 @@ export function useVideoPlayerTimeLoop() {
   const [isPlaying, setIsPlaying] = useAtom(isPlayingAtom);
   const { fps } = useFpsForShot();
   const setCurrentVideoFrame = useSetAtom(currentVideoFrameAtom);
-  const { globalPlayableFrameRange } = useGlobalPlayableFrameRange();
+  const { globalPlayableFrameRange, playbackClock } =
+    useGlobalPlayableFrameRange();
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -47,6 +49,14 @@ export function useVideoPlayerTimeLoop() {
           setIsPlaying(false);
           return globalPlayableFrameRange.start;
         }
+        if (playbackClock) {
+          return getPlaybackFrame({
+            seconds: playbackClock.currentTime,
+            fps,
+            start: globalPlayableFrameRange.start,
+            end: globalPlayableFrameRange.end
+          });
+        }
         if (prevFrame >= globalPlayableFrameRange.end) {
           return globalPlayableFrameRange.start;
         }
@@ -57,6 +67,7 @@ export function useVideoPlayerTimeLoop() {
     return () => clearInterval(interval);
   }, [
     isPlaying,
+    playbackClock,
     fps,
     globalPlayableFrameRange.start,
     globalPlayableFrameRange.end,

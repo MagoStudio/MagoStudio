@@ -4,6 +4,7 @@ import { CutShot } from "@schemas/scriptProject";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { isCloudAccountActive } from "@/platform/cloudAccount";
 import { queryKeys } from "@/queryKeys";
 
 import { postProjectCutExport } from "./api/postProjectCutExport";
@@ -40,8 +41,12 @@ export const useExportCut = (
     downloadableShotCount
   } = useDownloadCut(cutShots, project?.name);
 
-  const { data: exportDryRun } = useProjectCutExportDryRun(projectId);
-  const expectedRefusal = describeCutExportRefusal(exportDryRun?.refused);
+  const canStitchCut = isCloudAccountActive() || project?.origin === "local";
+  const { data: exportDryRun } = useProjectCutExportDryRun(
+    canStitchCut ? projectId : null
+  );
+  const canDownloadCombinedVideo =
+    canStitchCut && !describeCutExportRefusal(exportDryRun?.refused);
 
   const downloadStitchedFile = async (url: string) => {
     const response = await fetch(url);
@@ -119,7 +124,9 @@ export const useExportCut = (
    * and then opening a dialog about it. */
   const downloadCut = async (filesAddedToZip: FileAddedToCutZip[] = []) => {
     if (isAnySceneInCutHiddenUntilDubLands) return;
-    await (expectedRefusal ? downloadCutAsZip(filesAddedToZip) : exportCut());
+    await (canDownloadCombinedVideo
+      ? exportCut()
+      : downloadCutAsZip(filesAddedToZip));
   };
 
   return {
@@ -136,8 +143,7 @@ export const useExportCut = (
     isDownloadingCut,
     downloadableShotCount,
     isAnySceneInCutHiddenUntilDubLands,
-    /** Known from the dry run, before the user presses anything. */
-    expectedRefusal,
+    canDownloadCombinedVideo,
     failedExport,
     dismissFailedExport: () => setFailedExport(null)
   };

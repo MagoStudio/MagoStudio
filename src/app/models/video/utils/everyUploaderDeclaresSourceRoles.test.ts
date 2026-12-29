@@ -8,6 +8,7 @@ import { flattenSettingsGroups } from "./flattenSettingsGroups";
 const SOURCE_WRITING_UI_COMPONENTS = [
   "FileUploaderWithStylizeButton",
   "MultiImageUploader",
+  "MultiImageUploaderWithModifyFrameButton",
   "TwoAngleImageUploader",
   "FrameAndMaskInput",
   "ModifyFrameInput"

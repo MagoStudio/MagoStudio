@@ -96,7 +96,11 @@ describe("ComfyClient", () => {
 
     await expect(
       new ComfyClient(endpoint, createMonitor()).readPromptStatus("lost")
-    ).resolves.toEqual({ state: "error", message: COMFY_LOST_PROMPT_MESSAGE });
+    ).resolves.toEqual({
+      state: "error",
+      errorCause: "lost",
+      message: COMFY_LOST_PROMPT_MESSAGE
+    });
   });
 
   it("reads a finished prompt's outputs from history and stops watching it", async () => {

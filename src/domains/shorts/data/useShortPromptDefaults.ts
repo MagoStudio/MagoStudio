@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { HttpStatusCode, isAxiosError } from "axios";
 
 import { queryKeys } from "@/queryKeys";
 
@@ -6,16 +7,21 @@ import { fetchShortPromptDefaults } from "../api/fetchShortPromptDefaults";
 import { localStoryPrompts } from "../localStories";
 
 export const useShortPromptDefaults = ({
-  isShortRenderSettingsIconShown,
+  enabled,
   local = false
 }: {
-  isShortRenderSettingsIconShown: boolean;
+  enabled: boolean;
   local?: boolean;
 }) =>
   useQuery({
     queryKey: [...queryKeys.shorts.promptDefaults(), local],
     queryFn: local ? async () => localStoryPrompts : fetchShortPromptDefaults,
-    enabled: isShortRenderSettingsIconShown,
+    enabled,
     staleTime: Infinity,
-    retry: 1
+    retry: (failures, error) =>
+      failures < 1 &&
+      !(
+        isAxiosError(error) &&
+        error.response?.status === HttpStatusCode.Forbidden
+      )
   });

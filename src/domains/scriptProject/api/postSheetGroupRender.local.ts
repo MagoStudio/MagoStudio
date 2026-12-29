@@ -82,7 +82,11 @@ export const postSheetGroupRender = async (
   if (request.projectId && request.masterToken) {
     const cloudApi = {
       post: async <T>(url: string, body?: unknown): Promise<T> =>
-        (await backendApiClient.post<T>(url, body)).data,
+        (
+          await backendApiClient.post<T>(url, body, {
+            shouldFailWhenOffline: true
+          })
+        ).data,
       get: async <T>(url: string): Promise<T> =>
         (await backendApiClient.get<T>(url)).data
     };
@@ -109,7 +113,8 @@ export const postSheetGroupRender = async (
             }
           : {}),
         dry_run: false
-      }
+      },
+      { shouldFailWhenOffline: true }
     );
     return SheetGenerateResultSchema.parse(response.data);
   }
@@ -120,7 +125,11 @@ export const postSheetGroupRender = async (
             ensureCloudImageAsset(
               {
                 post: async <T>(url: string, body?: unknown): Promise<T> =>
-                  (await backendApiClient.post<T>(url, body)).data,
+                  (
+                    await backendApiClient.post<T>(url, body, {
+                      shouldFailWhenOffline: true
+                    })
+                  ).data,
                 get: async <T>(url: string): Promise<T> =>
                   (await backendApiClient.get<T>(url)).data
               },
@@ -144,35 +153,39 @@ export const postSheetGroupRender = async (
     await saveSheetGroupReferences(cloudReferenceIds);
   const [inputImageId, ...additionalReferences] = cloudReferenceIds ?? [];
   const [width, height] = request.outputSize;
-  await backendApiClient.post(`/assets/img2img/render`, {
-    timeline_id: request.timelineId,
-    sheet_token: request.token,
-    ...(request.name ? { sheet_name: request.name } : {}),
-    ...(request.kind ? { sheet_kind: request.kind } : {}),
-    img_file_type: DEFAULT_SHEET_IMAGE_FILE_TYPE,
-    render_model:
-      inputImageId && isSheetRenderModel(request.renderModel)
-        ? SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL[request.renderModel]
-        : request.renderModel,
-    render_mode: request.renderMode,
-    ...(inputImageId ? { source_asset: inputImageId, frame: 0 } : {}),
-    settings: {
-      prompt: inputImageId
-        ? buildSheetReferencePrompt({
-            prompt: request.prompt,
-            referenceInstruction: request.referenceInstruction
-          })
-        : request.prompt,
-      width,
-      height,
-      ...(inputImageId
-        ? {
-            input_image_id: inputImageId,
-            reference_images: additionalReferences
-          }
-        : {})
-    }
-  });
+  await backendApiClient.post(
+    `/assets/img2img/render`,
+    {
+      timeline_id: request.timelineId,
+      sheet_token: request.token,
+      ...(request.name ? { sheet_name: request.name } : {}),
+      ...(request.kind ? { sheet_kind: request.kind } : {}),
+      img_file_type: DEFAULT_SHEET_IMAGE_FILE_TYPE,
+      render_model:
+        inputImageId && isSheetRenderModel(request.renderModel)
+          ? SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL[request.renderModel]
+          : request.renderModel,
+      render_mode: request.renderMode,
+      ...(inputImageId ? { source_asset: inputImageId, frame: 0 } : {}),
+      settings: {
+        prompt: inputImageId
+          ? buildSheetReferencePrompt({
+              prompt: request.prompt,
+              referenceInstruction: request.referenceInstruction
+            })
+          : request.prompt,
+        width,
+        height,
+        ...(inputImageId
+          ? {
+              input_image_id: inputImageId,
+              reference_images: additionalReferences
+            }
+          : {})
+      }
+    },
+    { shouldFailWhenOffline: true }
+  );
   if (cloudReferenceIds !== undefined && request.isNewSheetGroup)
     await saveSheetGroupReferences(cloudReferenceIds);
   return null;

@@ -13,6 +13,7 @@ import { ModelComponentSelect } from "./ModelComponentSelect";
 import { ModelFileDetailsPanel } from "./ModelFileDetailsPanel";
 import { ModelFileLastCheck } from "./ModelFileLastCheck";
 import { ModelFileSelect } from "./ModelFileSelect";
+import { ModelOperationMessage } from "./ModelOperationMessage";
 import { ModelOperationStatus } from "./ModelOperationStatus";
 import { ModelSettingsField } from "./ModelSettingsField";
 import { ModelSettingsInfoButton } from "./ModelSettingsInfoButton";
@@ -69,6 +70,10 @@ export const ModelFilesEditor = ({
           sourceUrl: pickedFile.sourceUrl
         }
       : null;
+  const missingAdapter =
+    !missingFile && pickedFile?.encoderBridgeAdapter?.isInstalled === false
+      ? pickedFile.encoderBridgeAdapter
+      : null;
   return (
     <div className="flex flex-col gap-3">
       <ModelSettingsField
@@ -100,7 +105,11 @@ export const ModelFilesEditor = ({
           )}
           {definition.variants.map((variant) => (
             <option key={variant.id} value={variant.id}>
-              {variant.label}
+              {definition.id === "text"
+                ? variant.id === "qwen38-27b-w4a8"
+                  ? t("modelSettings.w4a8Recommended")
+                  : t("modelSettings.ggufVariant", { variant: variant.label })
+                : variant.label}
             </option>
           ))}
         </ModelSettingsSelect>
@@ -117,7 +126,14 @@ export const ModelFilesEditor = ({
           />
         </ModelSettingsField>
       )}
-      <ModelSettingsField label={t("modelSettings.file")}>
+      <ModelSettingsField
+        label={t("modelSettings.file")}
+        hint={
+          pickedFile?.encoderBridgeAdapter
+            ? t("modelSettings.encoderBridge.hint")
+            : undefined
+        }
+      >
         <ModelFileSelect
           value={candidate}
           disabled={busy || !snapshot.available}
@@ -132,6 +148,17 @@ export const ModelFilesEditor = ({
           endpoint={snapshot.endpoint}
           setupDownloadName={missingFile.setupDownloadName}
           sourceUrl={missingFile.sourceUrl}
+          message={t("modelSettings.recommendedFileMissing")}
+          onModelSaved={onFileDownloaded}
+        />
+      )}
+      {missingAdapter && (
+        <MissingModelFileDownload
+          key={missingAdapter.filename}
+          endpoint={snapshot.endpoint}
+          setupDownloadName={missingAdapter.setupDownloadName}
+          sourceUrl={missingAdapter.sourceUrl}
+          message={t("modelSettings.encoderBridge.adapterMissing")}
           onModelSaved={onFileDownloaded}
         />
       )}
@@ -168,7 +195,7 @@ export const ModelFilesEditor = ({
       </div>
       {component.problem && component.problem.status !== "success" && (
         <Text variant="xs" color="glyph-warning">
-          {component.problem.message}
+          <ModelOperationMessage message={component.problem.message} />
         </Text>
       )}
     </div>

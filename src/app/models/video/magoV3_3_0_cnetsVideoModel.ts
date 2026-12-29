@@ -65,7 +65,7 @@ export const magoV3_3_0_cnetsRenderModel: VideoModelDefinition = {
   displayName: "Mago 3.3 (FF)",
   description: "Fast renders for video transformations",
   type: "render",
-  status: "team_only",
+  status: "hidden",
   category: ModelCategory.PRIVATE,
   modeAvailability: {
     isRelaxedModeAvailable: true
@@ -83,6 +83,7 @@ export const magoV3_3_0_cnetsRenderModel: VideoModelDefinition = {
   isSourceImageRequired: true,
   isWanModel: true,
   capabilities: {
+    isRetired: true,
     supportsFacemeshBlending: false
   },
   settingsGroups: [

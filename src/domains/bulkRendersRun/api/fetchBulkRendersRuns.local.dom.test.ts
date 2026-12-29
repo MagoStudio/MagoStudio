@@ -129,6 +129,25 @@ describe("desktop bulk-render history", () => {
     });
   });
 
+  it("propagates a failed lookup for a specific cloud Project", async () => {
+    mocks.mode = "cloud";
+    mocks.getProject.mockResolvedValue({ id: "project-1", origin: "cloud" });
+    mocks.backendGet.mockRejectedValue(new Error("History unavailable"));
+
+    await expect(fetchBulkRendersRuns("project-1")).rejects.toThrow(
+      "History unavailable"
+    );
+  });
+
+  it("keeps local history available across Projects when cloud history fails", async () => {
+    mocks.mode = "cloud";
+    mocks.backendGet.mockRejectedValue(new Error("History unavailable"));
+
+    const runs = await fetchBulkRendersRuns();
+
+    expect(runs.map((run) => run.id)).toEqual(["sheets", "shots"]);
+  });
+
   it("returns no local history for a removed project", async () => {
     mocks.getProject.mockResolvedValue(null);
     expect(await fetchBulkRendersRuns("removed")).toEqual([]);

@@ -1,8 +1,10 @@
+import { CloudRenderLockTooltip } from "@app/components/CloudRenderLock/CloudRenderLockTooltip";
 import { CloseButton } from "@components/CloseButton";
 import { GhostButton } from "@components/GhostButton";
 import { OverlayDialog } from "@components/OverlayDialog";
 import { Text } from "@components/Text";
 import { Textarea } from "@components/Textarea";
+import { useCloudRenderLockReason } from "@domains/cloud/useCloudRenderLockReason";
 import { useSoundtrackPromptEnhancer } from "@domains/scriptProject/useSoundtrackPromptEnhancer";
 import { clampSoundtrackDurationSeconds } from "@domains/scriptProject/utils/clampSoundtrackDurationSeconds";
 import { formatCutTimecode } from "@domains/scriptProject/utils/formatCutTimecode";
@@ -75,7 +77,11 @@ export const SoundtrackDialog: React.FC<Props> = ({
     onPromptChange: onDraftSoundtrackPromptChange
   });
 
+  const cloudRenderLockReason = useCloudRenderLockReason({
+    isRenderedInMagoCloud: true
+  });
   const isGenerateSoundtrackDisabled =
+    !!cloudRenderLockReason ||
     draftSoundtrackPrompt.trim() === "" ||
     isSoundtrackPromptTooLong ||
     !doesCutHaveLength ||
@@ -190,15 +196,19 @@ export const SoundtrackDialog: React.FC<Props> = ({
             )}
 
             <div className="flex">
-              <GenerateRunButton
-                label={t("script_project.generate_soundtrack_button.label")}
-                countLabel=""
-                cost={{ kind: "credits", amount: soundtrack.credits }}
-                isDisabled={isGenerateSoundtrackDisabled}
-                isPending={isSoundtrackComposeSubmitting}
-                onPress={generateSoundtrackAndClose}
-                testId="script-project-generate-soundtrack-submit"
-              />
+              <CloudRenderLockTooltip
+                cloudRenderLockReason={cloudRenderLockReason}
+              >
+                <GenerateRunButton
+                  label={t("script_project.generate_soundtrack_button.label")}
+                  countLabel=""
+                  cost={{ kind: "credits", amount: soundtrack.credits }}
+                  isDisabled={isGenerateSoundtrackDisabled}
+                  isPending={isSoundtrackComposeSubmitting}
+                  onPress={generateSoundtrackAndClose}
+                  testId="script-project-generate-soundtrack-submit"
+                />
+              </CloudRenderLockTooltip>
             </div>
           </form>
 

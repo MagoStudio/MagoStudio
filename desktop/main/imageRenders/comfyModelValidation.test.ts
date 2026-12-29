@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  MINIMAX_H3_BRIDGED_ENCODER_FILENAME,
+  MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_FILENAME
+} from "../../shared/minimaxH3EncoderBridge";
 import { MINIMAX_H3_SPEEDUPS } from "../../shared/minimaxH3Speedups";
 import { MINIMAX_H3_STEP_LORAS } from "../../shared/minimaxH3StepLoras";
 
@@ -27,6 +31,8 @@ import {
 } from "./comfyWanAnimateClient";
 
 const installedFiles = [
+  MINIMAX_H3_BRIDGED_ENCODER_FILENAME,
+  MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_FILENAME,
   ...Object.values(QWEN_MODEL_FILES),
   ...Object.values(QWEN_Q5_4STEP_MODEL_FILES),
   ...Object.values(FLUX2_KLEIN_MODEL_FILES["flux2-klein-4b-q8"]),
@@ -53,6 +59,7 @@ const nodePayload = (nodeName: string, files = installedFiles) => ({
         [
           "unet_name",
           "clip_name",
+          "key_file",
           "clip_name1",
           "clip_name2",
           "vae_name",

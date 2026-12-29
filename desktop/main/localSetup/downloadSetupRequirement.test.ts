@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOCAL_MODEL_BUNDLES } from "../../shared/localModelManifest";
 import {
+  MINIMAX_H3_ENCODER_BRIDGE_ADAPTER,
+  MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_FILENAME
+} from "../../shared/minimaxH3EncoderBridge";
+import {
   MINIMAX_H3_SPEEDUPS,
   MINIMAX_H3_SPEEDUP_IDS
 } from "../../shared/minimaxH3Speedups";
@@ -19,7 +23,7 @@ vi.mock("electron", () => ({ dialog: { showOpenDialog: picker } }));
 const settings = {
   endpoint: "http://127.0.0.1:8188",
   vlmBackend: "qwen3-vl-2b-gguf",
-  scriptTextModel: "qwen38-27b-q5",
+  scriptTextModel: "qwen38-27b-w4a8",
   textModelProvider: "cloud"
 } as const;
 const window = {} as BrowserWindow;
@@ -48,49 +52,36 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 describe("requirement downloads", () => {
-  it.each([
-    {
-      variant: "qwen38-27b-q3",
-      bundleId: "local-llm-q3",
-      name: LOCAL_SCRIPT_MODEL_FILES.llmQ3,
-      bytes: 13146393504,
-      sha256: "7b20f0679da6f5c6ec7971e241630f44fe1e123e5c99bfea90c433268b355723"
-    },
-    {
-      variant: "qwen38-27b-q5",
-      bundleId: "local-llm-q5",
-      name: LOCAL_SCRIPT_MODEL_FILES.llmQ5,
-      bytes: 20976962464,
-      sha256: "a9c4a1d9f7298dfb00c95dd83241530bc07b141ee01ec6962cd31b39d746837c"
-    }
-  ] as const)(
-    "pins managed and manual $variant downloads to the same file",
-    async ({ variant, bundleId, name, bytes, sha256 }) => {
-      const url = `https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/${name}`;
-      const bundle = LOCAL_MODEL_BUNDLES.find((entry) => entry.id === bundleId);
-      expect(bundle?.files).toMatchObject([
-        {
-          targetPath: `models/text_encoders/${name}`,
-          url,
-          bytes,
-          sha256
-        }
-      ]);
-      const selected = { ...settings, scriptTextModel: variant };
-      const [download] = await resolveSetupRequirements(selected, [name]);
-      expect(download).toMatchObject({
-        name,
+  it("pins managed and manual text model downloads to the same file", async () => {
+    const name = LOCAL_SCRIPT_MODEL_FILES.llm;
+    const bytes = 17286101500;
+    const sha256 =
+      "9b992a8f6142e6bad602ecc7bab1a56580483c2651824dd0ae64c346e08f60a5";
+    const url = `https://huggingface.co/Comfy-Org/Qwen3.8-27B/resolve/a5cd28c6adbf5e84d2367db27ce7ca8ba136b003/text_encoders/${name}`;
+    const bundle = LOCAL_MODEL_BUNDLES.find(
+      (entry) => entry.id === "local-llm"
+    );
+    expect(bundle?.files).toMatchObject([
+      {
+        targetPath: `models/text_encoders/${name}`,
         url,
-        downloadUrl: url,
-        downloadSha256: sha256
-      });
-      await expect(
-        downloadSetupRequirement(window, selected, name)
-      ).rejects.toThrow("SHA-256");
-      expect(fetchMock).toHaveBeenCalledWith(url, expect.anything());
-      expect(await readdir(directory)).toEqual([]);
-    }
-  );
+        bytes,
+        sha256
+      }
+    ]);
+    const [download] = await resolveSetupRequirements(settings, [name]);
+    expect(download).toMatchObject({
+      name,
+      url,
+      downloadUrl: url,
+      downloadSha256: sha256
+    });
+    await expect(
+      downloadSetupRequirement(window, settings, name)
+    ).rejects.toThrow("SHA-256");
+    expect(fetchMock).toHaveBeenCalledWith(url, expect.anything());
+    expect(await readdir(directory)).toEqual([]);
+  });
   it("resolves the optional PDD loader to its pinned node archive", async () => {
     const [node] = await resolveSetupRequirements(settings, [
       "MiniMaxH3PDDAccApply"
@@ -102,6 +93,17 @@ describe("requirement downloads", () => {
       ),
       downloadSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
       folder: path.join(directory, "custom_nodes")
+    });
+  });
+  it("resolves the H3 encoder adapter to its pinned file in clip_projections", async () => {
+    const [adapter] = await resolveSetupRequirements(settings, [
+      MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_FILENAME
+    ]);
+    expect(adapter).toMatchObject({
+      installKind: "model",
+      folder: path.join(directory, "models", "clip_projections"),
+      downloadUrl: MINIMAX_H3_ENCODER_BRIDGE_ADAPTER.url,
+      downloadSha256: MINIMAX_H3_ENCODER_BRIDGE_ADAPTER.sha256
     });
   });
   it.each(MINIMAX_H3_SPEEDUP_IDS)(
