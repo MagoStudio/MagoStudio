@@ -18,6 +18,21 @@ describe("toDeliveredVideoAssetFields", () => {
     });
   });
 
+  it("keeps the 24 fps file of a provider in a 25 fps project", () => {
+    expect(
+      toDeliveredVideoAssetFields(
+        { frameCount: 120, fps: 24, width: 1280, height: 720 },
+        25
+      )
+    ).toEqual({
+      frameCount: 120,
+      fps: 24_000,
+      duration: 5000,
+      width: 1280,
+      height: 720
+    });
+  });
+
   it("times the delivered frames at the registered rate when the file gives none", () => {
     expect(
       toDeliveredVideoAssetFields(

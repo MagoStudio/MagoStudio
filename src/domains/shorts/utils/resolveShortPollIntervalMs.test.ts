@@ -75,6 +75,90 @@ describe("resolveShortPollIntervalMs", () => {
     }
   );
 
+  it.each([
+    ["PENDING", true, SHORT_POLL_INTERVAL_MS],
+    ["PENDING", false, SHORT_POLL_INTERVAL_MS],
+    ["COMPLETED", true, false],
+    ["FAILED", true, false]
+  ] as const)(
+    "after the run, polls while a subtitles pass is %s, whether they are being turned on or off (on: %s)",
+    (status, enabled, interval) => {
+      expect(
+        resolveShortPollIntervalMs({
+          short: {
+            ...shortWithStatus("done"),
+            final: {
+              asset_id: "a1",
+              url: null,
+              stale: false,
+              captions: { enabled, status, available: false }
+            }
+          },
+          hasLatestShortCheckFailed: false,
+          isBrowserTabHidden: false
+        })
+      ).toBe(interval);
+    }
+  );
+
+  it.each([
+    ["PENDING", SHORT_POLL_INTERVAL_MS],
+    ["COMPLETED", false],
+    ["FAILED", false],
+    ["NONE", false]
+  ] as const)(
+    "after the run, polls while the soundtrack is %s",
+    (status, interval) => {
+      expect(
+        resolveShortPollIntervalMs({
+          short: {
+            ...shortWithStatus("done"),
+            final: {
+              asset_id: "a1",
+              url: null,
+              stale: false,
+              soundtrack: { track_asset_id: "t1", status, available: false }
+            }
+          },
+          hasLatestShortCheckFailed: false,
+          isBrowserTabHidden: false
+        })
+      ).toBe(interval);
+    }
+  );
+
+  it.each([
+    [true, "pending", SHORT_POLL_INTERVAL_MS],
+    [false, "pending", false],
+    [true, "ready", false]
+  ] as const)(
+    "after the run, polls while the current version is being made (current: %s, %s)",
+    (current, status, interval) => {
+      expect(
+        resolveShortPollIntervalMs({
+          short: {
+            ...shortWithStatus("done"),
+            exports: [
+              {
+                asset_id: "a1",
+                plan_id: null,
+                variant: "look",
+                url: null,
+                thumbnail_url: null,
+                message_id: null,
+                created_at: null,
+                current,
+                status
+              }
+            ]
+          },
+          hasLatestShortCheckFailed: false,
+          isBrowserTabHidden: false
+        })
+      ).toBe(interval);
+    }
+  );
+
   it("does not poll before the short has loaded", () => {
     expect(
       resolveShortPollIntervalMs({

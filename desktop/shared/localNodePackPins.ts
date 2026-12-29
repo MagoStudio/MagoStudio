@@ -59,5 +59,12 @@ export const LOCAL_NODE_PACK_PINS: Readonly<Record<string, LocalNodePackPin>> =
       sha256:
         "84502ab5703bcc8c447f951b299a009787d7fb2e59bf92ce04f6cfd37905558e",
       stripRoot: true
+    },
+    "https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders": {
+      revision: "8a38d362380bac49107579136ecf8ea12dced72e",
+      url: "https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders/archive/8a38d362380bac49107579136ecf8ea12dced72e.zip",
+      sha256:
+        "b558b6c945bd5d9b28b1791489c5fe4d9ad86e3a2a5416c4ecfc8e9f468300e4",
+      stripRoot: true
     }
   };

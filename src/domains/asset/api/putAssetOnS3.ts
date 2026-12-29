@@ -1,4 +1,5 @@
 import { PERCENTAGE_MULTIPLIER } from "@constants";
+import { waitUntilOnlineOrAborted } from "@utils/waitUntilOnlineOrAborted";
 import axios from "axios";
 
 const HTTP_SERVER_ERROR_MIN = 500;
@@ -27,6 +28,7 @@ export const uploadAssetToS3 = async (params: {
   } = params;
 
   for (let attempt = 1; ; attempt += 1) {
+    await waitUntilOnlineOrAborted(signal);
     try {
       const response = await axios.put(s3_url, file, {
         headers: {

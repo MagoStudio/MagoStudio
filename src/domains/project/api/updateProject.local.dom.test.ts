@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { get, put, syncCloudProjectMetadata, writeScriptProjectSnapshot } =
@@ -85,12 +86,75 @@ describe("updateProject (desktop)", () => {
           "/projects/p",
           expect.objectContaining({
             settings: { rangeMin: 0, visual_style: "Ink" }
-          })
+          }),
+          { shouldFailWhenOffline: true }
         );
         expect(update).not.toHaveBeenCalled();
       }
     }
   );
+  it.each([
+    { origin: "local", doesSaveWaitForNetwork: false },
+    { origin: "cloud", doesSaveWaitForNetwork: true }
+  ])(
+    "waits for the network before saving a $origin project: $doesSaveWaitForNetwork",
+    async ({ origin, doesSaveWaitForNetwork }) => {
+      stubDesktop({ id: "p", origin, type: "timeline", settings: {} });
+      get.mockResolvedValue({ data: { settings: {} } });
+      put.mockResolvedValue({ data: {} });
+      onlineManager.setOnline(false);
+      const onSaved = vi.fn();
+      const save = updateProject({
+        projectId: "p",
+        projectName: "Renamed",
+        projectDescription: "",
+        settings: {},
+        settingsPatch: {}
+      }).then(onSaved);
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(onSaved).toHaveBeenCalledTimes(doesSaveWaitForNetwork ? 0 : 1);
+      expect(get).not.toHaveBeenCalled();
+
+      onlineManager.setOnline(true);
+      await save;
+      expect(put).toHaveBeenCalledTimes(origin === "cloud" ? 1 : 0);
+    }
+  );
+
+  it("reads the cloud settings again when the network drops before the save lands", async () => {
+    stubDesktop({ id: "p", origin: "cloud", type: "timeline", settings: {} });
+    get
+      .mockResolvedValueOnce({ data: { settings: { web_only_key: "old" } } })
+      .mockResolvedValue({ data: { settings: { web_only_key: "new" } } });
+    put
+      .mockImplementationOnce(async () => {
+        onlineManager.setOnline(false);
+        throw new Error("Network Error");
+      })
+      .mockResolvedValue({ data: {} });
+    const save = updateProject({
+      projectId: "p",
+      projectName: "Style",
+      projectDescription: "",
+      settings: { visual_style: "Ink" },
+      settingsPatch: { visual_style: "Ink" }
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    onlineManager.setOnline(true);
+    await save;
+
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(put).toHaveBeenLastCalledWith(
+      "/projects/p",
+      expect.objectContaining({
+        settings: { web_only_key: "new", visual_style: "Ink" }
+      }),
+      { shouldFailWhenOffline: true }
+    );
+  });
+
   afterEach(() => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
@@ -117,11 +181,15 @@ describe("updateProject (desktop)", () => {
     });
 
     expect(get).toHaveBeenCalledWith("/projects/cloud-project");
-    expect(put).toHaveBeenCalledWith("/projects/cloud-project", {
-      name: "Renamed",
-      description: "",
-      settings: { ...freshCloudSettings, pinnedTrackIds: { shot: "track" } }
-    });
+    expect(put).toHaveBeenCalledWith(
+      "/projects/cloud-project",
+      {
+        name: "Renamed",
+        description: "",
+        settings: { ...freshCloudSettings, pinnedTrackIds: { shot: "track" } }
+      },
+      { shouldFailWhenOffline: true }
+    );
   });
 
   it("sends a cloud project's visual style in the PUT the backend reads it from", async () => {
@@ -144,11 +212,15 @@ describe("updateProject (desktop)", () => {
       settingsPatch: { visual_style: "Ink wash" }
     });
 
-    expect(put).toHaveBeenCalledWith("/projects/cloud-project", {
-      name: "Project",
-      description: "",
-      settings: { ...freshCloudSettings, visual_style: "Ink wash" }
-    });
+    expect(put).toHaveBeenCalledWith(
+      "/projects/cloud-project",
+      {
+        name: "Project",
+        description: "",
+        settings: { ...freshCloudSettings, visual_style: "Ink wash" }
+      },
+      { shouldFailWhenOffline: true }
+    );
   });
 
   it("never sends local-only keys to the cloud even when the patch carries them", async () => {

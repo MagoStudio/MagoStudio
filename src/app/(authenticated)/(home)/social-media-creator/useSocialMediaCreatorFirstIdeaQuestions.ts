@@ -2,17 +2,25 @@ import {
   DEFAULT_SHORT_LENGTH_OPTION_KEY,
   IS_GENRE_ASKED_BEFORE_A_NEW_SHORT,
   SHORT_LENGTH_OPTION_KEYS,
+  SHORT_LENGTH_SECONDS_BY_OPTION_KEY,
   ShortLengthOptionKey,
   TEAM_ONLY_SHORT_LENGTH_OPTION_KEYS
 } from "@domains/socialMediaCreator/constants";
+import { StoriesIdeaSource } from "@hooks/tracking/types";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AttachedChatImage } from "./useSocialMediaCreatorChatImageAttachments";
 
-export type SocialMediaCreatorFirstIdea = {
+type SocialMediaCreatorTypedIdea = {
   messageText: string;
   images: AttachedChatImage[];
+};
+
+export type SocialMediaCreatorFirstIdea = SocialMediaCreatorTypedIdea & {
+  ideaSource: StoriesIdeaSource;
+  trendTitle: string | null;
+  lengthSeconds: number | null;
 };
 
 export const useSocialMediaCreatorFirstIdeaQuestions = ({
@@ -48,8 +56,12 @@ export const useSocialMediaCreatorFirstIdeaQuestions = ({
   const sendIdeaWithGenreAndLength = ({
     messageText,
     images,
-    genre
-  }: SocialMediaCreatorFirstIdea & { genre: string | null }) => {
+    genre,
+    trendTitle = null
+  }: SocialMediaCreatorTypedIdea & {
+    genre: string | null;
+    trendTitle?: string | null;
+  }) => {
     const genreLine =
       genre === null
         ? null
@@ -58,11 +70,14 @@ export const useSocialMediaCreatorFirstIdeaQuestions = ({
       messageText: [messageText, genreLine, chosenShortLengthLine]
         .filter((messageLine): messageLine is string => messageLine !== null)
         .join("\n\n"),
-      images
+      images,
+      ideaSource: trendTitle === null ? "own_idea" : "trend_card",
+      trendTitle,
+      lengthSeconds: SHORT_LENGTH_SECONDS_BY_OPTION_KEY[chosenShortLengthKey]
     });
   };
 
-  const sendOrHoldFirstIdea = (firstIdea: SocialMediaCreatorFirstIdea) => {
+  const sendOrHoldFirstIdea = (firstIdea: SocialMediaCreatorTypedIdea) => {
     const isGenreLeftToTheAgent = !IS_GENRE_ASKED_BEFORE_A_NEW_SHORT;
     if (isGenreLeftToTheAgent) {
       sendIdeaWithGenreAndLength({ ...firstIdea, genre: null });
@@ -74,15 +89,18 @@ export const useSocialMediaCreatorFirstIdeaQuestions = ({
 
   const sendTrendAsFirstIdea = ({
     trendTitle,
-    trendPrompt
+    trendPrompt,
+    images = []
   }: {
     trendTitle: string;
     trendPrompt: string;
+    images?: AttachedChatImage[];
   }) =>
     sendIdeaWithGenreAndLength({
       messageText: trendPrompt,
-      images: [],
-      genre: trendTitle
+      images,
+      genre: trendTitle,
+      trendTitle
     });
 
   const chooseGenreForIdea = (genre: string) => {

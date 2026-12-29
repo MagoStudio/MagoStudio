@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -47,6 +47,60 @@ describe("native model header probe", () => {
       integer(0, 8),
       Buffer.alloc(width * 4)
     ]);
+  it.each([
+    [5120, 64, 0, "success"],
+    [5120, 65, 1, "success"],
+    [4096, 64, 0, "mismatch"]
+  ] as const)(
+    "checks the GGUF architecture for %i-wide %i-layer files",
+    async (width, blocks, predictionLayers, expected) => {
+      const file = path.join(directory, "model.gguf");
+      await writeFile(file, gguf(width, blocks, predictionLayers));
+      const input = { action: "compatibility", model: "text", path: file };
+      expect(
+        (await runModelProbe("python", { ...input, llama: true })).status
+      ).toBe(expected);
+      expect((await runModelProbe("python", input)).status).toBe("mismatch");
+    }
+  );
+  const textModelSafetensors = ({
+    width = 5120,
+    layerCount = 64,
+    attentionName = "linear_attn"
+  } = {}) => {
+    const prefix = "model.language_model.";
+    const names = [
+      "norm.weight",
+      ...Array.from(
+        { length: layerCount },
+        (_, layer) => `layers.${layer}.input_layernorm.weight`
+      ),
+      `layers.0.${attentionName}.A_log`
+    ];
+    const tensorBytes = width * 2;
+    const header = Buffer.from(
+      JSON.stringify(
+        Object.fromEntries(
+          names.map((name, position) => [
+            prefix + name,
+            {
+              dtype: "BF16",
+              shape: [width],
+              data_offsets: [
+                position * tensorBytes,
+                (position + 1) * tensorBytes
+              ]
+            }
+          ])
+        )
+      )
+    );
+    return Buffer.concat([
+      integer(header.length, 8),
+      header,
+      Buffer.alloc(names.length * tensorBytes)
+    ]);
+  };
   const safetensors = (width: number, prefix = "") => {
     const header = Buffer.from(
       JSON.stringify({
@@ -63,45 +117,62 @@ describe("native model header probe", () => {
       Buffer.alloc(width * 4)
     ]);
   };
-  it("accepts the supported Qwen architecture and rejects the wrong embedding shape", async () => {
-    const file = path.join(directory, "model.gguf");
-    await writeFile(file, gguf(5120));
-    expect(
-      (
-        await runModelProbe("python", {
-          action: "compatibility",
-          model: "text",
-          path: file
-        })
-      ).status
-    ).toBe("success");
-    await writeFile(file, gguf(4096));
-    const wrong = await runModelProbe("python", {
+  const checkTextModel = async (filename: string, contents: Buffer) => {
+    const file = path.join(directory, filename);
+    await writeFile(file, contents);
+    return runModelProbe("python", {
       action: "compatibility",
       model: "text",
+      role: "main",
       path: file
     });
-    expect(wrong.status).toBe("mismatch");
-    expect(wrong.message).toContain("5120");
+  };
+  it("accepts Qwen 27B text weights without comparing them to the recommended quantization", async () => {
+    const reference = path.join(directory, "recommended.safetensors");
+    const candidate = path.join(directory, "custom.safetensors");
+    await writeFile(reference, safetensors(8));
+    await writeFile(candidate, textModelSafetensors());
+    const result = await runModelProbe("python", {
+      action: "compatibility",
+      model: "text",
+      role: "main",
+      path: candidate,
+      reference
+    });
+    expect(result.status).toBe("success");
   });
   it.each([
-    [65, 1, "success"],
-    [65, 0, "mismatch"],
-    [64, 1, "mismatch"],
-    [32, 0, "mismatch"]
-  ] as const)(
-    "checks %s total layers with %s prediction layers",
-    async (blocks, predictionLayers, expected) => {
-      const file = path.join(directory, "qwen.gguf");
-      await writeFile(file, gguf(5120, blocks, predictionLayers));
-      const result = await runModelProbe("python", {
-        action: "compatibility",
-        model: "text",
-        path: file
-      });
-      expect(result.status).toBe(expected);
-    }
-  );
+    { width: 4096 },
+    { layerCount: 32 },
+    { attentionName: "self_attn" }
+  ])("rejects a text model with %o", async (shape) => {
+    const result = await checkTextModel(
+      "wrong.safetensors",
+      textModelSafetensors(shape)
+    );
+    expect(result.status).toBe("mismatch");
+    expect(result.message).toBe("TEXT_MODEL_SHAPE_MISMATCH");
+  });
+  it("rejects a GGUF text model with the format ComfyUI needs", async () => {
+    const result = await checkTextModel(
+      "old.gguf",
+      Buffer.concat([
+        Buffer.from("GGUF"),
+        integer(3, 4),
+        integer(1, 8),
+        integer(0, 8),
+        integer(1, 8),
+        Buffer.from("t"),
+        integer(1, 4),
+        integer(8, 8),
+        integer(0, 4),
+        integer(0, 8),
+        Buffer.alloc(32)
+      ])
+    );
+    expect(result.status).toBe("mismatch");
+    expect(result.message).toBe("SAFETENSORS_EXPECTED");
+  });
   it("compares actual safetensors dimensions without loading weights into a GPU", async () => {
     const reference = path.join(directory, "recommended.safetensors"),
       candidate = path.join(directory, "custom.safetensors");
@@ -251,34 +322,5 @@ describe("native model header probe", () => {
     });
     expect(result.status).toBe("error");
     expect(result.message).toContain("Truncated");
-  });
-
-  it("loads llama.cpp's GPU backend plug-ins before asking for GPU support", async () => {
-    const packageDirectory = path.join(directory, "llama_cpp");
-    await mkdir(path.join(packageDirectory, "lib"), { recursive: true });
-    await writeFile(
-      path.join(packageDirectory, "__init__.py"),
-      `__version__='0.4.1'
-_backends_loaded=False
-def ggml_backend_load_all_from_path(path):
-    global _backends_loaded
-    _backends_loaded=path.endswith(b'lib')
-def llama_backend_init(): pass
-def llama_supports_gpu_offload(): return _backends_loaded
-def llama_print_system_info(): return b'CUDA : ARCHS = 1200'
-`
-    );
-    const previousPythonPath = process.env.PYTHONPATH;
-    process.env.PYTHONPATH = directory;
-    try {
-      const result = await runModelProbe("python", { action: "runtime" });
-      expect(result.details).toMatchObject({
-        llamaVersion: "0.4.1",
-        llamaGpu: true
-      });
-    } finally {
-      if (previousPythonPath === undefined) delete process.env.PYTHONPATH;
-      else process.env.PYTHONPATH = previousPythonPath;
-    }
   });
 });

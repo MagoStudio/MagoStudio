@@ -27,7 +27,7 @@ export const SocialMediaCreatorChatImageThumbnails: React.FC<Props> = ({
   return (
     <div
       data-testid="batch-chat-image-thumbnails"
-      className="flex flex-wrap gap-2"
+      className="flex min-w-0 flex-wrap gap-x-1.5 gap-y-2 md:gap-2"
     >
       {images.map(({ imageId, imageUrl, fileName }) => (
         <div key={imageId} className="group relative">

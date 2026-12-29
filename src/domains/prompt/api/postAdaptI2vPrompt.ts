@@ -7,7 +7,8 @@ export const postAdaptI2vPrompt = async (
 ) => {
   const response = await backendApiClient.post<AdaptedI2vPrompt>(
     `/adapt_i2v_prompt`,
-    requestBody
+    requestBody,
+    { shouldFailWhenOffline: true }
   );
 
   return response.data;

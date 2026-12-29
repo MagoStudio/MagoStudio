@@ -118,7 +118,7 @@ const calcEstimatedRenderTime: CalcEstimatedRenderTimeFunction = (
 
 export const magoV3_1_0RenderModel: VideoModelDefinition = {
   name: VideoEngine.V3_1_0,
-  capabilities: {},
+  capabilities: { isRetired: true },
   displayName: "FirstFrame V3.1 (legacy) ",
   description: "To be removed soon, don't use it in new projects!",
   type: "render",

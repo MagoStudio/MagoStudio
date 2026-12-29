@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { uploadAssetToS3 } from "./putAssetOnS3.local";
@@ -26,6 +27,22 @@ const stubCloud = () => {
 describe("uploadAssetToS3 (desktop)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("waits for the network before it sends the file", async () => {
+    const { cloud } = stubCloud();
+    onlineManager.setOnline(false);
+    const upload = uploadAssetToS3({
+      s3_url: "https://bucket.example/upload?sig=1",
+      file: new File(["image"], "a.png", { type: "image/png" })
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(cloud.uploadBytes).not.toHaveBeenCalled();
+
+    onlineManager.setOnline(true);
+    await upload;
+    expect(cloud.uploadBytes).toHaveBeenCalledOnce();
   });
 
   it("hands the file to the main process instead of PUTting from the page", async () => {

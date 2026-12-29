@@ -2,9 +2,11 @@ import { toDesktopCloudStorageUrl } from "@domains/asset/utils/toDesktopCloudSto
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { isCloudProject } from "@domains/shot/utils/isCloudProject";
 import { Img2ImgRenderStatus } from "@models/img2img/types";
+import type { Clip } from "@schemas/clip";
 import { useQuery } from "@tanstack/react-query";
 
 import { backendApiClient } from "@/lib/backend-api-client";
+import { isCloudAccountActive } from "@/platform/cloudAccount";
 import { queryKeys } from "@/queryKeys";
 
 import { toLocalImg2ImgRenderStatus } from "./utils/toLocalImg2ImgRenderStatus";
@@ -28,10 +30,24 @@ interface Img2ImgRenderStatusResponse {
 
 export const getImg2ImgRenderStatus = async (
   clipId: string,
-  projectId?: string
+  projectId?: string,
+  cachedClip?: Clip
 ): Promise<Img2ImgRenderStatusResponse> => {
   const desktop = typeof window !== "undefined" ? window.mago : undefined;
   if (desktop) {
+    if (
+      cachedClip?.id === clipId &&
+      cachedClip.asset.data.cloudMirror === true &&
+      cachedClip.asset.data.status === "ingested" &&
+      cachedClip.data.status === "success" &&
+      cachedClip.asset.filepath.startsWith("mago-media://asset/")
+    ) {
+      return {
+        data: cachedClip.data as Img2ImgRenderStatusResponse["data"],
+        output_url: cachedClip.asset.filepath,
+        render_status: Img2ImgRenderStatus.SUCCESS
+      };
+    }
     const localQueueItem =
       (await desktop.imageRenders.listQueue()).find(
         (candidate) => candidate.clip_id === clipId
@@ -74,16 +90,22 @@ const completedStatuses = [
 
 export const useGetImg2ImgRenderStatus = ({
   clipId,
+  cachedClip,
   enabled = true
 }: {
   clipId?: string;
+  cachedClip?: Clip;
   enabled?: boolean;
 }) => {
   const projectId = useSelectedProjectId();
+  const isMissingOffline =
+    !isCloudAccountActive() &&
+    cachedClip?.asset.data.cloudMirror === true &&
+    cachedClip.asset.data.status !== "ingested";
   const queryResult = useQuery({
     queryKey: queryKeys.img2imgStatus.byClipId(clipId),
-    queryFn: () => getImg2ImgRenderStatus(clipId!, projectId),
-    enabled: enabled && !!clipId,
+    queryFn: () => getImg2ImgRenderStatus(clipId!, projectId, cachedClip),
+    enabled: enabled && !!clipId && !isMissingOffline,
     refetchInterval: (query) => {
       if (
         query.state.data?.render_status &&

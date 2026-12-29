@@ -62,7 +62,8 @@ export const postSheetGroupRender = async ({
             }
           : {}),
         dry_run: false
-      }
+      },
+      { shouldFailWhenOffline: true }
     );
     return SheetGenerateResultSchema.parse(response.data);
   }
@@ -78,31 +79,35 @@ export const postSheetGroupRender = async ({
     });
   const [width, height] = outputSize;
 
-  await backendApiClient.post(`/assets/img2img/render`, {
-    timeline_id: timelineId,
-    sheet_token: token,
-    ...(name ? { sheet_name: name } : {}),
-    ...(kind ? { sheet_kind: kind } : {}),
-    img_file_type: DEFAULT_SHEET_IMAGE_FILE_TYPE,
-    render_model: inputImageId
-      ? (referenceRenderModels[renderModel] ?? renderModel)
-      : renderModel,
-    render_mode: renderMode,
-    ...(inputImageId ? { source_asset: inputImageId, frame: 0 } : {}),
-    settings: {
-      prompt: inputImageId
-        ? buildSheetReferencePrompt({ prompt, referenceInstruction })
-        : prompt,
-      width,
-      height,
-      ...(inputImageId
-        ? {
-            input_image_id: inputImageId,
-            reference_images: additionalReferences
-          }
-        : {})
-    }
-  });
+  await backendApiClient.post(
+    `/assets/img2img/render`,
+    {
+      timeline_id: timelineId,
+      sheet_token: token,
+      ...(name ? { sheet_name: name } : {}),
+      ...(kind ? { sheet_kind: kind } : {}),
+      img_file_type: DEFAULT_SHEET_IMAGE_FILE_TYPE,
+      render_model: inputImageId
+        ? (referenceRenderModels[renderModel] ?? renderModel)
+        : renderModel,
+      render_mode: renderMode,
+      ...(inputImageId ? { source_asset: inputImageId, frame: 0 } : {}),
+      settings: {
+        prompt: inputImageId
+          ? buildSheetReferencePrompt({ prompt, referenceInstruction })
+          : prompt,
+        width,
+        height,
+        ...(inputImageId
+          ? {
+              input_image_id: inputImageId,
+              reference_images: additionalReferences
+            }
+          : {})
+      }
+    },
+    { shouldFailWhenOffline: true }
+  );
   if (referenceAssetIds !== undefined && isNewSheetGroup)
     await patchSheetGroup({
       timelineId,

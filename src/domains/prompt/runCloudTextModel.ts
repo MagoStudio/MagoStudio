@@ -72,7 +72,10 @@ export const runCloudTextModel = async (
     request.operation === "casting" ? "/script/casting" : "/chat/video-prompt";
   const { data: submitted, status } = await backendApiClient.post<
     Record<string, unknown>
-  >(`${path}?async=true`, request.body, config);
+  >(`${path}?async=true`, request.body, {
+    ...config,
+    shouldFailWhenOffline: true
+  });
   // The backend's insufficient-balance response is HTTP 200 with an error.
   if (
     status !== HTTP_ACCEPTED ||

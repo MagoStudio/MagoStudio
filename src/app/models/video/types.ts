@@ -226,6 +226,7 @@ interface ModeAvailability {
 }
 
 interface VideoModelCapabilities {
+  isRetired?: boolean;
   wireSourceRoles?: SourceImageType[];
   supportsReferenceAudioSources?: boolean;
   supportsFacemeshBlending?: boolean;

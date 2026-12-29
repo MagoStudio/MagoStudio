@@ -1,3 +1,4 @@
+import { isShortRunInProgress } from "@domains/shorts/utils/isShortRunInProgress";
 import { SheetGroup } from "@schemas/scriptProject";
 import { Short, ShortChatCard } from "@schemas/short";
 
@@ -5,6 +6,7 @@ export type ShortChatCardChangeState =
   | "shown"
   | "queued"
   | "drawing"
+  | "waitingForRun"
   | "updated"
   | "failed";
 
@@ -18,12 +20,6 @@ export type ShortChatCardView =
       afterFullSizeImageUrl: string | null;
       changeState: ShortChatCardChangeState;
       isKeptAsUploaded: boolean;
-    }
-  | {
-      kind: "scene";
-      sceneNumber: number | null;
-      posterUrl: string | null;
-      changeState: ShortChatCardChangeState;
     }
   | { kind: "story" }
   | { kind: "script" };
@@ -43,34 +39,16 @@ const resolveChangeStateFromCastMember = ({
   return isPictureNew ? "updated" : "shown";
 };
 
-const resolveChangeState = ({
-  card,
-  currentAssetId,
-  renderStatus
-}: {
-  card: ShortChatCard;
-  currentAssetId: string | null;
-  renderStatus: string | undefined;
-}): ShortChatCardChangeState => {
-  if (card.change === "show") return "shown";
-  if (card.queued && currentAssetId === (card.before_asset_id ?? null))
-    return "queued";
-  if (renderStatus === "failed") return "failed";
-  const isNewOneThere =
-    currentAssetId !== null &&
-    currentAssetId !== (card.before_asset_id ?? null);
-  if (isNewOneThere && renderStatus === "ready") return "updated";
-  return "drawing";
-};
-
 export const resolveShortChatCardView = ({
   card,
   short,
-  sheetGroups
+  sheetGroups,
+  isRunOfThisChangeStarting = false
 }: {
   card: ShortChatCard;
   short: Short | undefined;
   sheetGroups: SheetGroup[];
+  isRunOfThisChangeStarting?: boolean;
 }): ShortChatCardView | null => {
   if (card.type === "story") return { kind: "story" };
   if (card.type === "script") return { kind: "script" };
@@ -131,10 +109,22 @@ export const resolveShortChatCardView = ({
         }),
         isKeptAsUploaded
       };
+    const isPictureBeingDrawnNow =
+      isRunOfThisChangeStarting ||
+      short === undefined ||
+      isShortRunInProgress(short.pipeline);
+    const hasDrawingOfThisPictureFailed =
+      castMember.status === "failed" || short?.pipeline.status === "failed";
+    const isPictureStillTheOneFromBefore =
+      (castMember.asset_id ?? null) === (card.before_asset_id ?? null);
+    const changeStateBeforeNewVersionExists = (): ShortChatCardChangeState => {
+      if (card.queued) return "queued";
+      if (!isPictureStillTheOneFromBefore) return "drawing";
+      if (hasDrawingOfThisPictureFailed) return "failed";
+      return isPictureBeingDrawnNow ? "drawing" : "waitingForRun";
+    };
     const changeState: ShortChatCardChangeState = !imageMadeByThisChange
-      ? card.queued
-        ? "queued"
-        : "drawing"
+      ? changeStateBeforeNewVersionExists()
       : imageMadeByThisChange.status === "success" ||
           (local &&
             ["available", "finished"].includes(imageMadeByThisChange.status))
@@ -159,18 +149,5 @@ export const resolveShortChatCardView = ({
       isKeptAsUploaded
     };
   }
-  const scene = short?.scenes.find(
-    (shortScene) => shortScene.timeline_id === card.timeline_id
-  );
-  if (!scene) return null;
-  return {
-    kind: "scene",
-    sceneNumber: scene.number,
-    posterUrl: scene.poster_url,
-    changeState: resolveChangeState({
-      card,
-      currentAssetId: scene.asset_id ?? null,
-      renderStatus: scene.status
-    })
-  };
+  return null;
 };

@@ -13,6 +13,7 @@ import { ROUTES } from "@config/constants";
 import { useBalance } from "@domains/payment/useBalance";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { buildCutExportFileName } from "@domains/scriptProject/utils/buildCutExportFileName";
+import { pickVideoModelLabelKey } from "@domains/scriptProject/utils/pickVideoModelLabelKey";
 import { DEFAULT_SHORT_RENDER_SETTINGS } from "@domains/shorts/constants";
 import { startLocalStory } from "@domains/shorts/startLocalStory";
 import { useApproveShortRender } from "@domains/shorts/useApproveShortRender";
@@ -23,12 +24,16 @@ import { useSetShortImageJob } from "@domains/shorts/useSetShortImageJob";
 import { useShort } from "@domains/shorts/useShort";
 import { useShortChat } from "@domains/shorts/useShortChat";
 import { useShortPromptDefaults } from "@domains/shorts/useShortPromptDefaults";
+import { useShortSoundtrack } from "@domains/shorts/useShortSoundtrack";
 import { useUpscaleShortVideo } from "@domains/shorts/useUpscaleShortVideo";
+import { isShortRunInProgress } from "@domains/shorts/utils/isShortRunInProgress";
 import { listChangedShortPrompts } from "@domains/shorts/utils/listChangedShortPrompts";
 import { listKnownReportedShortRenderSettings } from "@domains/shorts/utils/listKnownReportedShortRenderSettings";
 import { listShortRenderSettingsToSend } from "@domains/shorts/utils/listShortRenderSettingsToSend";
 import { buildNewShortIdeaFromPreviousChat } from "@domains/socialMediaCreator/utils/buildNewShortIdeaFromPreviousChat";
 import { buildShortImageJobChange } from "@domains/socialMediaCreator/utils/buildShortImageJobChange";
+import { countShortChangesSentAfterFirstVideo } from "@domains/socialMediaCreator/utils/countShortChangesSentAfterFirstVideo";
+import { didLatestShortChangeAskForNewAssets } from "@domains/socialMediaCreator/utils/didLatestShortChangeAskForNewAssets";
 import { hasShortRunFailedOnScriptRecast } from "@domains/socialMediaCreator/utils/hasShortRunFailedOnScriptRecast";
 import { hasShortRunPausedForInsufficientCredits } from "@domains/socialMediaCreator/utils/hasShortRunPausedForInsufficientCredits";
 import { isShortCastMemberPictureBeingDrawn } from "@domains/socialMediaCreator/utils/isShortCastMemberPictureBeingDrawn";
@@ -66,9 +71,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocalStorage } from "usehooks-ts";
 
+import { useIdeaKeptUntilShortLoads } from "./hooks/useIdeaKeptUntilShortLoads";
+import { useSocialMediaCreatorChatWarning } from "./hooks/useSocialMediaCreatorChatWarning";
+import { useSocialMediaCreatorTrendFriendsQuestion } from "./hooks/useSocialMediaCreatorTrendFriendsQuestion";
 import { useCreateStoryProject } from "./useCreateStoryProject";
 import { useIsAgentAnsweringUserMessage } from "./useIsAgentAnsweringUserMessage";
 import { useIsShortVideoBeingMade } from "./useIsShortVideoBeingMade";
+import { useSceneNumbersApprovedForVideo } from "./useSceneNumbersApprovedForVideo";
 import { useShortCastSheetGroups } from "./useShortCastSheetGroups";
 import { useShortChangeQuestions } from "./useShortChangeQuestions";
 import { useShortGateAnswers } from "./useShortGateAnswers";
@@ -199,6 +208,9 @@ export const useSocialMediaCreatorShortChat = () => {
     useContinueShort(shortId ?? "");
   const { gateAnswers, recordGateAnswer } = useShortGateAnswers(shortId);
   const { mutate: setShortImageJob } = useSetShortImageJob(shortId ?? "");
+  const shortSoundtrack = useShortSoundtrack({
+    projectId: short && !local ? short.project_id : null
+  });
   const [shortMode, setShortMode] = useLocalStorage<ShortMode>(
     SHORT_MODE_STORAGE_KEY,
     "manual"
@@ -225,8 +237,16 @@ export const useSocialMediaCreatorShortChat = () => {
     promptOverridesOfIdeaThatFailedToStart,
     setPromptOverridesOfIdeaThatFailedToStart
   ] = useState<ShortPromptOverrides>({});
-  const [ideaBeingCreated, setIdeaBeingCreated] =
-    useState<SocialMediaCreatorFirstIdea | null>(null);
+  const {
+    ideaBeingCreated,
+    startCreatingIdea,
+    keepIdeaUntilShortLoads,
+    stopCreatingIdea
+  } = useIdeaKeptUntilShortLoads({
+    shortId,
+    hasShortLoaded: short !== undefined,
+    hasShortFailedToLoad: hasLatestShortCheckFailed
+  });
   const [ideaThatFailedToStart, setIdeaThatFailedToStart] =
     useState<SocialMediaCreatorFirstIdea | null>(null);
   const [videoUrlBeingDownloaded, setVideoUrlBeingDownloaded] = useState<
@@ -237,7 +257,20 @@ export const useSocialMediaCreatorShortChat = () => {
     useState<ShortChatMessageBeingSent | null>(null);
   const { changeQuestionMessageCounts, recordChangeQuestion } =
     useShortChangeQuestions(shortId);
-  const imageAttachments = useSocialMediaCreatorChatImageAttachments();
+  const { chatWarningMessage, showChatWarning, closeChatWarning } =
+    useSocialMediaCreatorChatWarning();
+  const imageAttachments = useSocialMediaCreatorChatImageAttachments({
+    onImageLimitWarning: showChatWarning
+  });
+  const removeAttachedImageAndCloseWarning = (imageId: string) => {
+    imageAttachments.removeAttachedImage(imageId);
+    closeChatWarning();
+  };
+  const removeAllAttachedImagesAndCloseWarning = () => {
+    imageAttachments.removeAllAttachedImages();
+    closeChatWarning();
+  };
+  const trendFriendsQuestion = useSocialMediaCreatorTrendFriendsQuestion();
   const sceneRenderCredits = short?.approval?.estimated_credits ?? null;
   const { data: balance } = useBalance();
   const userHasZeroCredits = balance?.amount === 0;
@@ -268,13 +301,14 @@ export const useSocialMediaCreatorShortChat = () => {
     isShortContinuing ||
     isChatMessageBeingSent;
 
+  const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
   const isShortRenderSettingsIconShown =
     (local || isTeamMember) && !hasShortStarted && !isShortBeingCreated;
   const {
     data: shortPromptDefaults,
     isError: haveShortPromptDefaultsFailedToLoad
   } = useShortPromptDefaults({
-    isShortRenderSettingsIconShown,
+    enabled: isShortRenderSettingsIconShown && (local || isSettingsPanelOpen),
     local
   });
   const changedShortPrompts = shortPromptDefaults
@@ -293,7 +327,7 @@ export const useSocialMediaCreatorShortChat = () => {
       return;
     }
     setIdeaThatFailedToStart(null);
-    setIdeaBeingCreated(firstIdea);
+    startCreatingIdea(firstIdea);
     try {
       const localImageModel = imageAccess.model;
       const start = async (localProjectId?: string) => {
@@ -312,7 +346,12 @@ export const useSocialMediaCreatorShortChat = () => {
             : renderSettingsToSend,
           changedPromptOverrides: local
             ? { ...shortPromptDefaults, ...shortPromptOverrides }
-            : shortPromptOverrides
+            : shortPromptOverrides,
+          analytics: {
+            idea_source: firstIdea.ideaSource,
+            trend_title: firstIdea.trendTitle,
+            length_seconds: firstIdea.lengthSeconds
+          }
         });
         return createdShort.project_id;
       };
@@ -327,14 +366,24 @@ export const useSocialMediaCreatorShortChat = () => {
               start
             )
           : await start();
+      keepIdeaUntilShortLoads(projectId);
       replace(buildSocialMediaCreatorProjectHref(projectId, local));
+      if (!local)
+        trackingUtils.storiesActions.ideaSent({
+          project_id: projectId,
+          is_guest: false,
+          idea_source: firstIdea.ideaSource,
+          trend_title: firstIdea.trendTitle,
+          length_seconds: firstIdea.lengthSeconds,
+          mode: shortMode,
+          attached_image_count: firstIdea.images.length
+        });
     } catch (error) {
       console.error("The short could not start:", error);
+      stopCreatingIdea();
       setIdeaThatFailedToStart(firstIdea);
       setRenderSettingsOfIdeaThatFailedToStart(renderSettingsToSend);
       setPromptOverridesOfIdeaThatFailedToStart(shortPromptOverrides);
-    } finally {
-      setIdeaBeingCreated(null);
     }
   };
 
@@ -364,6 +413,17 @@ export const useSocialMediaCreatorShortChat = () => {
   }));
   const shortStoryArcEntries = listShortStoryArcEntries(short);
   const shortExports = listShortExports(short);
+  const isShortVideoBeingRendered = useIsShortVideoBeingMade({
+    shortId,
+    isSceneRenderApproving,
+    shortPipeline: short?.pipeline,
+    shortScenes: short?.scenes ?? []
+  });
+  const { sceneNumbersApprovedForVideo, rememberSceneNumbersApprovedForVideo } =
+    useSceneNumbersApprovedForVideo({
+      shortId,
+      isShortVideoBeingMade: isShortVideoBeingRendered
+    });
   const savedChatTurns: ShortChatTurn[] = [
     ...(firstIdeaText
       ? [
@@ -419,16 +479,19 @@ export const useSocialMediaCreatorShortChat = () => {
     sheetGroups: shortCastSheetGroups,
     chatMessages: displayedShortChatMessages,
     afterIdeaDisplayedMessageCount: GREETING_MESSAGE_COUNT + 1,
-    displayedMessageCountAtChatEnd: GREETING_MESSAGE_COUNT + chatTurns.length
+    displayedMessageCountAtChatEnd: GREETING_MESSAGE_COUNT + chatTurns.length,
+    isShortRunInProgress: isShortRunInProgress(short?.pipeline)
   });
 
   const sendChatMessage = async ({
     messageText,
     images = [],
+    onMessageSent,
     restoreUnsentMessage
   }: {
     messageText: string;
     images?: AttachedChatImage[];
+    onMessageSent?: () => void;
     restoreUnsentMessage?: () => void;
   }) => {
     if (!shortId || isWaitingForReply) return;
@@ -444,7 +507,10 @@ export const useSocialMediaCreatorShortChat = () => {
       });
       const wasRefusedWhileReplyInFlight = postedMessage === null;
       if (wasRefusedWhileReplyInFlight) restoreUnsentMessage?.();
-      else await refetchShortChat();
+      else {
+        onMessageSent?.();
+        await refetchShortChat();
+      }
     } catch (error) {
       console.error("The chat message could not be sent:", error);
       restoreUnsentMessage?.();
@@ -453,11 +519,54 @@ export const useSocialMediaCreatorShortChat = () => {
     }
   };
 
+  const tryAgainMessageText = t("social_media_creator.shorts.tryAgainMessage");
+  const hasShortAnyVideo = shortExports.length > 0;
+  const trackChangeSent = () => {
+    if (local) return;
+    trackingUtils.storiesActions.changeSent({
+      project_id: shortId,
+      is_guest: false,
+      change_number:
+        countShortChangesSentAfterFirstVideo({
+          shortChatMessages: shortChatMessagesWithChangeSizeChecks ?? [],
+          shortExports,
+          tryAgainMessageText
+        }) + 1
+    });
+  };
+
+  const { trendAwaitingFriends } = trendFriendsQuestion;
+  const isFriendsAnswerIncomplete =
+    trendAwaitingFriends !== null &&
+    (!trendFriendsQuestion.doBothFriendsHavePicture || !draft.trim());
+  const sendTrendWithFriends = (trend: {
+    trendTitle: string;
+    trendPrompt: string;
+  }) => {
+    if (isFriendsAnswerIncomplete) return;
+    closeChatWarning();
+    const whoIsWho = t("social_media_creator.trends.friendsQuestion.whoIsWho", {
+      names: draft.trim()
+    });
+    firstIdeaQuestions.sendTrendAsFirstIdea({
+      trendTitle: trend.trendTitle,
+      trendPrompt: `${trend.trendPrompt}\n\n${whoIsWho}`,
+      images: trendFriendsQuestion.friendsPicturesInOrder
+    });
+    trendFriendsQuestion.closeFriendsQuestionAfterSending();
+    setDraft("");
+  };
+
   const sendDraft = () => {
     if (isImageStepBlocked || switchingImages) return;
+    if (trendAwaitingFriends) {
+      sendTrendWithFriends(trendAwaitingFriends);
+      return;
+    }
     const isTypingOwnGenre =
       firstIdeaQuestions.isAwaitingGenre && draft.trim().length > 0;
     if (isTypingOwnGenre) {
+      closeChatWarning();
       firstIdeaQuestions.chooseGenreForIdea(draft.trim());
       setDraft("");
       return;
@@ -465,6 +574,9 @@ export const useSocialMediaCreatorShortChat = () => {
     const typedDraft = draft;
     const imagesAttachedToDraft = imageAttachments.attachedImages;
     if (!typedDraft.trim() && imagesAttachedToDraft.length === 0) return;
+    closeChatWarning();
+    const isDraftAChangeToTheVideo =
+      hasShortAnyVideo && turnAwaitingAnswer === null;
     if (hasShortStarted) {
       void sendChatMessage({
         messageText:
@@ -473,6 +585,7 @@ export const useSocialMediaCreatorShortChat = () => {
             count: imagesAttachedToDraft.length
           }),
         images: imagesAttachedToDraft,
+        onMessageSent: isDraftAChangeToTheVideo ? trackChangeSent : undefined,
         restoreUnsentMessage: () => {
           setDraft(typedDraft);
           imageAttachments.restoreAttachedImages(imagesAttachedToDraft);
@@ -492,25 +605,78 @@ export const useSocialMediaCreatorShortChat = () => {
     setDraft("");
   };
 
-  const answerAgentQuestion = (answer: string) =>
+  const answerAgentQuestion = (answer: string) => {
+    closeChatWarning();
     void sendChatMessage({ messageText: answer });
+  };
 
-  const startWithTrendAsIdea = (trend: {
+  const startWithTrendAsIdea = ({
+    isTrendAboutFriends,
+    ...trend
+  }: {
     trendTitle: string;
     trendPrompt: string;
+    isTrendAboutFriends: boolean;
   }) => {
     if (hasShortStarted) return;
+    if (isTrendAboutFriends) {
+      closeChatWarning();
+      setDraft("");
+      imageAttachments.clearAttachedImages();
+      trendFriendsQuestion.askWhoTheFriendsAre(trend);
+      return;
+    }
     if (isImageStepBlocked) {
       setDraft(trend.trendPrompt);
       return;
     }
+    closeChatWarning();
     firstIdeaQuestions.sendTrendAsFirstIdea(trend);
   };
 
-  const downloadVideoTry = async (videoUrl: string) => {
+  const chooseAnotherTrend = () => {
+    trendFriendsQuestion.closeFriendsQuestion();
+    setDraft("");
+  };
+
+  const generateVideo = ({
+    credits,
+    sceneNumbersApprovedForVideo: sceneNumbersToRemember = [],
+    onSuccess
+  }: {
+    credits: number | null;
+    sceneNumbersApprovedForVideo?: number[];
+    onSuccess?: () => void;
+  }) => {
+    if (!local)
+      trackingUtils.storiesActions.generateClick({
+        project_id: shortId,
+        is_guest: false,
+        credits,
+        scene_count: short?.approval?.scenes.length ?? null,
+        is_first_video: !hasShortAnyVideo
+      });
+    approveSceneRender(undefined, {
+      onSuccess: () => {
+        rememberSceneNumbersApprovedForVideo(sceneNumbersToRemember);
+        onSuccess?.();
+      }
+    });
+  };
+
+  const downloadVideoTry = async ({
+    assetId,
+    videoUrl
+  }: {
+    assetId: string;
+    videoUrl: string;
+  }) => {
     setVideoUrlBeingDownloaded(videoUrl);
     try {
       await saveShortVideo({
+        shortId,
+        isShortLocal: local,
+        assetId,
         videoUrl,
         filename: buildCutExportFileName(short?.name, "mp4")
       });
@@ -538,18 +704,13 @@ export const useSocialMediaCreatorShortChat = () => {
           );
         return;
       }
-      void sendChatMessage({
-        messageText: t("social_media_creator.shorts.tryAgainMessage")
-      });
+      void sendChatMessage({ messageText: tryAgainMessageText });
     }
   };
 
   const stepPromptKind = resolveShortStepPrompt(short);
   const startNewProjectForRefusedChange = (changeRequest: string) => {
     if (!short) return;
-    const tryAgainMessageText = t(
-      "social_media_creator.shorts.tryAgainMessage"
-    );
     const earlierChangeRequests = savedChatTurns
       .slice(1)
       .filter(
@@ -577,7 +738,13 @@ export const useSocialMediaCreatorShortChat = () => {
       draft: { messageText, renderSettings, promptOverrides },
       restart: () =>
         void createShortFromIdea(
-          { messageText, images: [] },
+          {
+            messageText,
+            images: [],
+            ideaSource: "refused_change",
+            trendTitle: null,
+            lengthSeconds: short.target_duration_s
+          },
           renderSettings,
           promptOverrides
         )
@@ -626,7 +793,11 @@ export const useSocialMediaCreatorShortChat = () => {
           isActionDisabled: isGenerateLockedForCredits,
           isActionPending: isSceneRenderApproving,
           credits: sceneRenderCredits,
-          onPress: () => approveSceneRender()
+          onPress: () =>
+            generateVideo({
+              credits: sceneRenderCredits,
+              sceneNumbersApprovedForVideo: short?.approval?.scenes ?? []
+            })
         },
         ...(isGenerateLockedForCredits ? [addCreditsAction] : [])
       ]
@@ -709,7 +880,10 @@ export const useSocialMediaCreatorShortChat = () => {
                 })
             };
             if (nextStep.gate === "assets")
-              approveSceneRender(undefined, keepGoAheadInChat);
+              generateVideo({
+                credits: nextStep.estimated_credits,
+                ...keepGoAheadInChat
+              });
             else continueShort(nextStep.gate, keepGoAheadInChat);
           }
         }
@@ -765,19 +939,18 @@ export const useSocialMediaCreatorShortChat = () => {
     changeImageJob
   });
 
-  const isShortVideoBeingRendered = useIsShortVideoBeingMade({
-    shortId,
-    isSceneRenderApproving,
-    shortPipeline: short?.pipeline,
-    shortScenes: short?.scenes ?? []
-  });
   const agentActivity = resolveShortAgentActivity({
     isShortBeingCreated,
     isStoryWrittenFirst:
       ideaBeingCreated !== null &&
       !isShortScriptSource(ideaBeingCreated.messageText),
     isChatReplyPending: isChatReplyPending || isChatMessageBeingSent,
-    isShortVideoBeingMade: isShortVideoBeingRendered,
+    isShortVideoBeingRendered,
+    shortMode: short?.mode,
+    areNewAssetsAskedFor: didLatestShortChangeAskForNewAssets({
+      chatMessages: displayedShortChatMessages,
+      castMembers: short?.cast ?? []
+    }),
     shortPipeline: short?.pipeline
   });
 
@@ -827,6 +1000,8 @@ export const useSocialMediaCreatorShortChat = () => {
     },
     hasShortStarted,
     isShortRenderSettingsIconShown,
+    isSettingsPanelOpen,
+    setIsSettingsPanelOpen,
     isShortLengthDropdownShown: !hasShortStarted && !isShortBeingCreated,
     chosenShortRenderSettings,
     setChosenShortRenderSettings,
@@ -838,11 +1013,30 @@ export const useSocialMediaCreatorShortChat = () => {
     draft,
     setDraft,
     sendDraft,
+    chatWarningMessage,
+    showChatWarning,
+    closeChatWarning,
     startWithTrendAsIdea,
+    chooseAnotherTrend,
     firstIdeaQuestions,
-    attachedImages: imageAttachments.attachedImages,
-    attachImages: imageAttachments.attachImages,
-    removeAttachedImage: imageAttachments.removeAttachedImage,
+    trendFriendsQuestion,
+    isFriendsAnswerIncomplete,
+    attachedImages: trendAwaitingFriends
+      ? trendFriendsQuestion.friendsPicturesInOrder
+      : imageAttachments.attachedImages,
+    hasReachedAttachedImageLimit: trendAwaitingFriends
+      ? trendFriendsQuestion.doBothFriendsHavePicture
+      : imageAttachments.hasReachedAttachedImageLimit,
+    warnThatImageLimitIsReached: trendAwaitingFriends
+      ? undefined
+      : imageAttachments.warnThatImageLimitIsReached,
+    attachImages: trendAwaitingFriends
+      ? trendFriendsQuestion.addPicturesOfFriendsWithoutPicture
+      : imageAttachments.attachImages,
+    removeAttachedImage: trendAwaitingFriends
+      ? trendFriendsQuestion.removeFriendPicture
+      : removeAttachedImageAndCloseWarning,
+    removeAllAttachedImages: removeAllAttachedImagesAndCloseWarning,
     isWaitingForReply,
     isAgentAnsweringUserMessage,
     turnAwaitingAnswer,
@@ -855,9 +1049,11 @@ export const useSocialMediaCreatorShortChat = () => {
     shortId,
     hasShortLoaded: short !== undefined,
     finalVideo: short?.final ?? null,
+    videoModelLabelKey: pickVideoModelLabelKey(short?.engine_id ?? null),
     videoUpscale: short?.upscale ?? null,
     upscaleVideo: () => upscaleVideo(),
     isVideoUpscaleStarting,
+    shortSoundtrack,
     shortStoryArcEntries,
     shortStories: listShortStories(short),
     isManualShort: short?.mode === "manual",
@@ -875,11 +1071,16 @@ export const useSocialMediaCreatorShortChat = () => {
     chooseShortMode: setShortMode,
     shortExports,
     chatMessagesInOrder,
+    shortChatMessages: shortChatMessages ?? [],
+    sceneNumbersApprovedForVideo,
     videoDownloadFileName: buildCutExportFileName(short?.name, "mp4"),
     refreshFinishedVideoLink: () => void refetchShort(),
     videoUrlBeingDownloaded,
-    downloadVideoTry: (videoUrl: string) =>
-      void downloadVideoTry(videoUrl).catch((error: unknown) =>
+    downloadVideoTry: (videoToDownload: {
+      assetId: string;
+      videoUrl: string;
+    }) =>
+      void downloadVideoTry(videoToDownload).catch((error: unknown) =>
         console.error("The video could not download:", error)
       ),
     askForChange: () =>

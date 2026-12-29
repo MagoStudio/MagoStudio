@@ -1,3 +1,7 @@
+import {
+  MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_INPUT,
+  MINIMAX_H3_ENCODER_BRIDGE_NODE
+} from "../../shared/minimaxH3EncoderBridge";
 import type { ComfyGraph } from "../comfy/comfyGraph";
 
 import { prepareModelGraph } from "./modelRuntimeHooks";
@@ -36,15 +40,24 @@ export const prepareModelRequirements = async (
   const replacements = new Map(
     requirements.files.map((file, index) => [file.node, files[index].node])
   );
+  const encoderBridgeAdapterFiles = Object.values(prepared)
+    .filter((node) => node.class_type === MINIMAX_H3_ENCODER_BRIDGE_NODE)
+    .map((node) => ({
+      node: node.class_type,
+      input: MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_INPUT,
+      filename: String(node.inputs[MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_INPUT])
+    }));
   return {
     files,
+    encoderBridgeAdapterFiles,
     nodes: [
-      ...new Set(
-        requirements.nodes.map(
+      ...new Set([
+        ...requirements.nodes.map(
           (node, index) =>
             replacements.get(node) ?? prepared[`node-${index}`].class_type
-        )
-      )
+        ),
+        ...encoderBridgeAdapterFiles.map((file) => file.node)
+      ])
     ]
   };
 };

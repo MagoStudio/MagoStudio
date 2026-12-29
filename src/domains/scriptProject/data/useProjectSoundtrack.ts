@@ -9,11 +9,12 @@ import { resolveSoundtrackPollIntervalMs } from "../utils/resolveSoundtrackPollI
 
 type Options = {
   onSoundtrackVersionsFailed: (failedVersions: SoundtrackVersion[]) => void;
+  onSoundtrackVersionsReady?: () => void;
 };
 
 export const useProjectSoundtrack = (
   projectId: string | null | undefined,
-  { onSoundtrackVersionsFailed }: Options
+  { onSoundtrackVersionsFailed, onSoundtrackVersionsReady }: Options
 ) => {
   const queryClient = useQueryClient();
   const soundtrackQueryKey = queryKeys.projectSoundtrack.byProjectId(projectId);
@@ -29,6 +30,17 @@ export const useProjectSoundtrack = (
         nextSoundtrackVersions: nextSoundtrack.versions
       });
       if (failedVersions.length > 0) onSoundtrackVersionsFailed(failedVersions);
+      const pendingAssetIdsBefore = new Set(
+        (previousSoundtrack?.versions ?? [])
+          .filter((version) => version.status === "pending")
+          .map((version) => version.asset_id)
+      );
+      const hasPendingVersionBecomeReady = nextSoundtrack.versions.some(
+        (version) =>
+          version.status === "ready" &&
+          pendingAssetIdsBefore.has(version.asset_id)
+      );
+      if (hasPendingVersionBecomeReady) onSoundtrackVersionsReady?.();
       return nextSoundtrack;
     },
     enabled: !!projectId,

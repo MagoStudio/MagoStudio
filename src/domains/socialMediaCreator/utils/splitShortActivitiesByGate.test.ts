@@ -34,18 +34,14 @@ describe("splitShortActivitiesByGate", () => {
         "writingScript",
         "castingScript",
         "creatingAssets",
-        "connectingAssetsToScenes",
+        "preparingScenes",
         "generatingVideo",
         "combiningScenes"
       ])
     ).toEqual({
       storyActivities: ["writingStory"],
       scriptActivities: ["writingScript"],
-      pictureActivities: [
-        "castingScript",
-        "creatingAssets",
-        "connectingAssetsToScenes"
-      ],
+      pictureActivities: ["castingScript", "creatingAssets", "preparingScenes"],
       videoActivities: ["generatingVideo", "combiningScenes"]
     });
   });

@@ -41,19 +41,25 @@ describe("createPlan (desktop)", () => {
       "first-frame-1",
       "project-1"
     );
-    expect(post).toHaveBeenCalledWith("/agent/plans", {
-      project_id: "project-1",
-      timeline_ids: ["shot-1", "shot-2"],
-      img2img_settings: {
-        mask_image_id: "cloud-mask-1",
-        reference_images: ["cloud-reference-1"]
-      },
-      shot_overrides: {
-        "shot-1": {
-          images: [{ asset_id: "cloud-first-frame-1", type: "reference_frame" }]
+    expect(post).toHaveBeenCalledWith(
+      "/agent/plans",
+      {
+        project_id: "project-1",
+        timeline_ids: ["shot-1", "shot-2"],
+        img2img_settings: {
+          mask_image_id: "cloud-mask-1",
+          reference_images: ["cloud-reference-1"]
         },
-        "shot-2": {}
-      }
-    });
+        shot_overrides: {
+          "shot-1": {
+            images: [
+              { asset_id: "cloud-first-frame-1", type: "reference_frame" }
+            ]
+          },
+          "shot-2": {}
+        }
+      },
+      { shouldFailWhenOffline: true }
+    );
   });
 });

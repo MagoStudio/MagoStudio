@@ -87,7 +87,12 @@ export const LOCAL_MODEL_LICENSES: LocalModelLicense[] = [
     "Qwen Image 2512 Lightning",
     "lightx2v/Qwen-Image-2512-Lightning"
   ),
-  apacheLicensedModel("Qwen3.8 27B", "unsloth/Qwen3.8-27B-GGUF"),
+  apacheLicensedModel("Qwen3.8 27B GGUF", "unsloth/Qwen3.8-27B-GGUF"),
+  apacheLicensedModel("Qwen3.8 27B", "Comfy-Org/Qwen3.8-27B"),
+  apacheLicensedModel(
+    "Qwen3.8 27B adapter for MiniMax H3",
+    "Alissonerdx/TE-PK-Minimax-H3"
+  ),
   apacheLicensedModel("Flux 2 Klein 4B", "unsloth/FLUX.2-klein-4B-GGUF"),
   apacheLicensedModel(
     "Flux 2 Klein 4B text encoder and Flux 2 VAE",

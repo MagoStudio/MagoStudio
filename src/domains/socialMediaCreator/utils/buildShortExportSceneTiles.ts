@@ -1,12 +1,10 @@
+import { isCutShotVersionAwaitingDub } from "@domains/scriptProject/utils/isCutShotVersionAwaitingDub";
+import { resolveCutShotVersionVideo } from "@domains/scriptProject/utils/resolveCutShotVersionVideo";
 import { CutShot } from "@schemas/scriptProject";
 import { ShortScene } from "@schemas/short";
 
 import { ShortSceneTile } from "./buildShortSceneTiles";
-
-const parseTimestampMs = (timestamp: string | null | undefined) => {
-  const timestampMs = Date.parse(timestamp ?? "");
-  return Number.isNaN(timestampMs) ? null : timestampMs;
-};
+import { parseTimestampMs } from "./parseTimestampMs";
 
 export const buildShortExportSceneTiles = ({
   exportCreatedAt,
@@ -22,24 +20,30 @@ export const buildShortExportSceneTiles = ({
   return shortScenes
     .toSorted((first, second) => first.number - second.number)
     .flatMap((scene) => {
-      const takeUsedByExport = cutShots
-        .find((cutShot) => cutShot.timeline_id === scene.timeline_id)
-        ?.versions.findLast((version) => {
-          const versionCreatedAtMs = parseTimestampMs(version.created_at);
-          return (
-            version.ready &&
-            versionCreatedAtMs !== null &&
-            versionCreatedAtMs <= exportCreatedAtMs
-          );
-        });
+      const cutShot = cutShots.find(
+        (shot) => shot.timeline_id === scene.timeline_id
+      );
+      if (!cutShot) return [];
+      const takeUsedByExport = cutShot.versions.findLast((version) => {
+        const versionCreatedAtMs = parseTimestampMs(version.created_at);
+        return (
+          version.ready &&
+          !isCutShotVersionAwaitingDub(version) &&
+          versionCreatedAtMs !== null &&
+          versionCreatedAtMs <= exportCreatedAtMs
+        );
+      });
       if (!takeUsedByExport) return [];
+      const { videoUrl, posterUrl } = resolveCutShotVersionVideo(
+        cutShot,
+        takeUsedByExport
+      );
       return [
         {
           sceneNumber: scene.number,
           sceneRenderStatus: "ready",
-          sceneVideoUrl:
-            takeUsedByExport.mixed_url ?? takeUsedByExport.url ?? null,
-          posterUrl: takeUsedByExport.poster_url ?? null,
+          sceneVideoUrl: videoUrl,
+          posterUrl,
           renderProgressPercent: null
         }
       ];

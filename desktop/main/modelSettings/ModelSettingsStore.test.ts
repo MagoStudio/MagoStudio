@@ -131,14 +131,14 @@ describe("ModelSettingsStore", () => {
       store.update("http://a:8188", (old) => ({
         ...old,
         settings: {
-          models: { text: defaultModelPreferences("qwen38-27b-q3") },
+          models: { text: defaultModelPreferences("q5") },
           memoryPolicy: "auto"
         }
       })),
       store.update("http://b:8188", (old) => ({
         ...old,
         settings: {
-          models: { text: defaultModelPreferences("qwen38-27b-q5") },
+          models: { text: defaultModelPreferences("q8") },
           memoryPolicy: "low-vram"
         }
       })),
@@ -149,7 +149,7 @@ describe("ModelSettingsStore", () => {
     ]);
     expect(
       (await store.endpoint("http://a:8188")).settings?.models.text?.variant
-    ).toBe("qwen38-27b-q3");
+    ).toBe("q5");
     expect(
       (await store.endpoint("http://a:8188")).problems?.text.message
     ).toContain("allocation");

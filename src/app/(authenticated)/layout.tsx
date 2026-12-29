@@ -4,6 +4,7 @@ import { i18n } from "@config/i18n";
 import { getQueryClient } from "@config/queryClient";
 import { usePreventCloseWhileUploading } from "@domains/bulkUpload/hooks/usePreventCloseWhileUploading";
 import { useCloudRenderWatcher } from "@domains/cloud/useCloudRenderWatcher";
+import { useVideoTimingUpdates } from "@domains/project/useVideoTimingUpdates";
 import { executeCloudSheetPlan } from "@domains/scriptProject/cloudSheetRender.local";
 /* oxlint-disable custom-react/no-use-effect -- legitimate useEffect for external sync */
 import { useUser } from "@platform/identity";
@@ -40,6 +41,7 @@ export default function AuthenticatedLayout({
   const queryClient = getQueryClient();
   usePreventCloseWhileUploading();
   useCloudRenderWatcher();
+  useVideoTimingUpdates(queryClient);
   useEffect(
     () =>
       window.mago?.scriptProjects?.onStoryCloudSheets?.((planId) => {

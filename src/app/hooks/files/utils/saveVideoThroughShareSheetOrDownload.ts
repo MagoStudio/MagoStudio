@@ -22,18 +22,14 @@ export const saveVideoThroughShareSheetOrDownload = async ({
   videoUrl: string;
   filename: string;
   fetchVideoBlob?: (videoUrl: string) => Promise<Blob | null>;
-}): Promise<void> => {
+}): Promise<{ wasVideoSaved: boolean }> => {
   const isDeviceControlledByTouch =
     window.matchMedia("(pointer: coarse)").matches;
-  if (!isDeviceControlledByTouch) {
-    await downloadFile(videoUrl, filename);
-    return;
-  }
-
-  const videoBlob = await fetchVideoBlob(videoUrl);
+  const videoBlob = isDeviceControlledByTouch
+    ? await fetchVideoBlob(videoUrl)
+    : null;
   if (!videoBlob) {
-    await downloadFile(videoUrl, filename);
-    return;
+    return { wasVideoSaved: await downloadFile(videoUrl, filename) };
   }
 
   const videoFile = new File([videoBlob], filename, {
@@ -43,7 +39,7 @@ export const saveVideoThroughShareSheetOrDownload = async ({
     navigator.canShare?.({ files: [videoFile] }) ?? false;
   if (!canBrowserShareVideoFile) {
     triggerBlobDownload(videoBlob, filename);
-    return;
+    return { wasVideoSaved: true };
   }
 
   try {
@@ -51,7 +47,8 @@ export const saveVideoThroughShareSheetOrDownload = async ({
   } catch (err) {
     const wasShareSheetClosedByUser =
       err instanceof DOMException && err.name === "AbortError";
-    if (wasShareSheetClosedByUser) return;
+    if (wasShareSheetClosedByUser) return { wasVideoSaved: false };
     triggerBlobDownload(videoBlob, filename);
   }
+  return { wasVideoSaved: true };
 };

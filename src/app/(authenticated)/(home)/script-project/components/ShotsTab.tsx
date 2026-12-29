@@ -1,3 +1,4 @@
+import { CloudRenderLockTooltip } from "@app/components/CloudRenderLock/CloudRenderLockTooltip";
 import { LaunchComfyOrSetupMagoStudioButton } from "@app/components/ComfyLaunchDialog/LaunchComfyOrSetupMagoStudioButton";
 import { useConfirmLocalShotsSetupBeforeRender } from "@app/components/LocalSetupWizard/hooks/useConfirmLocalShotsSetupBeforeRender";
 import { useLocalH3StepLoraInstallState } from "@app/components/LocalSetupWizard/hooks/useLocalH3StepLoraInstallState";
@@ -9,6 +10,7 @@ import { Checkbox } from "@components/Checkbox";
 import { MainButton } from "@components/MainButton";
 import { Text } from "@components/Text";
 import { useBulkRendersRunDetailsForRuns } from "@domains/bulkRendersRun/useBulkRendersRunDetailsForRuns";
+import { useCloudRenderLockReason } from "@domains/cloud/useCloudRenderLockReason";
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
 import { useDoesSubscriptionAllowUnsafe } from "@domains/payment/useDoesSubscriptionAllowUnsafe";
 import { useOpenFreePreviewPaywall } from "@domains/payment/useOpenFreePreviewPaywall";
@@ -17,6 +19,7 @@ import { useProject } from "@domains/project/useProject";
 import {
   getShotDurationBounds,
   HAPPY_WAN_SHOT_RENDER_ENGINE,
+  IS_FREE_SCENE_PREVIEW_OFFERED,
   SCENE_PREVIEW_SHOT_RENDER_ENGINE
 } from "@domains/scriptProject/constants";
 import {
@@ -650,7 +653,9 @@ export const ShotsTab: React.FC<Props> = ({
     );
   const staleShotCount = staleShotTimelineIds.size;
   const isScenePreviewDryRunWanted =
-    project?.origin === "cloud" && staleShotCount > 0;
+    IS_FREE_SCENE_PREVIEW_OFFERED &&
+    project?.origin === "cloud" &&
+    staleShotCount > 0;
   const { data: scenePreviewDryRun, isPending: isScenePreviewDryRunPending } =
     useProjectShotsDryRun(
       projectId,
@@ -898,39 +903,52 @@ export const ShotsTab: React.FC<Props> = ({
     renderInProgressShotCount > 0 ||
     isGeneratingShots ||
     isSavingShotsTabProjectSettings;
+  const shotsCloudRenderLockReason = useCloudRenderLockReason({
+    isRenderedInMagoCloud: !!project && !isLocalProject
+  });
+  const storyboardsCloudRenderLockReason = useCloudRenderLockReason({
+    isRenderedInMagoCloud: !!project && !isStoryboardRenderedLocally
+  });
   const generateShotsButton = (
     <>
-      <GenerateRunButton
-        label={t("script_project.generate_shots_button.label")}
-        countLabel={t("script_project.generate_shots_button.count", {
-          count: staleShotCount
-        })}
-        cost={
-          !project
-            ? null
-            : isLocalProject
-              ? { kind: "local" }
-              : { kind: "credits", amount: staleShotCredits }
-        }
-        isDisabled={
-          !canRender ||
-          (staleShotCount === 0 && revoiceTimelineIds.size === 0) ||
-          isGeneratingShots ||
-          isConfirmingLocalShotsSetup ||
-          isSavingShotsTabProjectSettings ||
-          hasOutOfBoundsStaleShot ||
-          !localReady
-        }
-        isPending={isGeneratingShots || isConfirmingLocalShotsSetup}
-        isPriceLoading={isDryRunFetching || isSavingShotsTabProjectSettings}
-        onPress={() => void generateStaleShotsOnceSetupIsConfirmed()}
-        testId="script-project-generate-shots"
-      />
-      {project?.origin === "cloud" && (
+      <CloudRenderLockTooltip
+        cloudRenderLockReason={shotsCloudRenderLockReason}
+        placement="bottom"
+      >
+        <GenerateRunButton
+          label={t("script_project.generate_shots_button.label")}
+          countLabel={t("script_project.generate_shots_button.count", {
+            count: staleShotCount
+          })}
+          cost={
+            !project
+              ? null
+              : isLocalProject
+                ? { kind: "local" }
+                : { kind: "credits", amount: staleShotCredits }
+          }
+          isDisabled={
+            !!shotsCloudRenderLockReason ||
+            !canRender ||
+            (staleShotCount === 0 && revoiceTimelineIds.size === 0) ||
+            isGeneratingShots ||
+            isConfirmingLocalShotsSetup ||
+            isSavingShotsTabProjectSettings ||
+            hasOutOfBoundsStaleShot ||
+            !localReady
+          }
+          isPending={isGeneratingShots || isConfirmingLocalShotsSetup}
+          isPriceLoading={isDryRunFetching || isSavingShotsTabProjectSettings}
+          onPress={() => void generateStaleShotsOnceSetupIsConfirmed()}
+          testId="script-project-generate-shots"
+        />
+      </CloudRenderLockTooltip>
+      {IS_FREE_SCENE_PREVIEW_OFFERED && project?.origin === "cloud" && (
         <MainButton
           size="md"
           colorScheme="secondary"
           isDisabled={
+            !!shotsCloudRenderLockReason ||
             isGenerateShotsButtonDisabled ||
             isScenePreviewDryRunAwaitingFirstAnswer ||
             isEveryStaleShotScenePreviewUpToDate
@@ -945,36 +963,42 @@ export const ShotsTab: React.FC<Props> = ({
   );
 
   const generateStoryboardsButton = (
-    <GenerateRunButton
-      label={t("script_project.generate_storyboards_button.label")}
-      countLabel={t("script_project.generate_storyboards_button.count", {
-        count: scenesAwaitingStoryboard.length
-      })}
-      cost={
-        isStoryboardRenderedLocally
-          ? { kind: "local" }
-          : {
-              kind: "credits",
-              amount: scenesAwaitingStoryboardCredits
-            }
-      }
-      isDisabled={
-        scenesAwaitingStoryboard.length === 0 ||
-        !scenesAwaitingStoryboard.every(({ scene }) =>
-          canGenerateStoryboardForScene(scene)
-        ) ||
-        isAnySceneStoryboardSubmitting ||
-        isEditingShot
-      }
-      isPending={isAnySceneStoryboardSubmitting}
-      onPress={() =>
-        scenesAwaitingStoryboard.forEach(
-          ({ scene, storyboardBeats }) =>
-            void generateStoryboardForScene({ scene, storyboardBeats })
-        )
-      }
-      testId="script-project-generate-storyboards"
-    />
+    <CloudRenderLockTooltip
+      cloudRenderLockReason={storyboardsCloudRenderLockReason}
+      placement="bottom"
+    >
+      <GenerateRunButton
+        label={t("script_project.generate_storyboards_button.label")}
+        countLabel={t("script_project.generate_storyboards_button.count", {
+          count: scenesAwaitingStoryboard.length
+        })}
+        cost={
+          isStoryboardRenderedLocally
+            ? { kind: "local" }
+            : {
+                kind: "credits",
+                amount: scenesAwaitingStoryboardCredits
+              }
+        }
+        isDisabled={
+          !!storyboardsCloudRenderLockReason ||
+          scenesAwaitingStoryboard.length === 0 ||
+          !scenesAwaitingStoryboard.every(({ scene }) =>
+            canGenerateStoryboardForScene(scene)
+          ) ||
+          isAnySceneStoryboardSubmitting ||
+          isEditingShot
+        }
+        isPending={isAnySceneStoryboardSubmitting}
+        onPress={() =>
+          scenesAwaitingStoryboard.forEach(
+            ({ scene, storyboardBeats }) =>
+              void generateStoryboardForScene({ scene, storyboardBeats })
+          )
+        }
+        testId="script-project-generate-storyboards"
+      />
+    </CloudRenderLockTooltip>
   );
 
   const scenesLayoutSwitcher = listedShots.length > 0 && (
@@ -1414,6 +1438,7 @@ export const ShotsTab: React.FC<Props> = ({
                           isScenePreviewDryRunAwaitingFirstAnswer
                         }
                         onPressPreviewScene={
+                          IS_FREE_SCENE_PREVIEW_OFFERED &&
                           project?.origin === "cloud"
                             ? (draft, obstacles) =>
                                 runFreeScenePreview(() =>

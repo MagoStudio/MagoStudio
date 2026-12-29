@@ -29,6 +29,8 @@ import type {
   LocalTextModelProvider,
   LocalVlmBackend
 } from "../../../../../../desktop/shared/contracts";
+import { isComfyVersionAtLeast } from "../../../../../../desktop/shared/isComfyVersionAtLeast";
+import { REQUIRED_COMFYUI_VERSION } from "../../../../../../desktop/shared/requiredComfyVersion";
 
 import { LocalAppVersion } from "./LocalAppVersion";
 import { LocalSettingsAccountTab } from "./LocalSettings/LocalSettingsAccountTab";
@@ -40,10 +42,11 @@ import {
   LOCAL_SETTINGS_TAB_IDS,
   LocalSettingsTabId
 } from "./LocalSettings/localSettingsTabIds";
+import { modelSetupStatus } from "./LocalSettings/modelSetupStatus";
 
 const DEFAULT_COMFY_ENDPOINT = "http://127.0.0.1:8188";
 const DEFAULT_VLM_BACKEND: LocalVlmBackend = "qwen3-vl-4b-heretic-int8";
-const DEFAULT_SCRIPT_TEXT_MODEL: LocalScriptTextModel = "qwen38-27b-q5";
+const DEFAULT_SCRIPT_TEXT_MODEL: LocalScriptTextModel = "qwen38-27b-w4a8";
 const DEFAULT_TEXT_MODEL_PROVIDER: LocalTextModelProvider = "cloud";
 
 const LOCAL_SETTINGS_TAB_PANEL_CLASS_NAME =
@@ -147,35 +150,33 @@ export function UserMenu() {
   const connectionHint = !savedEndpointMatches
     ? t("localSettings.hints.endpointUnchecked")
     : (comfyStatus?.message ?? t("localSettings.hints.comfyNotResponding"));
-  const textRequirements = textCheck.data?.components.map((component) => ({
-    name: component.selectedFile,
-    status:
-      component.status === "installed" && !textCheck.data?.loadersAvailable
-        ? "missing"
-        : component.status
-  }));
-  const requirementsReady = (requirements: typeof textRequirements) => {
-    if (connectionReady === false || textCheck.isError) return false;
-    if (textCheck.isFetching) return null;
-    return requirements
-      ? requirements.length > 0 &&
-          requirements.every((item) => item.status === "installed")
-      : textCheck.data
-        ? false
-        : null;
-  };
-  const scriptReady = requirementsReady(textRequirements);
-  const missingText = textRequirements
-    ?.filter((item) => item.status !== "installed")
-    .map((item) => item.name)
-    .join(", ");
+  const scriptReady =
+    connectionReady === false || textCheck.isError
+      ? false
+      : textCheck.isFetching || !textCheck.data
+        ? null
+        : (modelSetupStatus(textCheck.data) ?? false);
+  const isComfyVersionTooOld =
+    isComfyVersionAtLeast(textCheck.data?.comfyVersion) === false;
+  const missingText = [
+    ...(textCheck.data?.components ?? [])
+      .filter((item) => item.status !== "installed")
+      .map((item) => item.selectedFile),
+    ...(textCheck.data?.missingWorkflowNodes ?? []).map((node) => node.name)
+  ].join(", ");
   const scriptHint =
     connectionReady === false
       ? t("localSettings.hints.connectComfyFirst")
-      : (textCheck.error?.message ??
-        (missingText
-          ? t("localSettings.hints.textModelMissing", { missing: missingText })
-          : t("localSettings.hints.textModelUnverified")));
+      : isComfyVersionTooOld
+        ? t("localSettings.models.comfyVersionTooOld", {
+            required: REQUIRED_COMFYUI_VERSION
+          })
+        : (textCheck.error?.message ??
+          (missingText
+            ? t("localSettings.hints.textModelMissing", {
+                missing: missingText
+              })
+            : t("localSettings.hints.textModelUnverified")));
   const usesCloudText =
     textModelProvider === "cloud" && providerPreferences["mago-cloud"];
   const providerReady = usesCloudText ? isCloudAccountActive() : scriptReady;
@@ -183,7 +184,9 @@ export function UserMenu() {
     ? t("localSettings.hints.cloudTextNeedsSignIn")
     : scriptHint;
   const isLocalTextModelMissingFromRespondingComfy =
-    !usesCloudText && connectionReady === true && Boolean(missingText);
+    !usesCloudText &&
+    connectionReady === true &&
+    (isComfyVersionTooOld || Boolean(missingText));
   const isModelsTabSelected =
     selectedSettingsTabId === LOCAL_SETTINGS_TAB_IDS.models;
   const showsModelsTabAttention =

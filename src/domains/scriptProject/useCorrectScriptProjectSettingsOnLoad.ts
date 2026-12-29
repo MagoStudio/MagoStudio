@@ -1,9 +1,9 @@
 /* oxlint-disable custom-react/no-use-effect -- legitimate external sync: rewrites a retired shot engine and the settings enforced for non-team members on the backend once the loaded project reveals them */
-import { useUser } from "@clerk/react";
-import { useBulkRendersRunsForProject } from "@domains/bulkRendersRun/useBulkRendersRuns";
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
 import { useDoesSubscriptionAllowUnsafe } from "@domains/payment/useDoesSubscriptionAllowUnsafe";
+import { usePlans } from "@domains/plan/usePlans";
 import { useIsRawTeamMember } from "@hooks/userLocalStorage/useIsRawTeamMember";
+import { useUser } from "@platform/identity";
 import { useEffect, useRef } from "react";
 
 import { useSaveProjectSettingsPatch } from "./useSaveProjectSettingsPatch";
@@ -16,27 +16,35 @@ export const useCorrectScriptProjectSettingsOnLoad = (
 ) => {
   const { project, saveProjectSettingsPatchAsync } =
     useSaveProjectSettingsPatch(projectId);
-  const { data: projectPlans } = useBulkRendersRunsForProject(projectId);
   const { isLoaded: isSignedInUserLoaded } = useUser();
   const isTeamMember = useIsRawTeamMember();
   const { subscriptionType } = useCurrentSubscription();
   const doesSubscriptionAllowUnsafe = useDoesSubscriptionAllowUnsafe();
   const correctionAttemptedKey = useRef<string | undefined>(undefined);
 
-  const areProjectPlansLoaded = projectPlans !== undefined;
-  const isAnyProjectPlanRunning = (projectPlans ?? []).some(
-    (plan) => !isPlanRunFinished(plan.status)
-  );
+  const isLocalProject = project?.origin === "local";
   const isSubscriptionKnown = subscriptionType !== undefined;
   const areUserAndSubscriptionLoaded =
     isSignedInUserLoaded && isSubscriptionKnown;
-  const projectSettingsCorrection = areUserAndSubscriptionLoaded
-    ? buildScriptProjectSettingsCorrection({
-        project,
-        isTeamMember,
-        doesSubscriptionAllowUnsafe
-      })
-    : undefined;
+  const projectSettingsCorrection =
+    areUserAndSubscriptionLoaded && !isLocalProject
+      ? buildScriptProjectSettingsCorrection({
+          project,
+          isTeamMember,
+          doesSubscriptionAllowUnsafe
+        })
+      : undefined;
+  const projectPlans = usePlans({
+    projectId,
+    enabled: !!projectId && projectSettingsCorrection !== undefined
+  });
+  const areProjectPlansLoaded =
+    projectPlans.isSuccess &&
+    projectPlans.isFetchedAfterMount &&
+    projectPlans.fetchStatus === "idle";
+  const isAnyProjectPlanRunning = projectPlans.data?.some(
+    (plan) => !isPlanRunFinished(plan.status)
+  );
   const shouldCorrectProjectSettings =
     projectSettingsCorrection !== undefined &&
     areProjectPlansLoaded &&

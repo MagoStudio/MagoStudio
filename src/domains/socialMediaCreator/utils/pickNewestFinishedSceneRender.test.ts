@@ -10,7 +10,7 @@ const buildCutShot = (versions: Record<string, unknown>[]): CutShot =>
   }).shots[0];
 
 describe("pickNewestFinishedSceneRender", () => {
-  it("picks the newest finished take, even before its voice is mixed in", () => {
+  it("keeps the previous finished take while the newest is being dubbed", () => {
     const cutShot = buildCutShot([
       {
         layer_id: "l1",
@@ -29,8 +29,8 @@ describe("pickNewestFinishedSceneRender", () => {
     ]);
 
     expect(pickNewestFinishedSceneRender(cutShot)).toEqual({
-      sceneVideoUrl: "https://renders/take-2.mp4",
-      posterUrl: "https://renders/take-2.jpg"
+      sceneVideoUrl: "https://renders/take-1.mp4",
+      posterUrl: null
     });
   });
 
@@ -41,6 +41,7 @@ describe("pickNewestFinishedSceneRender", () => {
         asset_id: "take-1",
         ready: true,
         url: "https://renders/take-1.mp4",
+        mixed_asset_id: "dub-1",
         mixed_url: "https://renders/take-1-voiced.mp4"
       }
     ]);

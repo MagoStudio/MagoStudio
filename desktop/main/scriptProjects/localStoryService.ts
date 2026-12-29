@@ -11,11 +11,13 @@ import type {
   LocalScriptSheetsInput,
   LocalScriptCutExportInput
 } from "../../shared/contracts";
+import type { LocalStoryFeedback } from "../../shared/localStoryFeedback";
 import { FREE_STORY_IMAGE_MODEL } from "../../shared/sheetRenderModels";
 import { localStoryPrompts } from "../../shared/storyPrompts.generated";
 
 import { fingerprint } from "./renderSpec";
 import { designMasterToken } from "./sheets/designMasterToken";
+import { MAX_SHEET_REFERENCES } from "./sheets/planSheetRun";
 import { chat } from "./stories/chat";
 import { rules, chatRules } from "./stories/contracts.generated";
 import {
@@ -30,6 +32,7 @@ import {
   summary,
   storySource,
   matchImages,
+  pickStyleImages,
   type Summary
 } from "./stories/summary";
 import { isScript } from "./stories/validate";
@@ -44,6 +47,8 @@ import {
   type StoryAction,
   type StoryEditResult
 } from "./storyEdits";
+
+const CHAT_HISTORY_MESSAGES = 40;
 
 type Row = Record<string, unknown>;
 type Stage = "story" | "script" | "cast" | "images" | "scenes" | "export";
@@ -197,6 +202,34 @@ const image = (id: string) => ({
   job: null,
   by_user: false
 });
+const describeStylePicks = (
+  attachedImages: Row[],
+  styleImages: Row[],
+  cast: Row[],
+  styleImageIdsByToken: Map<string, string[]>
+): LocalStoryFeedback => {
+  const attachedImageNumber = (assetId: unknown) =>
+    attachedImages.findIndex((entry) => entry.asset_id === assetId) + 1;
+  const usedImageIds = new Set([...styleImageIdsByToken.values()].flat());
+  const unusedImages = styleImages
+    .filter((entry) => !usedImageIds.has(String(entry.asset_id)))
+    .map((entry) => attachedImageNumber(entry.asset_id))
+    .join(", ");
+  return {
+    code: unusedImages ? "stylePicksWithUnused" : "stylePicks",
+    styleImageCount: styleImages.length,
+    styleImagesPerPicture: MAX_SHEET_REFERENCES,
+    picks: cast
+      .map((member) => {
+        const pickedNumbers = (
+          styleImageIdsByToken.get(String(member.token)) ?? []
+        ).map(attachedImageNumber);
+        return `- ${String(member.name ?? member.token)}: ${pickedNumbers.join(", ")}`;
+      })
+      .join("\n"),
+    ...(unusedImages && { unusedImages })
+  };
+};
 const imageModels = [
   FREE_STORY_IMAGE_MODEL,
   "qwen_image_2512_local",
@@ -587,7 +620,7 @@ export class LocalStoryService {
       ),
       history: s.messages
         .filter((m) => m.content && !s.queue?.some((q) => q.messageId === m.id))
-        .slice(-20)
+        .slice(-CHAT_HISTORY_MESSAGES)
         .map(({ role, content, question, options }) => ({
           role,
           content,
@@ -671,7 +704,7 @@ export class LocalStoryService {
     const prompt = [
       this.chatPrompt(s, edit),
       early ? "" : JSON.stringify(context),
-      "Local Story: pictures and video cost zero credits. Subtitles must be added after export. Never promise automatic subtitles.",
+      "Local Story: pictures and video cost zero credits. This app does not add subtitles. The user can add them in a video editor after export.",
       s.hold
         ? "The current step stopped. Answer questions without retrying. Changes will be used on the next retry. Only call retry when the user explicitly requests it."
         : !early && beforeVideoApproval(s)
@@ -1112,28 +1145,49 @@ export class LocalStoryService {
         }
         const styles = pending.filter((i) => i.job === "style" && !i.applied);
         if (styles.length) {
-          const ids = styles.map((i) => i.asset_id);
-          for (const key of keys) {
-            if (
-              key.role === "storyboard" ||
-              key.enabled === false ||
-              key.parent_token ||
-              pending.some((i) => i.applied && i.token === key.token) ||
-              (Array.isArray(key.reference_asset_ids) &&
-                key.reference_asset_ids.length)
-            )
-              continue;
+          const castWithoutReference = keys.filter(
+            (key) =>
+              key.role !== "storyboard" &&
+              key.enabled !== false &&
+              !key.parent_token &&
+              !pending.some((i) => i.applied && i.token === key.token) &&
+              !(
+                Array.isArray(key.reference_asset_ids) &&
+                key.reference_asset_ids.length
+              )
+          );
+          const styleImageIdsByToken = await pickStyleImages(
+            (p) => this.complete(p, projectId),
+            castWithoutReference,
+            styles
+          );
+          for (const key of castWithoutReference) {
             await this.scripts.update({
               projectId,
               operation: "edit-sheet",
               payload: {
                 token: key.token,
-                reference_asset_ids: ids,
+                reference_asset_ids: styleImageIdsByToken.get(
+                  String(key.token)
+                ),
                 reference_instruction: rules.style
               }
             });
           }
           for (const image of styles) image.applied = true;
+          if (
+            castWithoutReference.length &&
+            styles.length > MAX_SHEET_REFERENCES
+          )
+            s.messages.push({
+              ...message("assistant", ""),
+              local_feedback: describeStylePicks(
+                s.images,
+                styles,
+                castWithoutReference,
+                styleImageIdsByToken
+              )
+            });
         }
         await save();
       }

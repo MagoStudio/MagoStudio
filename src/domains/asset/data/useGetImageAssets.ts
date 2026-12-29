@@ -47,7 +47,12 @@ export const useGetImageAssets = <
     },
     enabled: enabled && uncachedIds.length > 0,
     staleTime: Infinity,
-    gcTime: Infinity
+    gcTime: Infinity,
+    refetchOnReconnect: (query) => {
+      const isAnyImageMissing =
+        query.state.data?.some((image) => !image) ?? true;
+      return isAnyImageMissing ? "always" : false;
+    }
   });
   const cachedImageAssetQueries = useQueries({
     queries: validAssetIds.map((id) => ({

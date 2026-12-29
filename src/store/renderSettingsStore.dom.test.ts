@@ -6,8 +6,10 @@ import {
 } from "@home/generate-video/constants";
 import type { Tool } from "@hooks/tool/parseTool";
 import { replaceMultipleCharactersPreset } from "@models/preset/presets/replaceMultipleCharacters";
+import { styleTransferPreset } from "@models/preset/presets/styleTransfer";
 import { RENDER_MODELS } from "@models/video/constants";
 import { extractDefaultVideoSettings } from "@models/video/extractDefaultVideoSettings";
+import { happyWanVideoToVideoModel } from "@models/video/happyWanVideoToVideoModel";
 import {
   VideoEngine,
   VideoModelDefinition,
@@ -20,7 +22,6 @@ import { Provider, createStore, useAtomValue, useSetAtom } from "jotai";
 import { createElement, type ReactNode } from "react";
 import { describe, test, expect, beforeEach, vi } from "vitest";
 
-import { getCropStorageAtom } from "./cropStore";
 import { useRenderSettingsAtoms } from "./renderSettingsStore";
 
 vi.mock("@platform/identity", async (importOriginal) => ({
@@ -406,9 +407,11 @@ describe("renderSettingsStore - Preset Feature", () => {
       });
 
       act(() => {
-        result.current.setSelectedModel(
-          RENDER_MODELS.find((model) => model.name === VideoEngine.V5_0_0)!
-        );
+        result.current.applyPreset({
+          presetId: styleTransferPreset.id,
+          modelName: styleTransferPreset.model as VideoEngine,
+          settingsOverrides: styleTransferPreset.settingsOverrides
+        });
       });
 
       expect(result.current.selectedModel.name).toBe(VideoEngine.V5_0_0);
@@ -825,6 +828,53 @@ describe("renderSettingsStore - Preset Feature", () => {
       expect(result2.current.values.control_type).toBe(controlTypeBeforeReload);
     });
 
+    test("a saved Mago Style Transfer selection loads as HappyWan vid2vid with its prompt and image, and no preset", () => {
+      const projectOpenedForTheFirstTime = "project-with-hidden-engine-draft";
+      vi.mocked(useSelectedProjectId).mockReturnValue(
+        projectOpenedForTheFirstTime
+      );
+      localStorage.setItem(
+        getStorageKey(TEST_USER_ID, projectOpenedForTheFirstTime),
+        JSON.stringify({
+          selectedModelName: VideoEngine.V5_0_0,
+          values: {
+            mago_engine: VideoEngine.V5_0_0,
+            prompt: "a watercolor city",
+            ipadapter_image_source: "legacy-image"
+          },
+          sources: [],
+          selectedPreset: { presetId: "style-transfer", isPristine: true }
+        })
+      );
+
+      const freshlyLoadedAppStore = createStore();
+      const renderInFreshlyLoadedApp = ({
+        children
+      }: {
+        children: ReactNode;
+      }) => createElement(Provider, { store: freshlyLoadedAppStore }, children);
+
+      const { result } = renderHook(
+        () => {
+          const atoms = useRenderSettingsAtoms();
+          return {
+            selectedPreset: useAtomValue(atoms.selectedPresetAtom),
+            selectedModel: useAtomValue(atoms.selectedModelAtom),
+            values: useAtomValue(atoms.renderSettingsValuesAtom),
+            sources: useAtomValue(atoms.sourcesAtom)
+          };
+        },
+        { wrapper: renderInFreshlyLoadedApp }
+      );
+
+      expect(result.current.selectedPreset).toBeUndefined();
+      expect(result.current.selectedModel.name).toBe(VideoEngine.happy_wan);
+      expect(result.current.values.prompt).toBe("a watercolor city");
+      expect(result.current.sources).toEqual([
+        { asset_id: "legacy-image", type: "reference_frame" }
+      ]);
+    });
+
     test("The local default model loads on first load, with no preset", () => {
       localStorage.clear();
 
@@ -928,6 +978,42 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
     vi.mocked(useSelectedProjectId).mockReturnValue(TEST_PROJECT_ID);
   });
 
+  test("reusing a Mago render engine render selects the default model with the reused prompt, its other defaults, no images and no preset", () => {
+    const { result } = renderHook(() => {
+      const atoms = useRenderSettingsAtoms();
+      return {
+        loadSettings: useSetAtom(atoms.loadSettingsAtom),
+        selectedModel: useAtomValue(atoms.selectedModelAtom),
+        values: useAtomValue(atoms.renderSettingsValuesAtom),
+        selectedPreset: useAtomValue(atoms.selectedPresetAtom),
+        sources: useAtomValue(atoms.sourcesAtom)
+      };
+    });
+
+    act(() => {
+      result.current.loadSettings({
+        values: {
+          mago_engine: VideoEngine.V5_0_0,
+          prompt: "a watercolor city",
+          cfg: 3
+        } as VideoSettings,
+        sources: [{ asset_id: "old-reference", type: "reference_frame" }],
+        presetId: "style-transfer",
+        targetTool: "render-video",
+        videoModelsOfProjectType: RENDER_MODELS
+      });
+    });
+
+    expect(result.current.selectedModel.name).toBe(VideoEngine.happy_wan);
+    expect(result.current.values.prompt).toBe("a watercolor city");
+    expect(result.current.values.resolution).toBe(
+      extractDefaultVideoSettings(happyWanVideoToVideoModel).resolution
+    );
+    expect(result.current.values.cfg).toBeUndefined();
+    expect(result.current.selectedPreset).toBeUndefined();
+    expect(result.current.sources).toEqual([]);
+  });
+
   test("loadSettings drops legacy `category` on reference_frame entries while preserving them in sources", () => {
     const { result } = renderHook(() => {
       const atoms = useRenderSettingsAtoms();
@@ -940,7 +1026,7 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
 
     act(() => {
       result.current.loadSettings({
-        values: { mago_engine: VideoEngine.V3_4_0 } as VideoSettings,
+        values: { mago_engine: VideoEngine.kling_o1 } as VideoSettings,
         sources: [
           { asset_id: "bg1", type: "reference_frame" },
           { asset_id: "legacy", type: "reference_frame" }
@@ -1121,84 +1207,6 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
     ).toBe(renderToolModelNameBeforeReuse);
   });
 
-  test("loadSettings promotes an explicit lone reference to key_frame for V3.4 (key-frame slot only)", () => {
-    const { result } = renderHook(() => {
-      const atoms = useRenderSettingsAtoms();
-      return {
-        loadSettings: useSetAtom(atoms.loadSettingsAtom),
-        sources: useAtomValue(atoms.sourcesAtom),
-        selectedModel: useAtomValue(atoms.selectedModelAtom)
-      };
-    });
-
-    act(() => {
-      result.current.loadSettings({
-        values: { mago_engine: VideoEngine.V3_4_0 } as VideoSettings,
-        sources: [{ asset_id: "asset-from-track", type: "reference_frame" }],
-        targetTool: "render-video",
-        videoModelsOfProjectType: RENDER_MODELS
-      });
-    });
-
-    expect(result.current.sources).toEqual([
-      { asset_id: "asset-from-track", type: "key_frame", index: 0 }
-    ]);
-    expect(result.current.selectedModel.name).toBe(VideoEngine.V3_4_0);
-  });
-
-  test("loadSettings without explicit sources falls back to legacy ipadapter_image_source (promoted to key_frame on V3.4)", () => {
-    const { result } = renderHook(() => {
-      const atoms = useRenderSettingsAtoms();
-      return {
-        loadSettings: useSetAtom(atoms.loadSettingsAtom),
-        sources: useAtomValue(atoms.sourcesAtom),
-        values: useAtomValue(atoms.renderSettingsValuesAtom)
-      };
-    });
-
-    act(() => {
-      result.current.loadSettings({
-        values: {
-          mago_engine: VideoEngine.V3_4_0,
-          ipadapter_image_source: "legacy-asset"
-        } as VideoSettings,
-        targetTool: "render-video",
-        videoModelsOfProjectType: RENDER_MODELS
-      });
-    });
-
-    expect(result.current.sources).toEqual([
-      { asset_id: "legacy-asset", type: "key_frame", index: 0 }
-    ]);
-    expect(result.current.values.ipadapter_image_source).toBeUndefined();
-  });
-
-  test("loadSettings prefers explicit sources over values-derived legacy field", () => {
-    const { result } = renderHook(() => {
-      const atoms = useRenderSettingsAtoms();
-      return {
-        loadSettings: useSetAtom(atoms.loadSettingsAtom),
-        sources: useAtomValue(atoms.sourcesAtom)
-      };
-    });
-
-    act(() => {
-      result.current.loadSettings({
-        values: {
-          mago_engine: VideoEngine.V5_0_0,
-          ipadapter_image_source: "legacy-asset"
-        } as VideoSettings,
-        sources: [{ asset_id: "from-track", type: "reference_frame" }],
-        targetTool: "render-video",
-        videoModelsOfProjectType: RENDER_MODELS
-      });
-    });
-
-    expect(result.current.sources).toEqual([
-      { asset_id: "from-track", type: "key_frame", index: 0 }
-    ]);
-  });
-
   test("deleting the last reused reference does not restore its legacy image ID", () => {
     const { result } = renderHook(() => {
       const atoms = useRenderSettingsAtoms();
@@ -1376,129 +1384,10 @@ describe("renderSettingsStore - Reuse settings carries sources", () => {
   });
 });
 
-describe("renderSettingsStore - reusing settings restores the crop", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    vi.mocked(useSelectedProjectId).mockReturnValue(TEST_PROJECT_ID);
-  });
-
-  test("loadSettings restores a normalized crop from a cropped render's stored settings", () => {
-    const { result } = renderHook(() => {
-      const atoms = useRenderSettingsAtoms();
-      return {
-        loadSettings: useSetAtom(atoms.loadSettingsAtom),
-        values: useAtomValue(atoms.renderSettingsValuesAtom),
-        crop: useAtomValue(
-          getCropStorageAtom(TEST_USER_ID, TEST_PROJECT_ID, TEST_SHOT_ID)
-        )
-      };
-    });
-
-    act(() => {
-      result.current.loadSettings({
-        values: {
-          mago_engine: VideoEngine.V4_0_0,
-          crop_coordinates: { top_left: [360, 0], bottom_right: [1920, 1080] },
-          source_video_dimensions: [1920, 1080]
-        } as unknown as VideoSettings,
-        targetTool: "render-video",
-        videoModelsOfProjectType: RENDER_MODELS
-      });
-    });
-
-    expect(result.current.crop.crop).toEqual({
-      x: 0.1875,
-      y: 0,
-      width: 0.8125,
-      height: 1
-    });
-    expect(result.current.values).not.toHaveProperty("crop_coordinates");
-    expect(result.current.values).not.toHaveProperty("source_video_dimensions");
-  });
-
-  test("loadSettings clears an active crop when the reused render carries none", () => {
-    const { result } = renderHook(() => {
-      const atoms = useRenderSettingsAtoms();
-      return {
-        loadSettings: useSetAtom(atoms.loadSettingsAtom),
-        crop: useAtomValue(
-          getCropStorageAtom(TEST_USER_ID, TEST_PROJECT_ID, TEST_SHOT_ID)
-        )
-      };
-    });
-
-    act(() => {
-      result.current.loadSettings({
-        values: {
-          mago_engine: VideoEngine.V4_0_0,
-          crop_coordinates: { top_left: [360, 0], bottom_right: [1920, 1080] },
-          source_video_dimensions: [1920, 1080]
-        } as unknown as VideoSettings,
-        targetTool: "render-video",
-        videoModelsOfProjectType: RENDER_MODELS
-      });
-    });
-
-    expect(result.current.crop.crop).toBeDefined();
-
-    act(() => {
-      result.current.loadSettings({
-        values: { mago_engine: VideoEngine.V4_0_0 } as VideoSettings,
-        targetTool: "render-video",
-        videoModelsOfProjectType: RENDER_MODELS
-      });
-    });
-
-    expect(result.current.crop.crop).toBeUndefined();
-  });
-});
-
 describe("renderSettingsStore - source_image_slot synthesis", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.mocked(useSelectedProjectId).mockReturnValue(TEST_PROJECT_ID);
-  });
-
-  test("synthesises from the first reference_frame in sources", () => {
-    const { result } = renderHook(() => {
-      const atoms = useRenderSettingsAtoms();
-      return {
-        loadSettings: useSetAtom(atoms.loadSettingsAtom),
-        values: useAtomValue(atoms.renderSettingsValuesAtom)
-      };
-    });
-
-    act(() => {
-      result.current.loadSettings({
-        values: { mago_engine: VideoEngine.V3_4_0 } as VideoSettings,
-        sources: [{ asset_id: "ref", type: "reference_frame" }],
-        targetTool: "render-video",
-        videoModelsOfProjectType: RENDER_MODELS
-      });
-    });
-
-    expect(result.current.values.source_image_slot).toBe("ref");
-  });
-
-  test("synthesises from a key_frame when no reference_frame is present", () => {
-    const { result } = renderHook(() => {
-      const atoms = useRenderSettingsAtoms();
-      return {
-        loadSettings: useSetAtom(atoms.loadSettingsAtom),
-        values: useAtomValue(atoms.renderSettingsValuesAtom)
-      };
-    });
-
-    act(() => {
-      result.current.loadSettings({
-        values: { mago_engine: VideoEngine.V3_4_0 } as VideoSettings,
-        sources: [{ asset_id: "kf", type: "key_frame", index: 0 }],
-        targetTool: "render-video",
-        videoModelsOfProjectType: RENDER_MODELS
-      });
-    });
-
-    expect(result.current.values.source_image_slot).toBe("kf");
   });
 
   test("is undefined when sources is empty", () => {
@@ -1519,27 +1408,6 @@ describe("renderSettingsStore - source_image_slot synthesis", () => {
     });
 
     expect(result.current.values.source_image_slot).toBeUndefined();
-  });
-
-  test("synthesises from a style_reference source", () => {
-    const { result } = renderHook(() => {
-      const atoms = useRenderSettingsAtoms();
-      return {
-        loadSettings: useSetAtom(atoms.loadSettingsAtom),
-        values: useAtomValue(atoms.renderSettingsValuesAtom)
-      };
-    });
-
-    act(() => {
-      result.current.loadSettings({
-        values: { mago_engine: VideoEngine.V5_0_0 } as VideoSettings,
-        sources: [{ asset_id: "style-uuid", type: "style_reference" }],
-        targetTool: "render-video",
-        videoModelsOfProjectType: RENDER_MODELS
-      });
-    });
-
-    expect(result.current.values.source_image_slot).toBe("style-uuid");
   });
 });
 
@@ -1684,7 +1552,7 @@ describe("renderSettingsStore - stale source roles are dropped on model switch",
     expect(result.current.sources).toEqual([]);
   });
 
-  test("switching from Kling O1 (reference_frame + element pair) to Mago Transform (V3.4.0, a REFERENCE_AND_KEY_FRAME_ENGINES wire bucket) drops only the element pair — reference_frame is a role V3.4.0 legitimately round-trips on the wire", () => {
+  test("switching from Kling O1 (reference_frame + element pair) to Mago Transform (V3.4.0, a REFERENCE_AND_KEY_FRAME_ENGINES wire bucket) drops only the element pair â€” reference_frame is a role V3.4.0 legitimately round-trips on the wire", () => {
     const { result } = renderModelSwitchHook();
 
     act(() => {

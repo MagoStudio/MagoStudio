@@ -2,10 +2,15 @@ import {
   RUNMUX_SEEDANCE_2_5_FLASH_SHOT_RENDER_ENGINE,
   RUNMUX_SEEDANCE_2_5_SHOT_RENDER_ENGINE
 } from "@domains/scriptProject/constants";
+import { DEFAULT_RENDER_MODEL } from "@models/video/constants";
+import { extractDefaultVideoSettings } from "@models/video/extractDefaultVideoSettings";
 import { VideoEngine } from "@models/video/types";
 import { describe, expect, it } from "vitest";
 
-import { GenerateVideoFormValues } from "./generateVideoFormSchema";
+import {
+  GENERATE_VIDEO_FORM_DEFAULT_VALUES,
+  GenerateVideoFormValues
+} from "./generateVideoFormSchema";
 import { readGenerateVideoFormValuesFromRenderSettings } from "./readGenerateVideoFormValuesFromRenderSettings";
 import { writeGenerateVideoFormValuesToRenderSettings } from "./writeGenerateVideoFormValuesToRenderSettings";
 
@@ -60,6 +65,21 @@ describe("Generate video form values in the render settings store", () => {
       isSafetyOn: true,
       isDraftModeOn: false,
       isHappyWanPrimeSelected: false
+    });
+  });
+
+  it("shows the defaults while the store still holds the untouched video to video default", () => {
+    expect(
+      readGenerateVideoFormValuesFromRenderSettings(
+        {
+          selectedModelName: DEFAULT_RENDER_MODEL.name,
+          values: extractDefaultVideoSettings(DEFAULT_RENDER_MODEL)
+        },
+        DEFAULT_PROMPT
+      )
+    ).toEqual({
+      ...GENERATE_VIDEO_FORM_DEFAULT_VALUES,
+      prompt: DEFAULT_PROMPT
     });
   });
 
@@ -135,7 +155,10 @@ describe("Generate video form values in the render settings store", () => {
       readGenerateVideoFormValuesFromRenderSettings(
         {
           selectedModelName: VideoEngine.happy_wan,
-          values: { prompt: "Image 1 meets Image 2 to Audio 1" },
+          values: {
+            prompt: "Image 1 meets Image 2 to Audio 1",
+            durationInSeconds: 5
+          },
           sources: [
             { asset_id: "image-1", type: "reference_frame" },
             { asset_id: "image-2", type: "reference_frame" },
@@ -152,7 +175,7 @@ describe("Generate video form values in the render settings store", () => {
       readGenerateVideoFormValuesFromRenderSettings(
         {
           selectedModelName: VideoEngine.happy_wan,
-          values: { prompt: "Image 1 and Image 2" },
+          values: { prompt: "Image 1 and Image 2", durationInSeconds: 5 },
           sources: [{ asset_id: "image-1", type: "reference_frame" }]
         },
         DEFAULT_PROMPT
@@ -165,7 +188,7 @@ describe("Generate video form values in the render settings store", () => {
       readGenerateVideoFormValuesFromRenderSettings(
         {
           selectedModelName: VideoEngine.minimax_h3_max,
-          values: { prompt: "Image 1 sings Audio 1" },
+          values: { prompt: "Image 1 sings Audio 1", durationInSeconds: 5 },
           sources: []
         },
         DEFAULT_PROMPT

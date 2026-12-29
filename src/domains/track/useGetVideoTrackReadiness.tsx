@@ -9,7 +9,8 @@ export const useGetVideoTrackReadiness = () => {
   } = useFilteredAndSortedTracks();
 
   const isVideoAvailable =
-    !!videoTrack && isVideoAssetReady(getTrackAsset(videoTrack));
+    isShotWithoutSourceVideoByDesign ||
+    (!!videoTrack && isVideoAssetReady(getTrackAsset(videoTrack)));
 
   /** The shot has a source video on record, even if its file is still being
    * downloaded from the cloud. Only a shot with none is empty. */

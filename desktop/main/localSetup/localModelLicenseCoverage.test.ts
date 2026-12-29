@@ -6,6 +6,7 @@ import {
 } from "../../shared/contracts";
 import { LOCAL_MODEL_LICENSES } from "../../shared/localModelLicenses";
 import { LOCAL_MODEL_BUNDLES } from "../../shared/localModelManifest";
+import { MINIMAX_H3_ENCODER_BRIDGE_ADAPTER } from "../../shared/minimaxH3EncoderBridge";
 
 import { optionalScriptSetups } from "./optionalScriptSetups";
 
@@ -39,5 +40,10 @@ describe("local model licenses", () => {
 
     expect(optionalRepos.length).toBeGreaterThan(0);
     for (const repo of optionalRepos) expect(licensedRepos).toContain(repo);
+  });
+  it("lists the Hugging Face repo of the MiniMax H3 encoder adapter", () => {
+    expect(licensedRepos).toContain(
+      huggingFaceRepoOf(MINIMAX_H3_ENCODER_BRIDGE_ADAPTER.url)
+    );
   });
 });

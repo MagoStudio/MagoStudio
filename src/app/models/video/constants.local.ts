@@ -76,11 +76,11 @@ export const RENDER_MODELS: VideoModelDefinition[] = [
 ];
 
 export const UPSCALE_MODELS: VideoEngine[] = [
+  VideoEngine.topaz_precision,
+  VideoEngine.ltx_2_3_spatial_upscaler,
   VideoEngine.v1_0_0_upscaler,
   VideoEngine.v2_0_0_esrgan_upscaler,
-  VideoEngine.V7_0_0,
-  VideoEngine.topaz_precision,
-  VideoEngine.ltx_2_3_spatial_upscaler
+  VideoEngine.V7_0_0
 ];
 
 export { QUALITY_RETRY_UNSUPPORTED_ENGINES, VIDEO_ONLY_ENGINES } from "./types";

@@ -1,4 +1,5 @@
 import { AssetStatus } from "@schemas/asset";
+import { onlineManager } from "@tanstack/react-query";
 import { AxiosError, AxiosHeaders } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,6 +43,23 @@ const queueItem = (overrides: Partial<QueueItem> = {}): QueueItem =>
 
 describe("cancelCloudQueueItem", () => {
   beforeEach(() => vi.resetAllMocks());
+
+  it("waits for the network before it looks up the cloud queue item", async () => {
+    vi.mocked(backendApiClient.get).mockResolvedValue({ data: [] });
+    onlineManager.setOnline(false);
+    const cancel = cancelCloudQueueItem({
+      queueItem: queueItem(),
+      shouldDeleteCloudOutputLayer: false
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(backendApiClient.get).not.toHaveBeenCalled();
+
+    onlineManager.setOnline(true);
+    await cancel;
+    expect(backendApiClient.get).toHaveBeenCalledWith("/queue");
+    expect(desktopApi.imageRenders.cancel).toHaveBeenCalledWith("local-job-1");
+  });
 
   it("deletes the cloud queue item of a locally tracked render and cancels the local job", async () => {
     await cancelCloudQueueItem({

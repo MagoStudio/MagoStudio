@@ -22,8 +22,9 @@ export const readGenerateVideoFormValuesFromRenderSettings = (
 ): GenerateVideoFormValues => {
   const storedModel =
     generateVideoFormSchema.shape.model.safeParse(selectedModelName);
-  const hasGenerateVideoPanelSavedSettings = storedModel.success;
-  if (!hasGenerateVideoPanelSavedSettings) {
+  const hasGenerateVideoPanelSavedSettings =
+    values.durationInSeconds !== undefined;
+  if (!storedModel.success || !hasGenerateVideoPanelSavedSettings) {
     return { ...GENERATE_VIDEO_FORM_DEFAULT_VALUES, prompt: defaultPrompt };
   }
 

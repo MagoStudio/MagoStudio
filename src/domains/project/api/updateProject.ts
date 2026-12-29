@@ -1,6 +1,7 @@
 import { writeScriptProjectSnapshot } from "@domains/scriptProject/scriptProjectSnapshot";
 import { syncCloudProjectMetadata } from "@domains/scriptProject/syncCloudScriptProjects";
 import { Project, ProjectSchema } from "@schemas/project";
+import { retryAfterReconnect } from "@utils/retryAfterReconnect";
 
 import { backendApiClient } from "@/lib/backend-api-client";
 
@@ -52,13 +53,23 @@ export const updateProject = async (
     !localProject ||
     (localProject.origin === "cloud" && window.mago.account.mode === "cloud")
   ) {
-    const { settingsToPut, settingsToCache } =
-      await resolveCloudPutSettings(params);
-    const response = await backendApiClient.put(`/projects/${projectId}`, {
-      name: projectName,
-      description: projectDescription,
-      settings: settingsToPut
-    });
+    const { response, settingsToCache } = await retryAfterReconnect(
+      async () => {
+        const cloudSettings = await resolveCloudPutSettings(params);
+        return {
+          settingsToCache: cloudSettings.settingsToCache,
+          response: await backendApiClient.put(
+            `/projects/${projectId}`,
+            {
+              name: projectName,
+              description: projectDescription,
+              settings: cloudSettings.settingsToPut
+            },
+            { shouldFailWhenOffline: true }
+          )
+        };
+      }
+    );
     if (window.mago && localProject?.type === "script_to_shots") {
       await writeScriptProjectSnapshot({
         projectId,

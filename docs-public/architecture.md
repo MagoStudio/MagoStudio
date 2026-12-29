@@ -115,7 +115,7 @@ go back to the cloud.
 flowchart LR
     Ask["Casting · shot prompt · Agent chat · Optimize prompt"] --> Route{"Text model = cloud<br/>AND signed in?"}
     Route -- "yes" --> Bridge["Main → renderer TextModelWorker<br/>Clerk token → Mago Cloud"]
-    Route -- "no" --> Qwen["Local Qwen3.8 27B GGUF<br/>in ComfyUI"]
+    Route -- "no" --> Qwen["Local Qwen3.8 27B<br/>W4A8 in ComfyUI or Q3/Q5 via llama.cpp"]
     Caption["Image / video captions"] --> VLM["Local Qwen3-VL 4B<br/>in ComfyUI, always"]
 ```
 
@@ -206,7 +206,9 @@ flowchart LR
     MIN["Minimal · always<br/>KJNodes · VideoHelperSuite"] --> MINF["MiniMax H3 model + encoder + VAEs + 8 step HD LoRA<br/>H3 VFX LoRAs<br/>Qwen3-VL 4B captioning"]
     H3D["MiniMax H3 2 step draft"] --> H3DF["Pika H3 Flex 2 step draft LoRA"]
     H3T["MiniMax H3 4 step turbo"] --> H3TF["Pika H3 Flex 4 step turbo LoRA"]
-    LLM["Local LLM<br/>Simple_Qwen3-VL-gguf"] --> LLMF["Qwen3.8 27B<br/>Q5 if 24 GB+ VRAM, else Q3"]
+    MIN --> LLMF["Qwen3.8 27B W4A8 + H3 adapter"]
+    LLM["Local LLM"] --> LLMF
+    LLM --> GGUF["Optional Q3 or Q5 via llama.cpp"]
     QI["Qwen Image<br/>ComfyUI-GGUF"] --> QIF["Qwen Image 2512 Q5 + encoder + VAE + Lightning LoRA"]
     FI["Flux Image<br/>ComfyUI-GGUF"] --> FIF["Flux 2 Klein 4B Q8 + Qwen3 4B encoder + VAE"]
 ```

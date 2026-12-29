@@ -4,6 +4,8 @@ import { resolveProjectPreviewUrl } from "@domains/project/utils/resolveProjectP
 import { ProjectCard } from "@home/components/dashboard/ProjectCard";
 import { useTranslation } from "react-i18next";
 
+import { isLocalApp } from "@/platform/localDesktop";
+
 type Props = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
   textToVideoProject: ProjectListItem;
 };
@@ -26,6 +28,7 @@ export const GenerateVideoProjectCardButton: React.FC<Props> = ({
           textToVideoProject.id,
           pickProjectCoverImageUrl(textToVideoProject)
         )}
+        origin={isLocalApp ? textToVideoProject.origin : undefined}
         date={new Date(textToVideoProject.updated_at)}
         subtitle={t("generate_video_page.projects.videos_count.label", {
           count: textToVideoProject.total_renders

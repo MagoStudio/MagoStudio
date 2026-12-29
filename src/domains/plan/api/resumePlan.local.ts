@@ -19,7 +19,9 @@ export const resumePlan = async (planId: string): Promise<Plan> => {
     return resumed as Plan;
   }
   const response = await backendApiClient.post<Plan>(
-    `/agent/plans/${planId}/resume`
+    `/agent/plans/${planId}/resume`,
+    undefined,
+    { shouldFailWhenOffline: true }
   );
   return response.data;
 };

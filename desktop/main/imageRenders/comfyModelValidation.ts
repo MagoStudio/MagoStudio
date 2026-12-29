@@ -17,6 +17,7 @@ import {
   resolveMiniMaxH3VfxMode
 } from "../../shared/minimaxH3VfxModes";
 import { CROSSVIEW_DEPTH_MODEL_FILE } from "../comfy/buildCrossviewWarpNodes";
+import { ComfyClient } from "../comfy/ComfyClient";
 import { normalizeComfyEndpoint } from "../comfy/normalizeComfyEndpoint";
 import { prepareModelRequirements } from "../modelSettings/prepareModelRequirements";
 
@@ -420,15 +421,21 @@ export const probeComfyRenderModel = async (
 ): Promise<ComfyModelStatus> => {
   const normalized = normalizeComfyEndpoint(endpoint);
   try {
-    const requirements = await prepareModelRequirements(
+    await new ComfyClient(normalized).assertSupportedVersion();
+    const {
+      files,
+      encoderBridgeAdapterFiles,
+      nodes: workflowNodeNames
+    } = await prepareModelRequirements(
       normalized,
       requirementsFor(model, settings),
       model === "minimax_h3_local" && !!timelineSpeedup(settings.h3_quality)
     );
+    const requiredFiles = [...files, ...encoderBridgeAdapterFiles];
     const nodeNames = [
       ...new Set([
-        ...requirements.nodes,
-        ...requirements.files.map((requirement) => requirement.node)
+        ...workflowNodeNames,
+        ...requiredFiles.map((requirement) => requirement.node)
       ])
     ];
 
@@ -451,7 +458,7 @@ export const probeComfyRenderModel = async (
     );
     const nodes = new Map(entries);
     const missingNodes = nodeNames.filter((nodeName) => !nodes.get(nodeName));
-    const missingModels = requirements.files
+    const missingModels = requiredFiles
       .filter((requirement) => {
         const node = nodes.get(requirement.node);
         if (!node) return false;

@@ -20,6 +20,7 @@ import { OnboardingRedirectGuard } from "@home/components/onboarding/OnboardingR
 import { OnboardingReloadDiagnostics } from "@home/components/onboarding/OnboardingReloadDiagnostics";
 import { OnboardingRenderModalHost } from "@home/components/onboarding/OnboardingRenderModalHost";
 import { OnboardingTutorialModalHost } from "@home/components/onboarding/OnboardingTutorialModalHost";
+import { CloudProjectUnavailableBanner } from "@home/components/ProjectBar/CloudProjectUnavailableBanner";
 import { ProjectBar } from "@home/components/ProjectBar/ProjectBar";
 import { RenderEndCacheInvalidator } from "@home/components/RenderEndCacheInvalidator";
 import { BulkRenderingDraftModalHost } from "@home/components/SettingsEditor/BulkRenderingDraftModal/BulkRenderingDraftModalHost";
@@ -161,6 +162,7 @@ export default function HomeLayout({
                 ) : (
                   <ProjectBar />
                 )}
+                {!isOnboardingRoute && <CloudProjectUnavailableBanner />}
                 <div className="w-full flex flex-1 min-h-0">
                   <MainContentWrapper>{children}</MainContentWrapper>
                 </div>

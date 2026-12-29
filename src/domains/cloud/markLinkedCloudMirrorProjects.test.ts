@@ -71,7 +71,7 @@ describe("markLinkedCloudMirrorProjects", () => {
           mirroredLocalProjectId: "local-1"
         }
       },
-      { signal: expect.any(AbortSignal) }
+      { signal: expect.any(AbortSignal), shouldFailWhenOffline: true }
     );
     expect(desktopApi.cloud.links.patch).toHaveBeenCalledWith({
       kind: "project",

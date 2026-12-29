@@ -14,7 +14,18 @@ export const resolveShortPollIntervalMs = ({
   isBrowserTabHidden: boolean;
 }): number | false => {
   const isShortRunInProgress = short?.pipeline.status === "running";
-  if (!isShortRunInProgress) return false;
+  const isSubtitlesPassRunning = short?.final?.captions?.status === "PENDING";
+  const isSoundtrackBeingMixed = short?.final?.soundtrack?.status === "PENDING";
+  const isNewVersionBeingMade = (short?.exports ?? []).some(
+    (shortExport) => shortExport.current && shortExport.status === "pending"
+  );
+  if (
+    !isShortRunInProgress &&
+    !isSubtitlesPassRunning &&
+    !isSoundtrackBeingMixed &&
+    !isNewVersionBeingMade
+  )
+    return false;
   if (hasLatestShortCheckFailed)
     return SHORT_POLL_INTERVAL_WHILE_SERVER_UNREACHABLE_MS;
   return isBrowserTabHidden

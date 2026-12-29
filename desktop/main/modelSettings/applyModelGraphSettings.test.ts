@@ -1,116 +1,55 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultModelPreferences } from "../../shared/defaultModelPreferences";
+import { MINIMAX_H3_BRIDGED_ENCODER_FILENAME } from "../../shared/minimaxH3EncoderBridge";
 import { MINIMAX_H3_SPEEDUPS } from "../../shared/minimaxH3Speedups";
 import type { EndpointModelSettings } from "../../shared/modelSettings";
 import type { ComfyGraph } from "../comfy/comfyGraph";
+import { buildMiniMaxH3LocalGraph } from "../imageRenders/comfyMiniMaxH3Client";
 import { buildMiniMaxH3Graph } from "../scriptProjects/comfyScriptProjectClient";
 
 import { applyModelGraphSettings } from "./applyModelGraphSettings";
 
 describe("applyModelGraphSettings", () => {
-  it("loads a custom text file with partial offload and budgets a smaller context without mutating the caller graph", () => {
-    const text = defaultModelPreferences("qwen38-27b-q3");
-    text.text = {
-      ...text.text,
-      mode: "custom",
-      gpuLayers: 12,
-      context: 8192,
-      batch: 128,
-      memoryMap: true
-    };
-    const graph: ComfyGraph = {
-      "1": {
-        class_type: "PrimitiveStringMultiline",
-        inputs: {
-          value: JSON.stringify({
-            model_path: "old.gguf",
-            n_gpu_layers: -1,
-            n_ctx: 32768,
-            max_tokens: 16000,
-            verbose: false
-          })
-        }
-      },
-      "2": {
-        class_type: "SimpleQwenVLggufV2",
-        inputs: { config_override: ["1", 0] }
+  const textGraph = (): ComfyGraph => ({
+    "1": {
+      class_type: "CLIPLoader",
+      inputs: {
+        clip_name: "qwen3.8_27b_w4a8.safetensors",
+        type: "stable_diffusion"
       }
-    };
+    },
+    "2": { class_type: "TextGenerate", inputs: { clip: ["1", 0] } }
+  });
+  it("loads a custom text file on the CPU without mutating the caller graph", () => {
+    const text = defaultModelPreferences("qwen38-27b-w4a8");
+    text.bindings["qwen38-27b-w4a8:main"] = "custom.safetensors";
+    text.encoderDevice = "cpu";
+    const graph = textGraph();
     const next = applyModelGraphSettings(
       graph,
       { models: { text }, memoryPolicy: "auto" },
-      "qwen38-27b-q3",
-      30,
-      "D:/models/custom.gguf"
+      "qwen38-27b-w4a8",
+      { encoderCpu: true, tiledDecode: false }
     );
-    expect(JSON.parse(String(next["1"].inputs.value))).toMatchObject({
-      model_path: "D:/models/custom.gguf",
-      n_gpu_layers: 12,
-      n_ctx: 8192,
-      n_batch: 128,
-      max_tokens: 4096,
-      use_mmap: true,
-      verbose: false,
-      type_k: 8,
-      type_v: 8,
-      flash_attn_type: 1,
-      extra_llama_flash_attn: true
-    });
-    expect(JSON.parse(String(graph["1"].inputs.value)).n_gpu_layers).toBe(-1);
-    const hash = JSON.parse(String(next["1"].inputs.value)).config_hash;
-    text.text.gpuLayers = 8;
-    expect(
-      JSON.parse(
-        String(
-          applyModelGraphSettings(
-            graph,
-            { models: { text }, memoryPolicy: "auto" },
-            "qwen38-27b-q3",
-            30,
-            "D:/models/custom.gguf"
-          )["1"].inputs.value
-        )
-      ).config_hash
-    ).not.toBe(hash);
-  });
-  it("uses the computed partial layer count in automatic mode and keeps the cache on CPU in CPU mode", () => {
-    const graph: ComfyGraph = {
-      a: {
-        class_type: "PrimitiveStringMultiline",
-        inputs: { value: '{"max_tokens":100}' }
-      },
-      b: {
-        class_type: "SimpleQwenVLggufV2",
-        inputs: { config_override: ["a", 0] }
+    expect(next["1"]).toEqual({
+      class_type: "CLIPLoader",
+      inputs: {
+        clip_name: "custom.safetensors",
+        type: "stable_diffusion",
+        device: "cpu"
       }
-    };
+    });
+    expect(graph).toEqual(textGraph());
+  });
+  it("leaves the recommended text model and its automatic device unchanged", () => {
     expect(
-      JSON.parse(
-        String(
-          applyModelGraphSettings(
-            graph,
-            { models: {}, memoryPolicy: "auto" },
-            "qwen38-27b-q3",
-            18
-          ).a.inputs.value
-        )
-      ).n_gpu_layers
-    ).toBe(18);
-    const text = defaultModelPreferences("auto");
-    text.text.mode = "cpu";
-    expect(
-      JSON.parse(
-        String(
-          applyModelGraphSettings(
-            graph,
-            { models: { text }, memoryPolicy: "auto" },
-            "qwen38-27b-q3",
-            18
-          ).a.inputs.value
-        )
+      applyModelGraphSettings(
+        textGraph(),
+        { models: {}, memoryPolicy: "auto" },
+        "qwen38-27b-w4a8"
       )
-    ).toMatchObject({ n_gpu_layers: 0, offload_kqv: false });
+    ).toEqual(textGraph());
   });
   it("switches the Qwen edit quant, step LoRA and loader together", () => {
     const preferences = defaultModelPreferences("native-int8-8step");
@@ -139,8 +78,7 @@ describe("applyModelGraphSettings", () => {
     const next = applyModelGraphSettings(
       graph,
       { models: { "qwen-edit": preferences }, memoryPolicy: "auto" },
-      "qwen38-27b-q3",
-      0
+      "qwen38-27b-w4a8"
     );
     expect(next.a).toEqual({
       class_type: "UNETLoader",
@@ -171,8 +109,7 @@ describe("applyModelGraphSettings", () => {
     const next = applyModelGraphSettings(
       graph,
       { models: { flux: preferences }, memoryPolicy: "auto" },
-      "qwen38-27b-q3",
-      0
+      "qwen38-27b-w4a8"
     );
     expect(next.a.inputs.unet_name).toBe("flux-2-klein-9b-Q8_0.gguf");
     expect(next.b.inputs.clip_name).toBe("qwen_3_8b_fp8mixed.safetensors");
@@ -212,14 +149,10 @@ describe("applyModelGraphSettings", () => {
         inputs: { vae_name: "minimax_h3_audio_vae_fp32.safetensors" }
       }
     };
-    const next = applyModelGraphSettings(
-      graph,
-      settings,
-      "qwen38-27b-q3",
-      0,
-      undefined,
-      { encoderCpu: true, tiledDecode: false }
-    );
+    const next = applyModelGraphSettings(graph, settings, "qwen38-27b-w4a8", {
+      encoderCpu: true,
+      tiledDecode: false
+    });
     expect(next.a.inputs.unet_name).toBe("custom-minimax.safetensors");
     expect(next.v.inputs.vae_name).toBe("custom-video-vae.safetensors");
     expect(next.x.inputs.vae_name).toBe(
@@ -227,7 +160,7 @@ describe("applyModelGraphSettings", () => {
     );
     expect(next.b.inputs).toMatchObject({ device: "cpu", type: "minimax" });
     expect(() =>
-      applyModelGraphSettings(graph, settings, "qwen38-27b-q3", 0)
+      applyModelGraphSettings(graph, settings, "qwen38-27b-w4a8")
     ).toThrow("does not advertise CPU");
   });
   it("only enables tiled decoding for an advertised capability on an image workflow", () => {
@@ -247,17 +180,14 @@ describe("applyModelGraphSettings", () => {
       applyModelGraphSettings(
         graph,
         { models: { "qwen-image": image }, memoryPolicy: "auto" },
-        "qwen38-27b-q3",
-        0
+        "qwen38-27b-w4a8"
       )
     ).toThrow("Tiled decoding");
     expect(
       applyModelGraphSettings(
         graph,
         { models: { "qwen-image": image }, memoryPolicy: "auto" },
-        "qwen38-27b-q3",
-        0,
-        undefined,
+        "qwen38-27b-w4a8",
         { encoderCpu: false, tiledDecode: true }
       ).v
     ).toEqual({
@@ -290,8 +220,7 @@ describe("applyModelGraphSettings", () => {
     const configured = applyModelGraphSettings(
       graph,
       settings,
-      "qwen38-27b-q3",
-      0
+      "qwen38-27b-w4a8"
     );
     expect(configured["2"].class_type).toBe("MiniMaxH3PDDAccApply");
     expect(configured["2"].inputs.pdd_file).toBe(minimax.miniMaxPddFilename);
@@ -299,9 +228,7 @@ describe("applyModelGraphSettings", () => {
     const explicit = applyModelGraphSettings(
       graph,
       settings,
-      "qwen38-27b-q3",
-      0,
-      undefined,
+      "qwen38-27b-w4a8",
       undefined,
       true
     );
@@ -327,8 +254,7 @@ describe("applyModelGraphSettings", () => {
     const prepared = applyModelGraphSettings(
       graph,
       { memoryPolicy: "auto", models: { minimax } },
-      "qwen38-27b-q3",
-      0
+      "qwen38-27b-w4a8"
     );
     expect(prepared["2"].inputs.lora_name).toBe(filename);
     expect(prepared["12"].inputs.steps).toBe(2);
@@ -361,9 +287,9 @@ describe("applyModelGraphSettings", () => {
       models: {},
       memoryPolicy: "auto"
     };
-    expect(
-      applyModelGraphSettings(graph, settings, "qwen38-27b-q3", 0)
-    ).toEqual(graph);
+    expect(applyModelGraphSettings(graph, settings, "qwen38-27b-w4a8")).toEqual(
+      graph
+    );
     const preferences = defaultModelPreferences("int8");
     preferences.bindings = {
       "int8:main": "custom.gguf",
@@ -371,7 +297,7 @@ describe("applyModelGraphSettings", () => {
       "int8:lora": "custom-lora.safetensors"
     };
     settings.models.minimax = preferences;
-    const next = applyModelGraphSettings(graph, settings, "qwen38-27b-q3", 0);
+    const next = applyModelGraphSettings(graph, settings, "qwen38-27b-w4a8");
     expect(next.main).toMatchObject({
       class_type: "UnetLoaderGGUF",
       inputs: { unet_name: "custom.gguf" }
@@ -379,5 +305,115 @@ describe("applyModelGraphSettings", () => {
     expect(next.main.inputs).not.toHaveProperty("weight_dtype");
     expect(next.encoder.inputs.clip_name).toBe("custom-encoder.safetensors");
     expect(next.lora.inputs.lora_name).toBe("custom-lora.safetensors");
+  });
+  const settingsWithBridgedEncoder = (): EndpointModelSettings => {
+    const minimax = defaultModelPreferences("int8");
+    minimax.bindings["int8:encoder"] = MINIMAX_H3_BRIDGED_ENCODER_FILENAME;
+    return { models: { minimax }, memoryPolicy: "auto" };
+  };
+  const h3GraphInput = {
+    prompt: "",
+    width: 512,
+    height: 512,
+    steps: 8,
+    referenceInputs: {}
+  } as const;
+  it.each([
+    [
+      "Script Project fast",
+      () => buildMiniMaxH3Graph({ ...h3GraphInput, length: 124, noiseSeed: 1 })
+    ],
+    [
+      "Script Project legacy with heretic",
+      () =>
+        buildMiniMaxH3Graph({
+          ...h3GraphInput,
+          length: 124,
+          noiseSeed: 1,
+          workflow: "legacy_ksampler",
+          textEncoder: "heretic"
+        })
+    ],
+    [
+      "editor",
+      () =>
+        buildMiniMaxH3LocalGraph({
+          ...h3GraphInput,
+          lengthFrames: 124,
+          seed: 1,
+          referenceImages: [],
+          useReferenceVideoAudio: false
+        })
+    ]
+  ])("bridges the 27B encoder into the %s H3 graph", (_name, buildGraph) => {
+    const settings = settingsWithBridgedEncoder();
+    const textPreferences = defaultModelPreferences("qwen38-27b-w4a8");
+    textPreferences.bindings["qwen38-27b-w4a8:main"] = "custom.safetensors";
+    textPreferences.encoderDevice = "cpu";
+    settings.models.text = textPreferences;
+    const prepared = applyModelGraphSettings(
+      buildGraph(),
+      settings,
+      "qwen38-27b-w4a8",
+      { encoderCpu: true, tiledDecode: false }
+    );
+    expect(prepared["5"]).toEqual({
+      class_type: "CLIPLoader",
+      inputs: {
+        clip_name: MINIMAX_H3_BRIDGED_ENCODER_FILENAME,
+        type: "minimax",
+        device: "default"
+      }
+    });
+    expect(prepared["5-encoder-bridge"]).toEqual({
+      class_type: "PlatosKeyPatchCLIP",
+      inputs: {
+        clip: ["5", 0],
+        key_file: "minimax_h3_32b_pk_lora_vision_qwen3.8_27b.safetensors",
+        strength: 1
+      }
+    });
+    expect(prepared["8"].inputs.clip).toEqual(["5-encoder-bridge", 0]);
+    expect(
+      applyModelGraphSettings(prepared, settings, "qwen38-27b-w4a8", {
+        encoderCpu: true,
+        tiledDecode: false
+      })
+    ).toEqual(prepared);
+  });
+  it("bridges H3 by default and respects an explicit native encoder", () => {
+    const graph = buildMiniMaxH3Graph({
+      ...h3GraphInput,
+      length: 124,
+      noiseSeed: 1
+    });
+    const prepared = applyModelGraphSettings(
+      graph,
+      { models: {}, memoryPolicy: "auto" },
+      "qwen38-27b-w4a8"
+    );
+    expect(prepared["5"].inputs.clip_name).toBe(
+      MINIMAX_H3_BRIDGED_ENCODER_FILENAME
+    );
+    expect(prepared["5-encoder-bridge"].class_type).toBe("PlatosKeyPatchCLIP");
+    const minimax = defaultModelPreferences("int8");
+    minimax.bindings["int8:encoder"] =
+      "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors";
+    expect(
+      applyModelGraphSettings(
+        graph,
+        { models: { minimax }, memoryPolicy: "auto" },
+        "qwen38-27b-w4a8"
+      )
+    ).toEqual(graph);
+  });
+  it("does not bridge the 27B file when it generates text", () => {
+    expect(
+      applyModelGraphSettings(
+        textGraph(),
+        settingsWithBridgedEncoder(),
+        "qwen38-27b-w4a8"
+      )
+    ).toEqual(textGraph());
   });
 });

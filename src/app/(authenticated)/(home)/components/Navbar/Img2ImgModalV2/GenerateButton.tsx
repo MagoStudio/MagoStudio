@@ -1,7 +1,9 @@
+import { CloudRenderLockTooltip } from "@app/components/CloudRenderLock/CloudRenderLockTooltip";
 import { CreditCoin } from "@components/CreditCoin";
 import { MainButton } from "@components/MainButton";
 import { Message } from "@components/Message";
 import { FIVE_MINUTES_IN_MS } from "@config/constants";
+import { useCloudRenderLockReason } from "@domains/cloud/useCloudRenderLockReason";
 import { useIsOnboardingActive } from "@domains/onboarding/useIsOnboardingActive";
 import { useIsOnboardingImageCapReached } from "@domains/onboarding/useIsOnboardingImageCapReached";
 import { useBalance } from "@domains/payment/useBalance";
@@ -15,7 +17,10 @@ import { useFormState, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
 import { isLocalApp } from "@/platform/localDesktop";
-import { resolveImageRenderProvider } from "@/platform/renderTarget";
+import {
+  imageRenderTarget,
+  resolveImageRenderProvider
+} from "@/platform/renderTarget";
 
 import { PaymentAlertAddCredits } from "../../PaymentAlertAddCredits";
 
@@ -91,7 +96,11 @@ export const GenerateButton: React.FC<GenerateButtonProps> = ({
 
   const isOnboardingPromptEmpty = isOnboardingActive && !values.prompt?.trim();
 
+  const cloudRenderLockReason = useCloudRenderLockReason({
+    isRenderedInMagoCloud: imageRenderTarget(values.model) === "cloud"
+  });
   const isGenerateButtonDisabled =
+    !!cloudRenderLockReason ||
     paymentGatesDisabled ||
     isSubmitting ||
     !isValid ||
@@ -107,26 +116,28 @@ export const GenerateButton: React.FC<GenerateButtonProps> = ({
         containerRef.current = node;
       }}
     >
-      <MainButton
-        data-testid="generate-button"
-        isDisabled={isGenerateButtonDisabled}
-        fullWidth
-        loading={isSubmitting}
-        type="submit"
-        aria-label="Generate image"
-      >
-        {label ?? t("actions.generate_image.label")}
-        {!isLocalRender && !isOnboardingActive && (
-          <CreditCoin
-            count={generationCost}
-            isFree={generationCost === 0}
-            disabled={isGenerateButtonDisabled}
-            marginLeft
-            color={paymentGatesDisabled ? "glyph-error" : "glyph-primary"}
-            icon={paymentGatesDisabled ? "out" : "default"}
-          />
-        )}
-      </MainButton>
+      <CloudRenderLockTooltip cloudRenderLockReason={cloudRenderLockReason}>
+        <MainButton
+          data-testid="generate-button"
+          isDisabled={isGenerateButtonDisabled}
+          fullWidth
+          loading={isSubmitting}
+          type="submit"
+          aria-label="Generate image"
+        >
+          {label ?? t("actions.generate_image.label")}
+          {!isLocalRender && !isOnboardingActive && (
+            <CreditCoin
+              count={generationCost}
+              isFree={generationCost === 0}
+              disabled={isGenerateButtonDisabled}
+              marginLeft
+              color={paymentGatesDisabled ? "glyph-error" : "glyph-primary"}
+              icon={paymentGatesDisabled ? "out" : "default"}
+            />
+          )}
+        </MainButton>
+      </CloudRenderLockTooltip>
       {isDrawMaskActive && (
         <Message variant="warning" placement="top" anchorRef={containerRef}>
           {t("img2imgForms.draw_mask.save_mask_to_continue")}

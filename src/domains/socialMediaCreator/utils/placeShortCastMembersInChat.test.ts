@@ -84,7 +84,8 @@ const placeRedrawnPeach = ({
       cardsByCreatedAt
     ),
     afterIdeaDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
-    displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT
+    displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT,
+    isShortRunInProgress: true
   })[1];
 
 describe("placeShortCastMembersInChat", () => {
@@ -101,7 +102,8 @@ describe("placeShortCastMembersInChat", () => {
         sheetGroups: [buildSheetGroup("peach", [FIRST_CAST_AT])],
         chatMessages: buildChatMessages([CHANGE_REQUEST_AT, CHANGE_REPLY_AT]),
         afterIdeaDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
-        displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT
+        displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT,
+        isShortRunInProgress: true
       })
     ).toEqual([
       expect.objectContaining({
@@ -135,7 +137,8 @@ describe("placeShortCastMembersInChat", () => {
         LATER_QUESTION_AT
       ]),
       afterIdeaDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
-      displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT
+      displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT,
+      isShortRunInProgress: true
     });
 
     expect(
@@ -163,7 +166,8 @@ describe("placeShortCastMembersInChat", () => {
       ],
       chatMessages: buildChatMessages([CHANGE_REQUEST_AT, CHANGE_REPLY_AT]),
       afterIdeaDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
-      displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT
+      displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT,
+      isShortRunInProgress: true
     });
 
     expect(peachInChat.afterDisplayedMessageCount).toBe(
@@ -182,7 +186,8 @@ describe("placeShortCastMembersInChat", () => {
         ],
         chatMessages: buildChatMessages([CHANGE_REQUEST_AT, CHANGE_REPLY_AT]),
         afterIdeaDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
-        displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT
+        displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT,
+        isShortRunInProgress: true
       })
     ).toEqual([
       expect.objectContaining({
@@ -201,7 +206,8 @@ describe("placeShortCastMembersInChat", () => {
         sheetGroups: [buildSheetGroup("peach", [FIRST_CAST_AT])],
         chatMessages: buildChatMessages([]),
         afterIdeaDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
-        displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT
+        displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT,
+        isShortRunInProgress: true
       })
     ).toEqual([
       expect.objectContaining({
@@ -220,12 +226,13 @@ describe("placeShortCastMembersInChat", () => {
         sheetGroups: [],
         chatMessages: buildChatMessages([]),
         afterIdeaDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
-        displayedMessageCountAtChatEnd: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT
+        displayedMessageCountAtChatEnd: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
+        isShortRunInProgress: true
       })
     ).toEqual([
       expect.objectContaining({
         afterDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
-        castMemberPictureState: "waiting"
+        castMemberPictureState: "beingDrawn"
       })
     ]);
   });
@@ -239,12 +246,13 @@ describe("placeShortCastMembersInChat", () => {
         sheetGroups: [],
         chatMessages: buildChatMessages([CHANGE_REQUEST_AT, CHANGE_REPLY_AT]),
         afterIdeaDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
-        displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT
+        displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT,
+        isShortRunInProgress: true
       })
     ).toEqual([
       expect.objectContaining({
         afterDisplayedMessageCount: CHAT_END_DISPLAYED_MESSAGE_COUNT,
-        castMemberPictureState: "waiting"
+        castMemberPictureState: "beingDrawn"
       })
     ]);
   });
@@ -262,7 +270,8 @@ describe("placeShortCastMembersInChat", () => {
         sheetGroups: [],
         chatMessages: buildChatMessages([CHANGE_REQUEST_AT, CHANGE_REPLY_AT]),
         afterIdeaDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
-        displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT
+        displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT,
+        isShortRunInProgress: true
       })
     ).toEqual([
       expect.objectContaining({
@@ -322,5 +331,35 @@ describe("placeShortCastMembersInChat", () => {
         }
       }).afterDisplayedMessageCount
     ).toBe(movedDownCount);
+  });
+
+  it("keeps the cast in the order its first pictures were made, not in the server's order", () => {
+    const castMembersInChat = placeShortCastMembersInChat({
+      shortCast: ["christmas_tree", "miya", "verdi", "waiting_room"].map(
+        (token) =>
+          buildCastMember({
+            token,
+            url:
+              token === "waiting_room" ? null : "https://assets.example/a.jpg",
+            status: token === "waiting_room" ? "waiting" : "ready"
+          })
+      ),
+      sheetGroups: [
+        buildSheetGroup("christmas_tree", ["2026-12-17T19:18:53+00:00"]),
+        buildSheetGroup("miya", [
+          "2026-12-17T19:50:40+00:00",
+          "2026-12-17T19:18:40.7+00:00"
+        ]),
+        buildSheetGroup("verdi", ["2026-12-17T19:18:40.6+00:00"])
+      ],
+      chatMessages: [],
+      afterIdeaDisplayedMessageCount: AFTER_IDEA_DISPLAYED_MESSAGE_COUNT,
+      displayedMessageCountAtChatEnd: CHAT_END_DISPLAYED_MESSAGE_COUNT,
+      isShortRunInProgress: true
+    });
+
+    expect(castMembersInChat.map(({ castMember }) => castMember.token)).toEqual(
+      ["verdi", "miya", "christmas_tree", "waiting_room"]
+    );
   });
 });

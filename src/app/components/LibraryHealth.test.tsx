@@ -152,3 +152,21 @@ it("drops an action result once the issues it was about change", async () => {
   expect(await screen.findByText(/Render failed/)).toBeVisible();
   expect(screen.queryByText("Details copied.")).toBeNull();
 });
+
+it("says a missing file was probably moved or deleted", async () => {
+  stubLibrary([
+    {
+      id: "media:clip",
+      kind: "asset",
+      missingFilePath: "C:/videos/clip.mp4",
+      message: "ENOENT"
+    }
+  ]);
+  renderPanel();
+  expect(
+    await screen.findByText(
+      /File not found\. It was probably moved or deleted: C:\/videos\/clip\.mp4/
+    )
+  ).toBeVisible();
+  expect(screen.queryByText(/ENOENT/)).toBeNull();
+});

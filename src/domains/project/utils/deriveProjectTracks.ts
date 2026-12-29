@@ -1,3 +1,4 @@
+import { getClipAtShotFps } from "@domains/track/utils/frameCoordinates/getClipAtShotFps";
 import { getTrackAssetData } from "@domains/track/utils/getTrackAssetData";
 import { filterEligibleLayers } from "@domains/track/utils/trackEligibility";
 import { LayerType } from "@schemas/layer";
@@ -20,13 +21,17 @@ export const deriveProjectTracks = (project: Project): Project => ({
             if (layer.type !== LayerType.RENDER) return layer;
             return {
               ...layer,
-              clips: layer.clips.map((clip) => ({
-                ...clip,
-                asset: {
-                  ...clip.asset,
-                  data: { ...clip.asset.data, fps: sourceFps }
-                }
-              }))
+              clips: layer.clips.map((clip) => {
+                if (project.origin)
+                  return getClipAtShotFps({ clip, shotFps: sourceFps });
+                return {
+                  ...clip,
+                  asset: {
+                    ...clip.asset,
+                    data: { ...clip.asset.data, fps: sourceFps }
+                  }
+                };
+              })
             };
           })
         : filteredLayers;

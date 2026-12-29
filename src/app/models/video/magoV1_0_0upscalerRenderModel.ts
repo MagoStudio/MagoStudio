@@ -89,11 +89,11 @@ const calcEstimatedRenderTime: CalcEstimatedRenderTimeFunction = (
 
 export const magoV1_0_0upscalerRenderModel: VideoModelDefinition = {
   name: VideoEngine.v1_0_0_upscaler,
-  capabilities: {},
+  capabilities: { isRetired: true },
   displayName: "Creative upscaler",
   description: "Retrieve detail and upscale",
   type: "render",
-  status: "active",
+  status: "hidden",
   category: ModelCategory.UPSCALE,
   modeAvailability: {
     isRelaxedModeAvailable: true

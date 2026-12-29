@@ -1,5 +1,6 @@
 "use client";
 
+import { waitUntilOnlineOrAborted } from "@utils/waitUntilOnlineOrAborted";
 import axios, { AxiosInstance, isAxiosError } from "axios";
 
 const HTTP_UNAUTHORIZED = 401;
@@ -34,6 +35,12 @@ const ensureRequestInterceptor = (): void => {
   if (requestInterceptorId !== null) return;
   requestInterceptorId = backendApiClient.interceptors.request.use(
     async (config) => {
+      const shouldWaitForNetwork =
+        config.method?.toLowerCase() !== "get" && !config.shouldFailWhenOffline;
+      if (shouldWaitForNetwork)
+        await waitUntilOnlineOrAborted(
+          config.signal as AbortSignal | undefined
+        );
       if (apiKeyReadyPromise) await apiKeyReadyPromise;
 
       if (getTokenFunction) {

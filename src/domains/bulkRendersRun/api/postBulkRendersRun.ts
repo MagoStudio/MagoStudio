@@ -13,7 +13,8 @@ export const postBulkRendersRun = async (
   const validatedRequest = CreateBulkRendersRunRequestSchema.parse(request);
   const response = await backendApiClient.post(
     "/agent/plans",
-    validatedRequest
+    validatedRequest,
+    { shouldFailWhenOffline: true }
   );
   return BulkRendersRunSchema.parse(response.data);
 };

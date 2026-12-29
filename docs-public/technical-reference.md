@@ -162,7 +162,7 @@ go main → `text-model:request` → renderer `TextModelWorker` → backend.
 | `ltx_2_3_spatial_upscaler`  | LTX 2.3 Spatial Upscaler (Local), x2 / x4                                                                               |
 | `qwen` (image)              | Qwen Image Edit 2511. Setups: `gguf-q5-4step` (default), `native-int8-8step`, `flux2-klein-4b-q8`, `flux2-klein-9b-q8`. |
 | Script Project stills       | `qwen_image_2512_local`, `flux2_klein_4b_q8_local`, `flux2_klein_9b_q8_local`                                           |
-| Text                        | `qwen38-27b-q5`, `qwen38-27b-q3`                                                                                        |
+| Text                        | `qwen38-27b-w4a8` (default), `qwen38-27b-q3` and `qwen38-27b-q5` (llama.cpp)                                            |
 | Vision                      | `qwen3-vl-4b-heretic-int8` (default), `qwen3-vl-2b-gguf`                                                                |
 
 **Mago Cloud**

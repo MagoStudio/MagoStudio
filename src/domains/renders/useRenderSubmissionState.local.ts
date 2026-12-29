@@ -23,6 +23,7 @@ import { useGetTrackById } from "@/domains/track/useGetTrackById";
 import { resolveRenderProvider } from "@/platform/renderTarget";
 
 import { useAdjustedFrameRange } from "./useAdjustedFrameRange";
+import { useReferenceFrameImageSizes } from "./useReferenceFrameImageSizes";
 import { useRenderDurationLimits } from "./useRenderDurationLimits";
 import { useRenderImageDimensions } from "./useRenderImageDimensions";
 import {
@@ -78,6 +79,7 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
   const renderSettingsValues = useAtomValue(renderSettingsValuesAtom);
   const selectedModel = useAtomValue(selectedModelAtom);
   const sources = useAtomValue(sourceImagesAtom);
+  const referenceImageSizes = useReferenceFrameImageSizes(sources);
   const inputTrackIdAtom = useInputTrackIdAtom();
   const inputTrackId = useAtomValue(inputTrackIdAtom);
 
@@ -147,7 +149,7 @@ export const useRenderSubmissionState = (): RenderSubmissionState => {
       doesSubscriptionGrantAccess
     }),
     sourceVideoFrameCount,
-    referenceImageSizes: []
+    referenceImageSizes
   });
 
   const translateReasonKey = (reasonKey: string | undefined) =>

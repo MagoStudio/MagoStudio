@@ -64,12 +64,12 @@ export const RENDER_MODELS: VideoModelDefinition[] = [
 ];
 
 export const UPSCALE_MODELS: VideoEngine[] = [
+  VideoEngine.topaz_precision,
   VideoEngine.v1_0_0_upscaler,
   VideoEngine.v2_0_0_esrgan_upscaler,
-  VideoEngine.topaz_precision,
   VideoEngine.V7_0_0
 ];
 
 export { QUALITY_RETRY_UNSUPPORTED_ENGINES, VIDEO_ONLY_ENGINES } from "./types";
 
-export const DEFAULT_RENDER_MODEL = magoV3_4_0RenderModel;
+export const DEFAULT_RENDER_MODEL = happyWanVideoToVideoModel;

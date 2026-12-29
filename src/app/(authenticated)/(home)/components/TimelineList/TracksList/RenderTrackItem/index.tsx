@@ -20,6 +20,7 @@ import { useVideoModelsOfSelectedProjectType } from "@home/hooks/useVideoModelsO
 import { getToolForEngine } from "@hooks/tool/getToolForEngine";
 import { useTool } from "@hooks/tool/useTool";
 import { VideoEngine } from "@models/video/types";
+import { v5_1_0InpaintingRenderModel } from "@models/video/v5_1_0InpaintingVideoModel";
 import { Layer } from "@schemas/layer";
 import {
   useIsSettingsEditorOpenAtom,
@@ -107,7 +108,10 @@ export const RenderTrackItem: React.FC<TrackItemProps> = ({
   const isTrackModelOutsideProjectType = trackModel === undefined;
   const isReuseDisabled =
     isTrackModelOutsideProjectType || trackModel.status === "deprecated";
-  const canUseMaskAsInpaintingInput = isMaskTrack(track) && isFinished;
+  const isMagoInpaintSelectable =
+    v5_1_0InpaintingRenderModel.status !== "hidden";
+  const canUseMaskAsInpaintingInput =
+    isMagoInpaintSelectable && isMaskTrack(track) && isFinished;
 
   const handleUseMaskAsInpaintingInput = () => {
     setTool("render-video");

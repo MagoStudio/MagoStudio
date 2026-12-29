@@ -19,13 +19,13 @@ import { LOCAL_NODE_PACK_PINS } from "./localNodePackPins";
 const GIB = 1_073_741_824;
 
 describe("local model groups", () => {
-  it("puts every manifest bundle in exactly one group", () => {
+  it("shares only W4A8 between Minimal and Local LLM", () => {
     for (const bundle of LOCAL_MODEL_BUNDLES)
       expect(
         LOCAL_MODEL_GROUPS.filter((group) =>
           allBundleIdsOfModelGroup(group).includes(bundle.id)
         )
-      ).toHaveLength(1);
+      ).toHaveLength(bundle.id === "local-llm" ? 2 : 1);
   });
 
   it("makes Minimal exactly the bundles the starter install always required", () => {
@@ -77,7 +77,7 @@ describe("local model groups", () => {
       resolveSelectedHardwareVariant(findLocalModelGroup("local-llm"), {
         "local-llm": "removed-variant"
       })?.id
-    ).toBe("qwen38-27b-q5");
+    ).toBe("qwen38-27b-w4a8");
     expect(
       resolveSelectedHardwareVariant(findLocalModelGroup("qwen-image"), {})
     ).toBeNull();
@@ -86,9 +86,9 @@ describe("local model groups", () => {
   it("gives each hardware variant of a group its own video memory minimum", () => {
     for (const { hardwareVariants } of LOCAL_MODEL_GROUPS) {
       if (!hardwareVariants) continue;
-      const minimums = hardwareVariants.map(
-        (variant) => variant.minimumVideoMemoryGigabytes
-      );
+      const minimums = hardwareVariants
+        .map((variant) => variant.minimumVideoMemoryGigabytes)
+        .filter((minimum) => minimum !== null);
       expect(new Set(minimums).size).toBe(minimums.length);
     }
   });
@@ -100,11 +100,16 @@ describe("local model groups", () => {
 
   it("pins every node pack a group installs", () => {
     for (const group of LOCAL_MODEL_GROUPS)
-      for (const nodePack of group.nodePacks)
+      for (const nodePack of [
+        ...group.nodePacks,
+        ...(group.hardwareVariants ?? []).flatMap(
+          (variant) => variant.nodePacks ?? []
+        )
+      ])
         expect(LOCAL_NODE_PACK_PINS[nodePack.repositoryUrl]).toBeDefined();
   });
 
-  it("installs only the Local LLM variant saved in Settings", () => {
+  it("keeps the original GGUF bundle for a saved Q3 selection", () => {
     expect(
       resolveModelGroupBundles("local-llm", {
         "local-llm": "qwen38-27b-q3"
@@ -112,22 +117,16 @@ describe("local model groups", () => {
     ).toEqual(["local-llm-q3"]);
   });
 
-  it("labels the Local LLM variants Q3 and Q5", () => {
-    expect(hardwareVariantLabel("local-llm", "qwen38-27b-q3")).toBe("Q3");
-    expect(hardwareVariantLabel("local-llm", "qwen38-27b-q5")).toBe("Q5");
-  });
-
-  it("picks Q5 from 24 GB of video memory and Q3 below it or when unknown", () => {
+  it("recommends W4A8 whatever the video memory", () => {
     const localLlmHardwareVariants =
       findLocalModelGroup("local-llm").hardwareVariants ?? [];
-    const pickLocalLlmVariant = (videoMemoryBytes: number | null) =>
-      pickHardwareVariantForVideoMemory(
-        localLlmHardwareVariants,
-        videoMemoryBytes
-      );
-    expect(pickLocalLlmVariant(24 * GIB)).toBe("qwen38-27b-q5");
-    expect(pickLocalLlmVariant(24_564 * 1_048_576)).toBe("qwen38-27b-q5");
-    expect(pickLocalLlmVariant(16 * GIB)).toBe("qwen38-27b-q3");
-    expect(pickLocalLlmVariant(null)).toBe("qwen38-27b-q3");
+    for (const videoMemoryBytes of [24 * GIB, 8 * GIB, null])
+      expect(
+        pickHardwareVariantForVideoMemory(
+          localLlmHardwareVariants,
+          videoMemoryBytes
+        )
+      ).toBe("qwen38-27b-w4a8");
+    expect(hardwareVariantLabel("local-llm", "qwen38-27b-w4a8")).toBe("W4A8");
   });
 });

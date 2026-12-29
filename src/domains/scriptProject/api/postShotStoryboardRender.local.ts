@@ -33,24 +33,28 @@ export const postShotStoryboardRender = async (
   }
   const model = request.renderModel ?? "gpt_image_2_5_azure_t2i";
   const [source, ...references] = request.inputImageAssetIds;
-  await backendApiClient.post("/assets/img2img/render", {
-    timeline_id: request.sheetsTimelineId,
-    sheet_token: buildStoryboardSheetToken(request.shotTimelineId),
-    sheet_name: "Storyboard",
-    img_file_type: "png",
-    render_model: source
-      ? SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL[model]
-      : model,
-    render_mode: "credits",
-    spec: {},
-    ...(source ? { source_asset: source, frame: 0 } : {}),
-    settings: {
-      prompt: request.prompt,
-      width: 1536,
-      height: 864,
-      ...(source
-        ? { input_image_id: source, reference_images: references }
-        : {})
-    }
-  });
+  await backendApiClient.post(
+    "/assets/img2img/render",
+    {
+      timeline_id: request.sheetsTimelineId,
+      sheet_token: buildStoryboardSheetToken(request.shotTimelineId),
+      sheet_name: "Storyboard",
+      img_file_type: "png",
+      render_model: source
+        ? SHEET_IMAGE_EDIT_MODEL_BY_RENDER_MODEL[model]
+        : model,
+      render_mode: "credits",
+      spec: {},
+      ...(source ? { source_asset: source, frame: 0 } : {}),
+      settings: {
+        prompt: request.prompt,
+        width: 1536,
+        height: 864,
+        ...(source
+          ? { input_image_id: source, reference_images: references }
+          : {})
+      }
+    },
+    { shouldFailWhenOffline: true }
+  );
 };

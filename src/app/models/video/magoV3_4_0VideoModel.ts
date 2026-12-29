@@ -66,7 +66,7 @@ export const magoV3_4_0RenderModel: VideoModelDefinition = {
   displayName: "Mago Transform",
   description: "High resolution renders for video transformations",
   type: "render",
-  status: "active",
+  status: "hidden",
   category: ModelCategory.TRANSFORMATION_VFX,
   modeAvailability: {
     isRelaxedModeAvailable: true
@@ -84,6 +84,7 @@ export const magoV3_4_0RenderModel: VideoModelDefinition = {
   isSourceImageRequired: true,
   isWanModel: true,
   capabilities: {
+    isRetired: true,
     wireSourceRoles: ["reference_frame", "key_frame"],
     supportsFacemeshBlending: false,
     supportsBulkRendering: true

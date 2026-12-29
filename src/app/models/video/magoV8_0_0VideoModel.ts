@@ -46,11 +46,11 @@ const calcEstimatedRenderTime: CalcEstimatedRenderTimeFunction = (
 
 export const magoV8_0_0RenderModel: VideoModelDefinition = {
   name: VideoEngine.V8_0_0,
-  capabilities: {},
+  capabilities: { isRetired: true },
   displayName: "Mago Clean Plate",
   description: "Removes subjects and reconstructs the empty background",
   type: "render",
-  status: "active",
+  status: "hidden",
   category: ModelCategory.TRANSFORMATION_VFX,
   modeAvailability: {
     isRelaxedModeAvailable: true

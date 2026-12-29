@@ -2,10 +2,16 @@ import path from "node:path";
 
 import { findFilenameIgnoringCase } from "../../shared/findFilenameIgnoringCase";
 import { LOCAL_MODEL_DEFINITIONS } from "../../shared/localModelDefinitions";
+import {
+  MINIMAX_H3_ENCODER_BRIDGE_NODE,
+  MINIMAX_H3_NATIVE_ENCODER_FILENAME,
+  MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_FILENAME,
+  MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_INPUT
+} from "../../shared/minimaxH3EncoderBridge";
 import { asRecord } from "../comfy/asRecord";
 import { comboChoices } from "../comfy/comboChoices";
 import { normalizeComfyEndpoint } from "../comfy/normalizeComfyEndpoint";
-import { readConfiguredTextModelPath } from "../modelSettings/modelRuntimeHooks";
+import { readConfiguredGguf } from "../modelSettings/modelRuntimeHooks";
 import { prepareModelRequirements } from "../modelSettings/prepareModelRequirements";
 
 import type { ModelGroupItem } from "./listModelGroupItems";
@@ -13,10 +19,11 @@ import type { ModelGroupItem } from "./listModelGroupItems";
 const REQUEST_TIMEOUT_MS = 5_000;
 
 const NODE_PACK_NODES: Record<string, string[]> = {
+  "comfyui-h3-text-encoders": [MINIMAX_H3_ENCODER_BRIDGE_NODE],
+  "comfyui_simple_qwen3-vl-gguf": ["SimpleQwenVLggufV2"],
   "comfyui-kjnodes": ["MiniMaxChunkFeedForward"],
   "comfyui-videohelpersuite": ["VHS_LoadVideo"],
   "comfyui-gguf": ["UnetLoaderGGUF"],
-  "comfyui_simple_qwen3-vl-gguf": ["SimpleQwenVLggufV2"],
   "comfyui-crossviewwarp": ["CrossViewWarp"]
 };
 
@@ -24,6 +31,10 @@ const MODEL_LOADERS: Record<string, [string, string]> = {
   diffusion_models: ["UNETLoader", "unet_name"],
   unet: ["UnetLoaderGGUF", "unet_name"],
   text_encoders: ["CLIPLoader", "clip_name"],
+  clip_projections: [
+    MINIMAX_H3_ENCODER_BRIDGE_NODE,
+    MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_INPUT
+  ],
   vae: ["VAELoader", "vae_name"],
   latent_upscale_models: ["LatentUpscaleModelLoader", "model_name"],
   loras: ["LoraLoaderModelOnly", "lora_name"],
@@ -41,7 +52,8 @@ export type RunningComfyAvailability = (
 // Availability belongs to the configured server. Item paths remain installation
 // destinations, and runtime observations must never become managed-install hashes.
 export const readRunningComfyAvailability = async (
-  endpoint: string
+  endpoint: string,
+  textVariant = "qwen38-27b-w4a8"
 ): Promise<RunningComfyAvailability | null> => {
   try {
     const normalized = normalizeComfyEndpoint(endpoint);
@@ -49,10 +61,12 @@ export const readRunningComfyAvailability = async (
       string,
       { node: string; input: string; filename: string }
     >();
+    let needsBridge = true;
     const configuredLoaders = new Map<string, Set<string>>();
     for (const definition of LOCAL_MODEL_DEFINITIONS) {
-      if (!definition.wizardGroup || definition.runtime !== "comfy") continue;
+      if (!definition.wizardGroup) continue;
       for (const variant of definition.variants) {
+        if (definition.id === "text" && variant.id !== textVariant) continue;
         const prepared = await prepareModelRequirements(
           normalized,
           {
@@ -60,29 +74,33 @@ export const readRunningComfyAvailability = async (
             files: variant.components.map((component) => ({
               node: component.loader,
               input: component.input,
-              filename: component.filename
+              filename:
+                definition.id === "minimax" && component.role === "encoder"
+                  ? MINIMAX_H3_NATIVE_ENCODER_FILENAME
+                  : component.filename
             }))
           },
           true
         );
-        prepared.files.forEach((file, index) =>
-          configuredFiles.set(
-            `${definition.wizardGroup}:${variant.components[index].filename}`,
-            file
-          )
-        );
+        prepared.files.forEach((file, index) => {
+          const component = variant.components[index];
+          const itemKey = `${definition.wizardGroup}:${component.filename}`;
+          if (definition.id === "minimax" && component.role === "encoder") {
+            needsBridge = prepared.encoderBridgeAdapterFiles.length > 0;
+            const adapter = prepared.encoderBridgeAdapterFiles[0];
+            if (adapter)
+              configuredFiles.set(
+                "minimal:" + MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_FILENAME,
+                adapter
+              );
+          }
+          configuredFiles.set(itemKey, file);
+        });
         configuredLoaders.set(
           definition.wizardGroup,
           new Set(prepared.files.map((file) => file.node))
         );
       }
-    }
-    let customText: string | null = null;
-    let textUnavailable = false;
-    try {
-      customText = await readConfiguredTextModelPath(normalized);
-    } catch {
-      textUnavailable = true;
     }
     const getJson = async (route: string): Promise<unknown> => {
       const response = await fetch(`${normalized}${route}`, {
@@ -96,32 +114,44 @@ export const readRunningComfyAvailability = async (
     };
     const nodeNames = [
       ...new Set([
-        ...Object.values(NODE_PACK_NODES).flat(),
-        ...Object.values(MODEL_LOADERS).map(([node]) => node)
+        ...Object.values(NODE_PACK_NODES)
+          .flat()
+          .filter(
+            (name) =>
+              name !== "SimpleQwenVLggufV2" || textVariant !== "qwen38-27b-w4a8"
+          ),
+        ...Object.values(MODEL_LOADERS).map(([node]) => node),
+        ...[...configuredFiles.values()].map((file) => file.node)
       ])
     ];
-    const [entries, ggufFiles] = await Promise.all([
-      Promise.all(
-        nodeNames.map(async (name) => {
-          const info = asRecord(
-            await getJson(`/object_info/${encodeURIComponent(name)}`)
-          );
-          if (!info) throw new Error("Invalid ComfyUI node inventory");
-          return [name, info[name]] as const;
-        })
-      ),
-      getJson("/models/clip_gguf").catch(() => [])
-    ]);
-    const nodes = Object.fromEntries(entries);
-    const textModels = new Set(
-      Array.isArray(ggufFiles)
-        ? ggufFiles
-            .filter((file): file is string => typeof file === "string")
-            .map(basename)
-        : []
+    const entries = await Promise.all(
+      nodeNames.map(async (name) => {
+        const info = asRecord(
+          await getJson(`/object_info/${encodeURIComponent(name)}`)
+        );
+        if (!info) throw new Error("Invalid ComfyUI node inventory");
+        return [name, info[name]] as const;
+      })
     );
+    const nodes = Object.fromEntries(entries);
+    const configuredGguf = await readConfiguredGguf(normalized, textVariant);
+    const ggufFiles =
+      textVariant === "qwen38-27b-w4a8"
+        ? []
+        : await getJson("/models/clip_gguf").catch(() => []);
+
     return (item, groupId) => {
       if (item.kind === "node-pack") {
+        if (
+          item.name.toLowerCase() === "comfyui_simple_qwen3-vl-gguf" &&
+          configuredGguf?.isPackageInstalled === false
+        )
+          return false;
+        if (
+          !needsBridge &&
+          item.name.toLowerCase() === "comfyui-h3-text-encoders"
+        )
+          return true;
         const loaders = groupId ? configuredLoaders.get(groupId) : undefined;
         if (
           item.name.toLowerCase() === "comfyui-gguf" &&
@@ -135,17 +165,26 @@ export const readRunningComfyAvailability = async (
           requiredNodes.every((name) => !!asRecord(nodes[name]))
         );
       }
+      const itemKey = `${groupId}:${item.name}`;
       if (
-        item.name.toLowerCase().endsWith(".gguf") &&
-        path.basename(path.dirname(item.absolutePath)) === "text_encoders"
+        !needsBridge &&
+        item.name === MINIMAX_H3_ENCODER_BRIDGE_ADAPTER_FILENAME
       )
+        return true;
+      const selected = configuredFiles.get(itemKey);
+      if (selected?.node === "SimpleQwenVLggufV2" && Array.isArray(ggufFiles))
         return (
-          !textUnavailable &&
-          (!!customText || textModels.has(basename(item.name)))
+          !!(
+            configuredGguf?.path &&
+            configuredGguf.filename === selected.filename
+          ) ||
+          !!findFilenameIgnoringCase(
+            ggufFiles.filter(
+              (file): file is string => typeof file === "string"
+            ),
+            selected.filename
+          )
         );
-      const selected = groupId
-        ? configuredFiles.get(`${groupId}:${item.name}`)
-        : undefined;
       if (selected)
         return !!findFilenameIgnoringCase(
           comboChoices(nodes[selected.node], selected.input),

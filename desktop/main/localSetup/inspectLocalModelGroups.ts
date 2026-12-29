@@ -99,7 +99,9 @@ export const inspectLocalModelGroups = async (
     | "getInstalledModelGroups"
     | "recordInstalledModelGroup"
   > &
-    Partial<Pick<LibrarySettings, "getComfyEndpoint">>,
+    Partial<Pick<LibrarySettings, "getComfyEndpoint">> & {
+      getScriptTextVariantOverride?: () => Promise<string | null>;
+    },
   selectedModelGroupVariantsOverride?: SelectedModelGroupVariants
 ): Promise<{
   isGetStartedInstall: boolean;
@@ -110,6 +112,10 @@ export const inspectLocalModelGroups = async (
   const selectedModelGroupVariants =
     selectedModelGroupVariantsOverride ??
     (await settings.getSelectedModelGroupVariants());
+  if (!selectedModelGroupVariantsOverride) {
+    const override = await settings.getScriptTextVariantOverride?.();
+    if (override) selectedModelGroupVariants["local-llm"] = override;
+  }
   const isGetStartedInstall =
     localModelsRoot !== null &&
     (await stat(resolveStarterEnginePaths(localModelsRoot).engineMarker)
@@ -117,7 +123,10 @@ export const inspectLocalModelGroups = async (
       .catch(() => false));
   const installedModelGroups = await settings.getInstalledModelGroups();
   const runningAvailability = settings.getComfyEndpoint
-    ? await readRunningComfyAvailability(await settings.getComfyEndpoint())
+    ? await readRunningComfyAvailability(
+        await settings.getComfyEndpoint(),
+        selectedModelGroupVariants["local-llm"]
+      )
     : null;
   const directoryListings = new Map<string, Promise<string[]>>();
   const groups = await Promise.all(
@@ -132,6 +141,12 @@ export const inspectLocalModelGroups = async (
       const recordedItemSha256s = runningAvailability
         ? undefined
         : installedModelGroups[groupId];
+      const sharedHashes =
+        groupId === "minimal"
+          ? installedModelGroups["local-llm"]
+          : groupId === "local-llm"
+            ? installedModelGroups.minimal
+            : undefined;
       if (runningAvailability)
         for (const item of items) {
           if (runningAvailability(item, groupId)) presentItems.add(item);
@@ -146,14 +161,20 @@ export const inspectLocalModelGroups = async (
               item,
               file,
               undefined,
-              recordedItemSha256s
+              [...(recordedItemSha256s ?? []), ...(sharedHashes ?? [])]
             );
             verifiedHashes.set(item, matched?.sha256 ?? null);
           }
         }
       const resolved = resolveModelGroupInstallState({
         items,
-        recordedItemSha256s,
+        recordedItemSha256s: recordedItemSha256s && [
+          ...recordedItemSha256s,
+          ...(sharedHashes ?? [])
+        ],
+        wasInstalledBefore:
+          installedModelGroups[groupId] !== undefined &&
+          (isGetStartedInstall || !runningAvailability),
         verifiedHashes,
         presentItems
       });

@@ -1,3 +1,4 @@
+import { isComfyVersionAtLeast } from "../../../../../../../desktop/shared/isComfyVersionAtLeast";
 import type { ModelSettingsSnapshot } from "../../../../../../../desktop/shared/modelSettings";
 
 export const componentSetupStatus = (
@@ -28,9 +29,10 @@ export const modelSetupStatus = (
   const main = snapshot.components.find(({ role }) => role === "main");
   if (snapshot.model !== "minimax" && main?.status === "missing") return null;
   if (
+    isComfyVersionAtLeast(snapshot.comfyVersion) === false ||
+    snapshot.isLlamaCppPackageInstalled === false ||
     !snapshot.loadersAvailable ||
     snapshot.missingWorkflowNodes.length > 0 ||
-    snapshot.isLlamaCppPackageInstalled === false ||
     snapshot.components.some(({ status }) => status === "missing")
   )
     return false;

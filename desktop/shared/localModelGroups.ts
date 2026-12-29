@@ -22,7 +22,8 @@ export interface LocalModelGroupHardwareVariant {
   id: LocalModelGroupVariantId;
   label: string;
   bundleIds: readonly string[];
-  minimumVideoMemoryGigabytes: number;
+  minimumVideoMemoryGigabytes: number | null;
+  nodePacks?: readonly LocalModelGroupNodePack[];
 }
 
 interface LocalModelGroupDefinition {
@@ -45,6 +46,11 @@ const LOCAL_MODEL_GROUP_DEFINITIONS = [
     isAlwaysInstalled: true,
     nodePacks: [
       {
+        repositoryUrl:
+          "https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders",
+        customNodesFolderName: "ComfyUI-H3-Text-Encoders"
+      },
+      {
         repositoryUrl: "https://github.com/kijai/ComfyUI-KJNodes",
         customNodesFolderName: "comfyui-kjnodes"
       },
@@ -56,6 +62,7 @@ const LOCAL_MODEL_GROUP_DEFINITIONS = [
     ],
     bundleIds: [
       "qwen-vl",
+      "local-llm",
       "minimax-h3",
       "minimax-h3-draft-lora",
       "minimax-h3-turbo-lora",
@@ -65,34 +72,27 @@ const LOCAL_MODEL_GROUP_DEFINITIONS = [
   {
     id: "local-llm",
     isAlwaysInstalled: false,
-    nodePacks: [
-      {
-        repositoryUrl: "https://github.com/KLL535/ComfyUI_Simple_Qwen3-VL-gguf",
-        customNodesFolderName: "ComfyUI_Simple_Qwen3-VL-gguf"
-      }
-    ],
+    nodePacks: [],
     bundleIds: [],
-    hardwareVariants: [
-      {
-        id: "qwen38-27b-q3",
-        label: "Q3",
-        bundleIds: LOCAL_MODEL_DEFINITIONS.find(
-          (model) => model.id === "text"
-        )!.variants.find((variant) => variant.id === "qwen38-27b-q3")!
-          .bundleIds,
-        minimumVideoMemoryGigabytes: 0
-      },
-      {
-        id: "qwen38-27b-q5",
-        label: "Q5",
-        bundleIds: LOCAL_MODEL_DEFINITIONS.find(
-          (model) => model.id === "text"
-        )!.variants.find((variant) => variant.id === "qwen38-27b-q5")!
-          .bundleIds,
-        minimumVideoMemoryGigabytes: 24
-      }
-    ],
-    defaultHardwareVariantId: "qwen38-27b-q5"
+    hardwareVariants: LOCAL_MODEL_DEFINITIONS.find(
+      (model) => model.id === "text"
+    )!.variants.map(({ id, label, bundleIds }) => ({
+      id,
+      label,
+      bundleIds,
+      minimumVideoMemoryGigabytes: id === "qwen38-27b-w4a8" ? 0 : null,
+      nodePacks:
+        id === "qwen38-27b-w4a8"
+          ? []
+          : [
+              {
+                repositoryUrl:
+                  "https://github.com/KLL535/ComfyUI_Simple_Qwen3-VL-gguf",
+                customNodesFolderName: "ComfyUI_Simple_Qwen3-VL-gguf"
+              }
+            ]
+    })),
+    defaultHardwareVariantId: "qwen38-27b-w4a8"
   },
   {
     id: "qwen-image",
@@ -221,14 +221,17 @@ export const pickHardwareVariantForVideoMemory = (
       ? 0
       : Math.round(videoMemoryBytes / BYTES_PER_GIGABYTE);
   const fittingVariants = hardwareVariants.filter(
-    (variant) => variant.minimumVideoMemoryGigabytes <= videoMemoryGigabytes
+    (variant) =>
+      variant.minimumVideoMemoryGigabytes !== null &&
+      variant.minimumVideoMemoryGigabytes <= videoMemoryGigabytes
   );
   const largestFittingVariant = fittingVariants.reduce<
     LocalModelGroupHardwareVariant | undefined
   >(
     (largest, variant) =>
       !largest ||
-      variant.minimumVideoMemoryGigabytes > largest.minimumVideoMemoryGigabytes
+      (variant.minimumVideoMemoryGigabytes ?? 0) >
+        (largest.minimumVideoMemoryGigabytes ?? 0)
         ? variant
         : largest,
     undefined

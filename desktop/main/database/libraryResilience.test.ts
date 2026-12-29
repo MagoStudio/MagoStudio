@@ -18,6 +18,7 @@ vi.mock("electron", () => ({
 }));
 
 import { CloudRenderSubmitService } from "../cloud/cloudRenderSubmitService";
+import * as videoProbe from "../cloud/probeRenderedVideoMetadata";
 import { ImageRenderService } from "../imageRenders/imageRenderService";
 import { listLibraryIssues } from "../libraryHealth";
 import { ComfyScriptProjectClient } from "../scriptProjects/comfyScriptProjectClient";
@@ -195,6 +196,197 @@ const render = async (
     (await manager.get().select().from(imageRenderJobs))[0];
   return { root, manager, service, output, job };
 };
+
+it("publishes actual video timing when a local video finishes during recovery", async () => {
+  const request = {
+    kind: "video",
+    fps: 24,
+    frameRange: [0, 119],
+    settings: { duration_s: 5 }
+  };
+  const { manager, service, root, job } = await render(
+    "PENDING",
+    JSON.stringify(request)
+  );
+  const output = path.join(root, "renders", "videos", "job", "output.mp4");
+  await mkdir(path.dirname(output), { recursive: true });
+  const fixture = path.resolve("tests/fixtures/videoFiles/sample-video.mp4");
+  const measured = await videoProbe.probeRenderedVideoMetadata(fixture);
+  if (!measured?.fps) throw new Error("Missing video fixture metadata");
+  await writeFile(output, await readFile(fixture));
+  const database = manager.get();
+  await database.update(assets).set({
+    type: "video",
+    sourcePath: output,
+    frameCount: 120,
+    duration: 5000,
+    fps: 24000
+  });
+  await database
+    .update(clips)
+    .set({ dataJson: JSON.stringify({ frame_range: request.frameRange }) });
+  await service.reconcileInterruptedRenders();
+  expect((await job()).status).toBe("FINISHED");
+  const [asset] = await database.select().from(assets);
+  expect(asset.frameCount).toBe(measured.frameCount);
+  expect(asset.fps).toBe(Math.round(measured.fps * 1000));
+  expect(asset.duration).toBe(
+    Math.round((measured.frameCount / measured.fps) * 1000)
+  );
+  expect(
+    (await readFile(asset.sourcePath)).equals(await readFile(fixture))
+  ).toBe(true);
+  const [clip] = await database.select().from(clips);
+  expect(JSON.parse(clip.dataJson).frame_range).toEqual([
+    0,
+    measured.frameCount - 1
+  ]);
+});
+
+it("keeps polling while a legacy video is measured and reports the Shot range", async () => {
+  const request = {
+    kind: "video",
+    fps: 30,
+    frameRange: [12, 161],
+    settings: {}
+  };
+  const { manager, service, output } = await render(
+    "FINISHED",
+    JSON.stringify(request)
+  );
+  await writeFile(output, "video");
+  const database = manager.get();
+  await database.update(assets).set({
+    type: "video",
+    status: "available",
+    fps: 30000,
+    frameCount: 150
+  });
+  await database
+    .update(clips)
+    .set({ dataJson: JSON.stringify({ frame_range: request.frameRange }) });
+  let finishProbe!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finishProbe = resolve;
+  });
+  const probe = vi
+    .spyOn(videoProbe, "probeRenderedVideoMetadata")
+    .mockImplementation(async () => {
+      await pending;
+      return { frameCount: 124, fps: 24, width: 854, height: 480 };
+    });
+  const onMeasured = vi.fn();
+  try {
+    await service.reconcileInterruptedRenders();
+    const repair = service.measureLegacyVideos(onMeasured);
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledOnce());
+    await database.insert(assets).values({
+      id: "next-asset",
+      name: "New",
+      type: "image",
+      sourcePath: "pending",
+      status: "PENDING"
+    });
+    await database.insert(clips).values({
+      id: "next-clip",
+      trackId: "track",
+      assetId: "next-asset",
+      name: "New"
+    });
+    await database.insert(imageRenderJobs).values({
+      id: "invalid",
+      projectId: "project",
+      shotId: "shot",
+      trackId: "track",
+      clipId: "next-clip",
+      assetId: "next-asset",
+      model: "qwen",
+      status: "PENDING",
+      requestJson: "{broken"
+    });
+    await service.kick();
+    const [invalid] = await database
+      .select()
+      .from(imageRenderJobs)
+      .where(eq(imageRenderJobs.id, "invalid"));
+    expect(invalid.status).toBe("ERROR");
+    expect(onMeasured).not.toHaveBeenCalled();
+    finishProbe();
+    await repair;
+    expect(onMeasured).toHaveBeenCalledExactlyOnceWith("project", "asset");
+    expect(
+      (await service.listQueue()).find((item) => item.id === "job")?.frame_range
+    ).toEqual([12, 166]);
+    expect(await readFile(output, "utf8")).toBe("video");
+  } finally {
+    probe.mockRestore();
+  }
+});
+
+it.each([124, 121, 115])(
+  "repairs completed local video timing once for %i actual frames",
+  async (frameCount) => {
+    const request = {
+      kind: "video",
+      fps: 24,
+      frameRange: [12, 131],
+      settings: { duration_s: 5 }
+    };
+    const { manager, service, output, job } = await render(
+      "FINISHED",
+      JSON.stringify(request)
+    );
+    await writeFile(output, "video");
+    const database = manager.get();
+    await database.update(assets).set({
+      type: "video",
+      status: "available",
+      frameCount: 120,
+      duration: 5000,
+      fps: 24000,
+      dataJson: '{"queue_status":"FINISHED"}'
+    });
+    await database.update(clips).set({
+      dataJson: JSON.stringify({
+        frame_range: request.frameRange,
+        status: "success"
+      })
+    });
+    const probe = vi
+      .spyOn(videoProbe, "probeRenderedVideoMetadata")
+      .mockResolvedValue({ frameCount, fps: 24, width: 854, height: 480 });
+    try {
+      const onMeasured = vi.fn();
+      await service.reconcileInterruptedRenders();
+      expect(probe).not.toHaveBeenCalled();
+      await service.measureLegacyVideos(onMeasured);
+      await service.measureLegacyVideos(onMeasured);
+      expect(onMeasured).toHaveBeenCalledExactlyOnceWith("project", "asset");
+      expect(probe).toHaveBeenCalledTimes(1);
+      const [asset] = await database.select().from(assets);
+      expect(asset).toMatchObject({
+        frameCount,
+        fps: 24000,
+        duration: Math.round((frameCount / 24) * 1000),
+        width: 854,
+        height: 480
+      });
+      const [clip] = await database.select().from(clips);
+      expect(JSON.parse(clip.dataJson)).toMatchObject({
+        frame_range: [12, 11 + frameCount],
+        status: "success"
+      });
+      expect((await service.listQueue())[0].frame_range).toEqual([
+        12,
+        11 + frameCount
+      ]);
+      expect(JSON.parse((await job()).requestJson)).toEqual(request);
+      expect(await readFile(output, "utf8")).toBe("video");
+    } finally {
+      probe.mockRestore();
+    }
+  }
+);
 
 it("reuses the local job if a recovered cloud image clip was already registered", async () => {
   const { root, manager } = await render("FINISHED");

@@ -18,24 +18,28 @@ export const useShortVideoFileFromCacheWhileMounted = ({
   const [cachedVideoObjectUrl, setCachedVideoObjectUrl] = useState<
     string | null | undefined
   >(undefined);
+  const [videoFileSizeBytes, setVideoFileSizeBytes] = useState<number | null>(
+    null
+  );
 
   const downloadVideoFileIntoCache = () =>
     queryClient
       .fetchQuery({
         queryKey: queryKeys.cachedShortFile.videoDownloadByAssetId(assetId),
         queryFn: async () => {
-          await getCachedShortFileBlob({
+          const videoFileBlob = await getCachedShortFileBlob({
             cacheType: "video",
             cacheKey: assetId,
             fileUrl: signedVideoUrl
           });
-          return true;
+          return videoFileBlob.size;
         },
         staleTime: Infinity
       })
-      .catch((err: unknown) =>
-        console.warn("The video could not be cached:", err)
-      );
+      .catch((err: unknown) => {
+        console.warn("The video could not be cached:", err);
+        return null;
+      });
 
   useMountEffect(() => {
     let hasUnmounted = false;
@@ -46,7 +50,13 @@ export const useShortVideoFileFromCacheWhileMounted = ({
       if (cachedVideoBlob && isVideoFileCached)
         createdVideoObjectUrl = URL.createObjectURL(cachedVideoBlob);
       setCachedVideoObjectUrl(createdVideoObjectUrl);
-      if (!isVideoFileCached) void downloadVideoFileIntoCache();
+      if (cachedVideoBlob && isVideoFileCached) {
+        setVideoFileSizeBytes(cachedVideoBlob.size);
+        return;
+      }
+      void downloadVideoFileIntoCache().then((downloadedFileSizeBytes) => {
+        if (!hasUnmounted) setVideoFileSizeBytes(downloadedFileSizeBytes);
+      });
     });
     return () => {
       hasUnmounted = true;
@@ -54,5 +64,5 @@ export const useShortVideoFileFromCacheWhileMounted = ({
     };
   });
 
-  return cachedVideoObjectUrl;
+  return { cachedVideoObjectUrl, videoFileSizeBytes };
 };

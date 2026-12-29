@@ -15,7 +15,7 @@ vi.mock("electron", () => ({ dialog: { showOpenDialog: picker } }));
 const settings = {
   endpoint: "http://127.0.0.1:8188",
   vlmBackend: "qwen3-vl-2b-gguf",
-  scriptTextModel: "qwen38-27b-q5",
+  scriptTextModel: "qwen38-27b-w4a8",
   textModelProvider: "cloud"
 } as const;
 const window = {} as BrowserWindow;

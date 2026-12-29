@@ -52,6 +52,7 @@ export const fetchBulkRendersRuns = async (
       })
       .then((response) => parseCloudRuns(response.data))
       .catch((error: unknown) => {
+        if (projectId) throw error;
         console.warn("Could not load cloud bulk-render history", error);
         return [];
       })

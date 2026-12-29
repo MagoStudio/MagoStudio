@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   ComfySettings,
   OptionalScriptSetupId
 } from "../../shared/contracts";
@@ -7,7 +7,7 @@ import {
   SCRIPT_TEXT_MODEL_GROUP_ID
 } from "../../shared/localModelGroups";
 import {
-  QWEN38_GGUF_FILES,
+  QWEN38_TEXT_MODEL_FILES,
   QWEN_IMAGE_2512_UNET_URL
 } from "../../shared/localModelManifest";
 import { LTX_TILED_SAMPLER_CLASS } from "../imageRenders/comfyLtxUpscaleClient";
@@ -190,16 +190,30 @@ export const optionalScriptSetups = (
       },
   {
     id: "script-text",
-    title: `Qwen3.8 27B ${hardwareVariantLabel(SCRIPT_TEXT_MODEL_GROUP_ID, settings.scriptTextModel)} — text generation (selected in Settings)`,
-    nodes: ["PrimitiveStringMultiline", "SimpleQwenVLggufV2", "PreviewAny"],
+    title:
+      "Qwen3.8 27B " +
+      hardwareVariantLabel(
+        SCRIPT_TEXT_MODEL_GROUP_ID,
+        settings.scriptTextModel
+      ),
+    nodes:
+      settings.scriptTextModel === "qwen38-27b-w4a8"
+        ? ["CLIPLoader", "TextGenerate", "PreviewAny"]
+        : ["PrimitiveStringMultiline", "SimpleQwenVLggufV2", "PreviewAny"],
     files: [
       {
         name: LOCAL_SCRIPT_TEXT_MODEL_FILES[settings.scriptTextModel],
-        node: "scriptTextInventory",
-        input: "model",
+        node:
+          settings.scriptTextModel === "qwen38-27b-w4a8"
+            ? "CLIPLoader"
+            : "SimpleQwenVLggufV2",
+        input:
+          settings.scriptTextModel === "qwen38-27b-w4a8"
+            ? "clip_name"
+            : "model_path",
         folder: "text_encoders",
-        url: QWEN38_GGUF_FILES[settings.scriptTextModel].url,
-        sha256: QWEN38_GGUF_FILES[settings.scriptTextModel].sha256
+        url: QWEN38_TEXT_MODEL_FILES[settings.scriptTextModel].url,
+        sha256: QWEN38_TEXT_MODEL_FILES[settings.scriptTextModel].sha256
       }
     ]
   },

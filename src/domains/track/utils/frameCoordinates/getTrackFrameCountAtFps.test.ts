@@ -19,6 +19,16 @@ describe("getTrackFrameCountAtFps", () => {
     expect(getTrackFrameCountAtFps(track, 24)).toBe(330);
   });
 
+  it("fills the same five seconds when a 24 fps render plays in a 25 fps project", () => {
+    const track = trackWith({
+      duration: 124,
+      fps: 25,
+      output_duration: 120,
+      output_fps: 24
+    });
+    expect(getTrackFrameCountAtFps(track, 25)).toBe(125);
+  });
+
   it("uses the asset FPS when the measured count has no output FPS", () => {
     expect(
       getTrackFrameCountAtFps(

@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { extractDefaultVideoSettings } from "@models/video/extractDefaultVideoSettings";
-import { magoV3_4_0RenderModel } from "@models/video/magoV3_4_0VideoModel";
+import { happyWanVideoToVideoModel } from "@models/video/happyWanVideoToVideoModel";
 import { VideoEngine } from "@models/video/types";
 
 import { Asset, AssetType } from "@/schemas/asset";
@@ -24,9 +24,8 @@ export function createAsset(overrides?: Partial<Asset>): Asset {
       data: {
         render_settings: {
           magov2: {
-            ...extractDefaultVideoSettings(magoV3_4_0RenderModel),
-            ipadapter_image_source: faker.string.uuid(),
-            mago_engine: VideoEngine.V3_4_0
+            ...extractDefaultVideoSettings(happyWanVideoToVideoModel),
+            mago_engine: VideoEngine.happy_wan
           }
         }
       },

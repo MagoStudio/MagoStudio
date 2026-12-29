@@ -419,7 +419,7 @@ describe("local script-sheet image descriptions", () => {
       projects as never,
       snapshots as never,
       async () => "http://127.0.0.1:8188",
-      async () => "qwen38-27b-q5",
+      async () => "qwen38-27b-w4a8",
       describeImage
     );
 
@@ -501,7 +501,7 @@ describe("local script-sheet image descriptions", () => {
         }
       } as never,
       async () => "http://127.0.0.1:8188",
-      async () => "qwen38-27b-q5",
+      async () => "qwen38-27b-w4a8",
       describeImage,
       runCloudTextModel as never
     );

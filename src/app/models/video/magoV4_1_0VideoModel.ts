@@ -75,6 +75,7 @@ export const magoV4_1_0RenderModel: VideoModelDefinition = {
   isSourceImageRequired: true,
   isWanModel: true,
   capabilities: {
+    isRetired: true,
     wireSourceRoles: ["reference_frame"],
     supportsBulkRendering: true
   },

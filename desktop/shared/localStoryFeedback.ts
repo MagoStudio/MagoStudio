@@ -19,10 +19,16 @@ export const LOCAL_STORY_FEEDBACK_CODES = [
   "unknownMember",
   "take",
   "lastScene",
-  "interrupted"
+  "interrupted",
+  "stylePicks",
+  "stylePicksWithUnused"
 ] as const;
 export type LocalStoryFeedback = {
   code: (typeof LOCAL_STORY_FEEDBACK_CODES)[number];
   scene?: number;
   token?: string;
+  styleImageCount?: number;
+  styleImagesPerPicture?: number;
+  picks?: string;
+  unusedImages?: string;
 };

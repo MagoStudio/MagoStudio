@@ -14,6 +14,7 @@ import { MaskTrackSelector } from "@home/components/renderSettingsComponents/Mas
 import { ModifyFrameInput } from "@home/components/renderSettingsComponents/ModifyFrameInput";
 import { MultiImageTileUploader } from "@home/components/renderSettingsComponents/MultiImageTileUploader";
 import { MultiImageUploader } from "@home/components/renderSettingsComponents/MultiImageUploader";
+import { MultiImageUploaderWithModifyFrameButton } from "@home/components/renderSettingsComponents/MultiImageUploaderWithModifyFrameButton";
 import { NumberInput } from "@home/components/renderSettingsComponents/NumberInput";
 import { NumberInputFullWidth } from "@home/components/renderSettingsComponents/NumberInputFullWidth";
 import { NumberInputWithLabelInside } from "@home/components/renderSettingsComponents/NumberInputWithLabelInside";
@@ -43,6 +44,8 @@ export const availableUiComponents = {
   MaskPromptInput: MaskPromptInput,
   MultiImageUploader: MultiImageUploader,
   MultiImageTileUploader: MultiImageTileUploader,
+  MultiImageUploaderWithModifyFrameButton:
+    MultiImageUploaderWithModifyFrameButton,
   SingleImageUploader: SingleImageUploader,
   TwoAngleImageUploader: TwoAngleImageUploader,
   Prompt: Prompt,

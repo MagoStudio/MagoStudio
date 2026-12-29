@@ -54,7 +54,7 @@ describe("installNodePackRequirements", () => {
     ).resolves.toBe("installed");
     expect(native.probe).toHaveBeenCalledWith(
       "comfy-python",
-      { action: "runtime" },
+      { action: "runtime", llama: true },
       expect.any(Number),
       signal
     );

@@ -32,7 +32,11 @@ vi.mock("node:fs/promises", () => ({
 }));
 
 import type { LocalModelGroupId } from "../../shared/localModelGroups";
-import { COMFY_STARTER_BUNDLE } from "../../shared/localModelManifest";
+import {
+  COMFY_STARTER_BUNDLE,
+  QWEN38_TEXT_MODEL_FILES,
+  type LocalModelFile
+} from "../../shared/localModelManifest";
 
 import previousMinimal from "./fixtures/minimal-0.21.2.json";
 import { hashFile } from "./hashFile";
@@ -48,23 +52,37 @@ import { StarterInstaller } from "./starterInstaller";
 const LOCAL_MODELS_ROOT = path.resolve("/models-root");
 vi.mock("./hashFile", () => ({ hashFile: vi.fn() }));
 vi.mock("./resumableDownload", () => ({ resumableDownload: vi.fn() }));
-const previousLocalLlm = [
+const LOCAL_LLM_VARIANT = "qwen38-27b-w4a8";
+const textModelFile: LocalModelFile =
+  QWEN38_TEXT_MODEL_FILES[LOCAL_LLM_VARIANT];
+const previousTextModelRevisions = [
   {
-    variant: "qwen38-27b-q3",
-    bytes: 13146393504,
+    revision: "same-size revision",
+    bytes: textModelFile.bytes,
     sha256: "8c2a45ff85e7674ca185ec8eb6cdeab0e617ed9d8018caed0b64380eb2a67a5e"
   },
   {
-    variant: "qwen38-27b-q5",
-    bytes: 20876938144,
+    revision: "smaller revision",
+    bytes: textModelFile.bytes - 1,
     sha256: "8601193d3d5760c37fb8ce1b43afebc69df5fb24e1fbc5a547c32e2200305276"
   }
 ];
 
+const declarePreviousTextModel = (previous: {
+  bytes: number;
+  sha256: string;
+}) => {
+  textModelFile.previousVersion = {
+    url: "https://example.test/previous.safetensors",
+    bytes: previous.bytes,
+    sha256: previous.sha256
+  };
+};
+
 const putGroupOnDisk = (groupId: LocalModelGroupId) => {
   for (const item of listModelGroupItems({
     groupId,
-    selectedModelGroupVariants: { "local-llm": "qwen38-27b-q3" },
+    selectedModelGroupVariants: { "local-llm": LOCAL_LLM_VARIANT },
     localModelsRoot: LOCAL_MODELS_ROOT
   }))
     filesOnDisk.set(item.absolutePath, {
@@ -78,34 +96,26 @@ const settingsWith = (
 ) => ({
   getLocalModelsRoot: async () => LOCAL_MODELS_ROOT,
   getSelectedModelGroupVariants: async () => ({
-    "local-llm": "qwen38-27b-q3"
+    "local-llm": LOCAL_LLM_VARIANT
   }),
   getInstalledModelGroups: async () => installedModelGroups,
   recordInstalledModelGroup: vi.fn(async () => {})
 });
 
-const localLlmFixture = (variant: string, size?: number) => {
-  const selected = { "local-llm": variant };
-  const items = listModelGroupItems({
+const localLlmFixture = (size?: number) => {
+  const model = listModelGroupItems({
     groupId: "local-llm",
-    selectedModelGroupVariants: selected,
+    selectedModelGroupVariants: { "local-llm": LOCAL_LLM_VARIANT },
     localModelsRoot: LOCAL_MODELS_ROOT
-  });
-  const node = items.find((item) => item.kind === "node-pack")!;
-  const model = items.find((item) => item.kind === "model-file")!;
-  filesOnDisk.set(node.absolutePath, { isDirectory: true, size: 0 });
+  }).find((item) => item.kind === "model-file")!;
   filesOnDisk.set(model.absolutePath, {
     isDirectory: false,
     size: size ?? model.bytes
   });
-  return { selected, node, model };
+  return { model };
 };
 
-const installerFixture = (
-  variant: string,
-  bytes: number,
-  recorded: boolean
-) => {
+const installerFixture = (bytes: number, recorded: boolean) => {
   vi.stubGlobal(
     "process",
     Object.create(process, { platform: { value: "win32" } })
@@ -117,14 +127,13 @@ const installerFixture = (
   ])
     filesOnDisk.set(file, { isDirectory: false, size: 1 });
   putGroupOnDisk("minimal");
-  const { selected, node, model } = localLlmFixture(variant, bytes);
+  const { model } = localLlmFixture(bytes);
   const installed: Partial<Record<LocalModelGroupId, string[]>> = recorded
-    ? { "local-llm": [node.sha256] }
+    ? { "local-llm": [] }
     : {};
   const settings = {
     ...settingsWith(installed),
-    getSelectedModelGroupVariants: async () => selected,
-    getScriptTextVariantOverride: async () => variant,
+    getScriptTextVariantOverride: async () => LOCAL_LLM_VARIANT,
     setSelectedModelGroupVariant: vi.fn(),
     setVlmBackend: vi.fn(),
     hasCompletedLocalSetup: async () => true,
@@ -140,12 +149,13 @@ const installerFixture = (
     await installer.start({ modelGroupIds: ["local-llm"] });
     await vi.waitFor(() => expect(installer.status()).toMatchObject({ phase }));
   };
-  return { installer, settings, installed, node, model, run };
+  return { installer, settings, installed, model, run };
 };
 
 describe("inspectLocalModelGroups", () => {
   afterEach(() => vi.unstubAllGlobals());
   beforeEach(() => {
+    delete textModelFile.previousVersion;
     modified++;
     vi.mocked(rename).mockClear();
     vi.mocked(hashFile).mockReset();
@@ -155,6 +165,20 @@ describe("inspectLocalModelGroups", () => {
       isDirectory: false,
       size: 1
     });
+  });
+
+  it("reuses W4A8 recorded for Local LLM when upgrading Minimal", async () => {
+    putGroupOnDisk("minimal");
+    const { model } = localLlmFixture();
+    const settings = settingsWith({ minimal: [], "local-llm": [model.sha256] });
+    const { groups } = await inspectLocalModelGroups(settings);
+    const minimal = groups.find((group) => group.groupId === "minimal")!;
+    expect(minimal.missingItems.some((item) => item.name === model.name)).toBe(
+      false
+    );
+    expect(minimal.missingItems).toContainEqual(
+      expect.objectContaining({ name: "ComfyUI-H3-Text-Encoders" })
+    );
   });
 
   it("records a complete install made before group records existed", async () => {
@@ -168,14 +192,18 @@ describe("inspectLocalModelGroups", () => {
     expect(groups.find((group) => group.groupId === "minimal")?.state).toBe(
       "installed"
     );
-    expect(settings.recordInstalledModelGroup).toHaveBeenCalledTimes(1);
+    expect(settings.recordInstalledModelGroup).toHaveBeenCalledTimes(2);
+    expect(settings.recordInstalledModelGroup).toHaveBeenCalledWith(
+      "local-llm",
+      [textModelFile.sha256]
+    );
     expect(settings.recordInstalledModelGroup).toHaveBeenCalledWith(
       "minimal",
       expect.arrayContaining([expect.stringMatching(/^[a-f0-9]{64}$/)])
     );
   });
 
-  it("updates a previous Minimal install with just the three Pika files", async () => {
+  it("adds the W4A8 encoder, adapter, node pack and three Pika files to an earlier Minimal install", async () => {
     const items = listModelGroupItems({
       groupId: "minimal",
       selectedModelGroupVariants: {},
@@ -186,10 +214,14 @@ describe("inspectLocalModelGroups", () => {
         isDirectory: item.size === null,
         size: item.size ?? 0
       });
-    const newFiles = items.filter((item) =>
-      item.name.startsWith("pika_h3_flex_")
+    const newFiles = items.filter(
+      (item) =>
+        item.name.startsWith("pika_h3_flex_") ||
+        item.name === "ComfyUI-H3-Text-Encoders" ||
+        item.name === "qwen3.8_27b_w4a8.safetensors" ||
+        item.name.startsWith("minimax_h3_32b_pk_")
     );
-    expect(newFiles).toHaveLength(3);
+    expect(newFiles).toHaveLength(6);
     const { groups } = await inspectLocalModelGroups(
       settingsWith({ minimal: previousMinimal.map((item) => item.sha256) })
     );
@@ -231,7 +263,6 @@ describe("inspectLocalModelGroups", () => {
 
   it("checks only the Local LLM variant saved in Settings", async () => {
     putGroupOnDisk("local-llm");
-    vi.mocked(hashFile).mockResolvedValue(previousLocalLlm[0].sha256);
 
     const { groups } = await inspectLocalModelGroups(settingsWith({}));
 
@@ -240,20 +271,12 @@ describe("inspectLocalModelGroups", () => {
     );
   });
 
-  it.each(previousLocalLlm)(
-    "keeps v0.22.1 $variant installed without rehashing or updating its record",
-    async ({ variant, bytes, sha256 }) => {
-      const selectedModelGroupVariants = { "local-llm": variant };
-      const items = listModelGroupItems({
-        groupId: "local-llm",
-        selectedModelGroupVariants,
-        localModelsRoot: LOCAL_MODELS_ROOT
-      });
-      const model = items.find((item) => item.kind === "model-file")!;
-      const installed = items.map((item) =>
-        item.kind === "node-pack" ? item.sha256 : sha256
-      );
-      putGroupOnDisk("local-llm");
+  it.each(previousTextModelRevisions)(
+    "keeps a recorded $revision installed without rehashing or updating its record",
+    async ({ bytes, sha256 }) => {
+      declarePreviousTextModel({ bytes, sha256 });
+      const { model } = localLlmFixture(bytes);
+      const installed = [sha256];
       const nestedPath = path.join(
         path.dirname(model.absolutePath),
         "subfolder",
@@ -263,9 +286,9 @@ describe("inspectLocalModelGroups", () => {
       filesOnDisk.set(nestedPath, { isDirectory: false, size: bytes });
       const settings = settingsWith({ "local-llm": installed });
       const inspect = async () =>
-        (
-          await inspectLocalModelGroups(settings, selectedModelGroupVariants)
-        ).groups.find((group) => group.groupId === "local-llm");
+        (await inspectLocalModelGroups(settings)).groups.find(
+          (group) => group.groupId === "local-llm"
+        );
       const group = await inspect();
       expect(group).toMatchObject({
         state: "installed",
@@ -284,14 +307,12 @@ describe("inspectLocalModelGroups", () => {
     }
   );
 
-  it.each(previousLocalLlm)(
-    "identifies an unrecorded $variant before writing an install record",
-    async ({ variant, bytes, sha256 }) => {
-      const { model, node, selected } = localLlmFixture(variant, bytes);
-      const settings = {
-        ...settingsWith({}),
-        getSelectedModelGroupVariants: async () => selected
-      };
+  it.each(previousTextModelRevisions)(
+    "identifies an unrecorded $revision before writing an install record",
+    async ({ bytes, sha256 }) => {
+      declarePreviousTextModel({ bytes, sha256 });
+      const { model } = localLlmFixture(bytes);
+      const settings = settingsWith({});
       vi.mocked(hashFile)
         .mockResolvedValueOnce(sha256)
         .mockResolvedValueOnce("wrong");
@@ -301,12 +322,9 @@ describe("inspectLocalModelGroups", () => {
       )!;
       expect(settings.recordInstalledModelGroup).toHaveBeenCalledWith(
         "local-llm",
-        [node.sha256, sha256]
+        [sha256]
       );
-      expect(await installedModelGroupHashes(group, [])).toEqual([
-        node.sha256,
-        sha256
-      ]);
+      expect(await installedModelGroupHashes(group, [])).toEqual([sha256]);
       modified++;
       await expect(installedModelGroupHashes(group, [])).rejects.toThrow(
         model.name
@@ -316,17 +334,16 @@ describe("inspectLocalModelGroups", () => {
         size: model.bytes
       });
       expect(await installedModelGroupHashes(group, [model.sha256])).toEqual([
-        node.sha256,
         model.sha256
       ]);
     }
   );
 
-  it.each(previousLocalLlm)(
-    "repairs an unrecorded $variant with a bad checksum before completing setup",
-    async ({ variant, bytes }) => {
-      const { settings, installed, model, node, run } = installerFixture(
-        variant,
+  it.each(previousTextModelRevisions)(
+    "repairs an unrecorded $revision with a bad checksum before completing setup",
+    async ({ bytes, sha256 }) => {
+      declarePreviousTextModel({ bytes, sha256 });
+      const { settings, installed, model, run } = installerFixture(
         bytes,
         false
       );
@@ -362,26 +379,26 @@ describe("inspectLocalModelGroups", () => {
         });
       });
       await run();
-      expect(installed["local-llm"]).toEqual([node.sha256, model.sha256]);
+      expect(installed["local-llm"]).toEqual([model.sha256]);
       expect(settings.markLocalSetupCompleted).toHaveBeenCalledOnce();
     }
   );
 
   it.each(["current", "previous"])(
-    "verifies a Q5 replacement when only the %s revision's size matches",
+    "verifies a text model replacement when only the %s revision's size matches",
     async (revision) => {
-      const previous = previousLocalLlm[1];
-      const { model, node, selected } = localLlmFixture(
-        previous.variant,
+      const previous = previousTextModelRevisions[1];
+      declarePreviousTextModel(previous);
+      const { model } = localLlmFixture(
         revision === "previous" ? previous.bytes : undefined
       );
       const [recorded, actual] =
         revision === "previous" ? [model, previous] : [previous, model];
       const settings = settingsWith({
-        "local-llm": [node.sha256, recorded.sha256]
+        "local-llm": [recorded.sha256]
       });
       const inspect = async () =>
-        (await inspectLocalModelGroups(settings, selected)).groups.find(
+        (await inspectLocalModelGroups(settings)).groups.find(
           (group) => group.groupId === "local-llm"
         );
       vi.mocked(hashFile).mockResolvedValueOnce(recorded.sha256);
@@ -403,17 +420,17 @@ describe("inspectLocalModelGroups", () => {
     }
   );
 
-  it.each(previousLocalLlm)(
-    "reuses a manually placed $variant on retry and pins a missing file on reinstall",
-    async ({ variant, bytes, sha256 }) => {
-      const { installer, installed, node, model, run } = installerFixture(
-        variant,
+  it.each(previousTextModelRevisions)(
+    "reuses a manually placed $revision on retry and pins a missing file on reinstall",
+    async ({ bytes, sha256 }) => {
+      declarePreviousTextModel({ bytes, sha256 });
+      const { installer, installed, model, run } = installerFixture(
         bytes,
         true
       );
       vi.mocked(hashFile).mockResolvedValueOnce(sha256);
       await run();
-      expect(installed["local-llm"]).toEqual([node.sha256, sha256]);
+      expect(installed["local-llm"]).toEqual([sha256]);
       await run();
       expect(installer.status().files).toEqual([]);
       expect(hashFile).toHaveBeenCalledTimes(1);
@@ -435,7 +452,7 @@ describe("inspectLocalModelGroups", () => {
         expect.any(Function),
         model.sha256
       );
-      expect(installed["local-llm"]).toEqual([node.sha256, model.sha256]);
+      expect(installed["local-llm"]).toEqual([model.sha256]);
     }
   );
 
@@ -470,11 +487,11 @@ describe("inspectLocalModelGroups", () => {
       .filter(
         (item) => item.kind === "model-file" && item.name !== missingFilename
       )
-      .map((item) => `shared\\${item.name}`);
+      .map((item) => `shared\\${item.name}`)
+      .concat(textFiles);
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (url.endsWith("/models/clip_gguf")) return Response.json(textFiles);
         const node = decodeURIComponent(url.split("/").at(-1)!);
         return Response.json({
           [node]: {
@@ -482,6 +499,7 @@ describe("inspectLocalModelGroups", () => {
               required: Object.fromEntries(
                 [
                   "clip_name",
+                  "key_file",
                   "unet_name",
                   "vae_name",
                   "lora_name",
@@ -497,8 +515,9 @@ describe("inspectLocalModelGroups", () => {
     return items;
   };
 
-  it("does not require or record a managed GGUF supplied by the running ComfyUI", async () => {
-    const { model, node } = localLlmFixture(previousLocalLlm[0].variant);
+  it("does not require or record a managed text model supplied by the running ComfyUI", async () => {
+    declarePreviousTextModel(previousTextModelRevisions[0]);
+    const { model } = localLlmFixture();
     serveRunningComfy(undefined, [model.name]);
     const { groups } = await inspectLocalModelGroups({
       ...settingsWith({}),
@@ -510,9 +529,9 @@ describe("inspectLocalModelGroups", () => {
     expect(group.state).toBe("installed");
     expect(hashFile).not.toHaveBeenCalled();
     vi.mocked(hashFile).mockResolvedValue("wrong");
-    expect(await installedModelGroupHashes(group, [])).toEqual([node.sha256]);
+    expect(await installedModelGroupHashes(group, [])).toEqual([]);
     filesOnDisk.delete(model.absolutePath);
-    expect(await installedModelGroupHashes(group, [])).toEqual([node.sha256]);
+    expect(await installedModelGroupHashes(group, [])).toEqual([]);
   });
 
   it("uses the running server even when the managed folder has no models or records", async () => {
@@ -559,6 +578,27 @@ describe("inspectLocalModelGroups", () => {
       "partial"
     );
   });
+
+  it.each([
+    { hasInstallRecord: true, hasEngine: true, expected: "partial" },
+    { hasInstallRecord: false, hasEngine: true, expected: "not-installed" },
+    { hasInstallRecord: true, hasEngine: false, expected: "not-installed" }
+  ])(
+    "reports Local LLM as $expected while ComfyUI runs without its file (record: $hasInstallRecord, engine: $hasEngine)",
+    async ({ hasInstallRecord, hasEngine, expected }) => {
+      if (!hasEngine) filesOnDisk.clear();
+      serveRunningComfy(path.basename(textModelFile.targetPath));
+      const { groups } = await inspectLocalModelGroups({
+        ...settingsWith(
+          hasInstallRecord ? { "local-llm": ["retired-gguf-sha256"] } : {}
+        ),
+        getComfyEndpoint: async () => "http://127.0.0.1:8188"
+      });
+      const group = groups.find(({ groupId }) => groupId === "local-llm")!;
+      expect(group.state).toBe(expected);
+      expect(group.missingItems).toEqual(group.items);
+    }
+  );
 
   it("uses running availability without a managed engine marker", async () => {
     filesOnDisk.clear();

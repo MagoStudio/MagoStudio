@@ -1,3 +1,4 @@
+import { CloudRenderLockTooltip } from "@app/components/CloudRenderLock/CloudRenderLockTooltip";
 import { useShouldOfferComfyLaunch } from "@app/components/ComfyLaunchDialog/hooks/useShouldOfferComfyLaunch";
 import { useLocalVideoReady } from "@app/components/LocalSetupWizard/hooks/useLocalRenderReady";
 import { useOpenLocalSetupWizard } from "@app/components/LocalSetupWizard/hooks/useOpenLocalSetupWizard";
@@ -11,6 +12,7 @@ import { MainButton } from "@components/MainButton";
 import { Message } from "@components/Message";
 import { RadioPill, RadioPillOption } from "@components/RadioPill";
 import { FIVE_MINUTES_IN_MS } from "@config/constants";
+import { useCloudRenderLockReason } from "@domains/cloud/useCloudRenderLockReason";
 import { useIsOnboardingActive } from "@domains/onboarding/useIsOnboardingActive";
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
 import { useIsUnlimitedModeActive } from "@domains/payment/useIsUnlimitedModeActive";
@@ -58,7 +60,10 @@ import { useTranslation } from "react-i18next";
 
 import { useGetTrackById } from "@/domains/track/useGetTrackById";
 import { useSetSelectedTrackIds } from "@/domains/track/useSetSelectedTrackIds";
-import { resolveRenderProvider } from "@/platform/renderTarget";
+import {
+  resolveRenderProvider,
+  videoRenderTarget
+} from "@/platform/renderTarget";
 import { queryKeys } from "@/queryKeys";
 
 import { resolveMiniMaxH3VfxMode } from "../../../../../../desktop/shared/minimaxH3VfxModes";
@@ -361,7 +366,11 @@ export const RenderBottom: React.FC = () => {
   const revealRenderSettingsErrors = useSetAtom(
     areRenderSettingsErrorsRevealedAtom
   );
+  const cloudRenderLockReason = useCloudRenderLockReason({
+    isRenderedInMagoCloud: videoRenderTarget(selectedModel.name) === "cloud"
+  });
   const isGenerateButtonDisabled =
+    !!cloudRenderLockReason ||
     !localReady ||
     isNewCameraAngleInstallMissing ||
     (!drivingSubmission.canSubmit &&
@@ -446,7 +455,15 @@ export const RenderBottom: React.FC = () => {
               )}
 
               <div className="flex-1 basis-0">
-                {isLocalRenderBlocked ? (
+                {cloudRenderLockReason ? (
+                  <CloudRenderLockTooltip
+                    cloudRenderLockReason={cloudRenderLockReason}
+                  >
+                    <MainButton fullWidth isDisabled>
+                      {t("actions.generate.label")}
+                    </MainButton>
+                  </CloudRenderLockTooltip>
+                ) : isLocalRenderBlocked ? (
                   <LocalSetupWarningTooltip
                     placement="top"
                     message={localRenderBlockedMessage}

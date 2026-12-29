@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { renderWithProviders } from "@/test-utils/renderWithProviders";
@@ -30,7 +30,9 @@ describe("ProjectCard origin marker", () => {
   it("shows a cloud icon for projects mirrored from Mago Cloud", () => {
     renderCard("cloud");
     const marker = screen.getByTestId("project-origin-cloud");
-    expect(marker).toHaveAccessibleName("Project origin: cloud");
+    expect(
+      within(marker).getByRole("img", { name: "Project origin: cloud" })
+    ).toBeVisible();
     expect(marker).not.toHaveTextContent("Cloud");
     expect(marker).toHaveClass("rounded-full", "bg-[#075cff]", "text-white");
   });

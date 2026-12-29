@@ -1,6 +1,6 @@
 import type { LocalScriptTextModel } from "../../shared/contracts";
-/* oxlint-disable eslint/no-magic-numbers -- model graph parameters mirror the tested/official Comfy workflows */
 import { findFilenameIgnoringCase } from "../../shared/findFilenameIgnoringCase";
+/* oxlint-disable eslint/no-magic-numbers -- model graph parameters mirror the tested/official Comfy workflows */
 import { type MiniMaxH3Speedup } from "../../shared/minimaxH3Speedups";
 import {
   MINIMAX_H3_HD_STEPS,
@@ -11,6 +11,7 @@ import { applyMiniMaxH3Speedup } from "../comfy/applyMiniMaxH3Speedup";
 import { asRecord as record } from "../comfy/asRecord";
 import { ComfyClient } from "../comfy/ComfyClient";
 import type { ComfyGraph } from "../comfy/comfyGraph";
+import { ComfyPromptExecutionError } from "../comfy/ComfyPromptExecutionError";
 import { findComfyOutputFile } from "../comfy/findComfyOutputFile";
 import {
   clampMiniMaxH3Dimension,
@@ -27,10 +28,16 @@ import {
   LOCAL_VIDEO_RENDER_CRF
 } from "../imageRenders/comfyVideoSave";
 import {
-  readConfiguredTextModelPath,
+  readConfiguredGguf,
   recordModelFailure
 } from "../modelSettings/modelRuntimeHooks";
 import { TextGenerationError } from "../vlm/structuredText";
+
+import { buildGgufTextGraph } from "./buildGgufTextGraph";
+import {
+  buildScriptTextGraph,
+  SCRIPT_TEXT_OUTPUT_NODE_ID
+} from "./buildScriptTextGraph";
 
 const RUN_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 const SCRIPT_POLL_INTERVAL_MS = 2000;
@@ -56,8 +63,7 @@ type DirectorImageEditInput = {
 };
 
 export const LOCAL_SCRIPT_MODEL_FILES = {
-  llmQ5: "Qwen3.8-27B-UD-Q5_K_XL.gguf",
-  llmQ3: "Qwen3.8-27B-UD-Q3_K_XL.gguf",
+  llm: "qwen3.8_27b_w4a8.safetensors",
   imageUnet: "qwen-image-2512-Q5_K_M.gguf",
   imageClip: "qwen_2.5_vl_7b_fp8_scaled.safetensors",
   imageVae: "qwen_image_vae.safetensors",
@@ -75,8 +81,9 @@ export const LOCAL_SCRIPT_TEXT_MODEL_FILES: Record<
   LocalScriptTextModel,
   string
 > = {
-  "qwen38-27b-q5": LOCAL_SCRIPT_MODEL_FILES.llmQ5,
-  "qwen38-27b-q3": LOCAL_SCRIPT_MODEL_FILES.llmQ3
+  "qwen38-27b-w4a8": LOCAL_SCRIPT_MODEL_FILES.llm,
+  "qwen38-27b-q3": "Qwen3.8-27B-UD-Q3_K_XL.gguf",
+  "qwen38-27b-q5": "Qwen3.8-27B-UD-Q5_K_XL.gguf"
 };
 
 export type LocalH3Steps = MiniMaxH3StepLoraSteps;
@@ -478,7 +485,7 @@ export class ComfyScriptProjectClient {
 
   constructor(
     endpoint: string,
-    private readonly scriptTextModel: LocalScriptTextModel = "qwen38-27b-q5",
+    private readonly scriptTextModel: LocalScriptTextModel = "qwen38-27b-w4a8",
     comfy?: ComfyClient
   ) {
     this.comfy = comfy ?? new ComfyClient(endpoint);
@@ -489,9 +496,6 @@ export class ComfyScriptProjectClient {
     prompt: string,
     isCancelled?: () => boolean
   ): Promise<string> {
-    // Casting is the one long Qwen task. direct_clean preserves the model's
-    // supported low-thinking mode without the custom node's fixed five-minute
-    // subprocess cutoff, and unloads the model when the response is complete.
     return this.runQwen(prompt, 16_000, isCancelled, "direct_clean");
   }
 
@@ -512,7 +516,7 @@ export class ComfyScriptProjectClient {
   }
 
   /** One script-chat turn. A `write_script` answer carries a whole script, so
-   *  it gets casting's budget and mode rather than a short reply's. */
+   *  it gets casting's budget rather than a short reply's. */
   async runScriptChat(prompt: string): Promise<string> {
     return this.runQwen(prompt, 16_000, undefined, "direct_clean");
   }
@@ -523,79 +527,56 @@ export class ComfyScriptProjectClient {
     isCancelled?: () => boolean,
     mode: "subprocess" | "direct_clean" = "subprocess"
   ): Promise<string> {
-    const modelPath =
-      (await readConfiguredTextModelPath(this.endpoint)) ??
-      (await this.resolveTextEncoderPath(
-        LOCAL_SCRIPT_TEXT_MODEL_FILES[this.scriptTextModel]
-      ));
-    const config = JSON.stringify({
-      model_path: modelPath,
-      system_prompt:
-        "Return only valid JSON after completing brief internal reasoning. The final answer's first character must be { and its last must be }.",
-      // Casting prompts contain the full screenplay plus the production
-      // schema. Keep enough combined context for a complete 16k-token answer.
-      n_ctx: 32_768,
-      n_batch: 512,
-      n_ubatch: 512,
-      n_keep: 256,
-      n_gpu_layers: -1,
-      offload_kqv: true,
-      use_mmap: false,
-      max_tokens: maxTokens,
-      temperature: 0.1,
-      top_p: 0.95,
-      top_k: 40,
-      min_p: 0.05,
-      repeat_penalty: 1.05,
-      enable_thinking: true,
-      force_reasoning: true,
-      speculative_enabled: true,
-      speculative_type: 3,
-      draft_n_max: 3,
-      draft_p_min: 0,
-      raw_mode: true,
-      prompt_template:
-        "<|im_start|>system\nReasoning effort is set to low. Keep your thinking brief and focused, moving directly to the conclusion without unnecessary elaboration.\n\n{system}<|im_end|>\n<|im_start|>user\n{images}{user}<|im_end|>\n<|im_start|>assistant\n<think>\n",
-      stop: '["<|im_end|>"]',
-      remove_thinking: true,
-      force_mmproj: false,
-      debug: false,
-      verbose: false,
-      force_gc_unload: true
+    await this.comfy.assertSupportedVersion();
+    if (this.scriptTextModel !== "qwen38-27b-w4a8") {
+      const configured = await readConfiguredGguf(
+        this.endpoint,
+        this.scriptTextModel
+      );
+      if (configured?.isPackageInstalled === false)
+        throw new Error("llama-cpp-python: ImportError");
+      const modelPath =
+        configured?.path ??
+        (await this.resolveTextEncoderPath(
+          configured?.filename ??
+            LOCAL_SCRIPT_TEXT_MODEL_FILES[this.scriptTextModel]
+        ));
+      const graph = buildGgufTextGraph({
+        modelPath,
+        prompt,
+        maxTokens,
+        mode,
+        options: configured?.options
+      });
+      const outputs = await this.submitAndWait(graph, isCancelled);
+      const text = findString(outputs[SCRIPT_TEXT_OUTPUT_NODE_ID]);
+      if (!text)
+        throw new TextGenerationError("Qwen3.8 completed without text output");
+      if (text.trimStart().startsWith("❌")) {
+        await recordModelFailure(this.endpoint, text.trim(), graph);
+        throw new Error(text.trim());
+      }
+      return text;
+    }
+    const outputs = await this.submitAndWait(
+      buildScriptTextGraph({
+        modelFilename: LOCAL_SCRIPT_TEXT_MODEL_FILES[this.scriptTextModel],
+        prompt,
+        maxTokens,
+        seed: Math.floor(Math.random() * 2 ** 32)
+      }),
+      isCancelled
+    ).catch((error: unknown) => {
+      if (
+        error instanceof ComfyPromptExecutionError &&
+        error.nodeType === "TextGenerate"
+      )
+        throw new TextGenerationError(error.message);
+      throw error;
     });
-    const graph = {
-      "1": {
-        class_type: "PrimitiveStringMultiline",
-        inputs: { value: config }
-      },
-      "2": {
-        class_type: "SimpleQwenVLggufV2",
-        inputs: {
-          config_override: ["1", 0],
-          model_preset: "None",
-          system_preset: "None",
-          user_prompt: prompt,
-          // ComfyUI caches an identical graph, including the model's text
-          // output. A fixed seed made every retry reuse the first malformed
-          // casting response and finish in 0 seconds instead of asking Qwen
-          // again. Casting is not user-seeded, so every request must be fresh.
-          seed: Math.floor(Math.random() * 2 ** 32),
-          unload_all_models: true,
-          mode,
-          bypass: false
-        }
-      },
-      "3": { class_type: "PreviewAny", inputs: { source: ["2", 0] } }
-    };
-    const outputs = await this.submitAndWait(graph, isCancelled);
-    const output = record(outputs["3"]);
-    const text = findString(output);
+    const text = findString(outputs[SCRIPT_TEXT_OUTPUT_NODE_ID]);
     if (!text)
       throw new TextGenerationError("Qwen3.8 completed without text output");
-    if (text.trimStart().startsWith("❌")) {
-      await recordModelFailure(this.endpoint, text.trim(), graph);
-      throw new TextGenerationError(text.trim());
-    }
     return text;
   }
 

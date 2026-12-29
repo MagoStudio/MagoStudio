@@ -1,6 +1,7 @@
 /* oxlint-disable eslint/no-magic-numbers -- summary length in short_story */
 import { textOf } from "../../vlm/dialogue";
 import { normalizeSheetToken } from "../casting/untaggedSpeakers";
+import { MAX_SHEET_REFERENCES } from "../sheets/planSheetRun";
 
 import { prompts, rules } from "./contracts.generated";
 import {
@@ -97,6 +98,10 @@ const normalized = (value: unknown) => {
     ? parts.join("--").slice(0, 200)
     : normalizeSheetToken(raw);
 };
+const castLine = (member: Row) =>
+  `- ${textOf(member.token)} (${textOf(member.kind)}): ${textOf(member.name)}, ${textOf(member.prompt) || textOf(member.description)}`;
+const captionLine = (image: Row) =>
+  `- ${textOf(image.asset_id)}: ${textOf(image.caption) || "(no description)"}`;
 export async function matchImages(run: Complete, images: Row[], keys: Row[]) {
   const cast = keys.filter(
     (k) => k.enabled !== false && k.role !== "storyboard"
@@ -127,18 +132,8 @@ export async function matchImages(run: Complete, images: Row[], keys: Row[]) {
     } else unmatched.push(image);
   }
   if (cast.length && unmatched.length) {
-    const listing = cast
-      .map(
-        (k) =>
-          `- ${textOf(k.token)} (${textOf(k.kind)}): ${textOf(k.name)}, ${textOf(k.prompt) || textOf(k.description)}`
-      )
-      .join("\n");
-    const captions = unmatched
-      .map(
-        (i) =>
-          `- ${textOf(i.asset_id)}: ${textOf(i.caption) || "(no description)"}`
-      )
-      .join("\n");
+    const listing = cast.map(castLine).join("\n");
+    const captions = unmatched.map(captionLine).join("\n");
     const result = await optional(
       ask(
         run,
@@ -159,4 +154,37 @@ export async function matchImages(run: Complete, images: Row[], keys: Row[]) {
     }
   }
   return assignments;
+}
+
+export async function pickStyleImages(
+  run: Complete,
+  cast: Row[],
+  styleImages: Row[]
+) {
+  const styleImageIds = styleImages.map((image) => textOf(image.asset_id));
+  const picks = new Map(
+    cast.map((member) => [
+      textOf(member.token),
+      styleImageIds.slice(0, MAX_SHEET_REFERENCES)
+    ])
+  );
+  if (!cast.length || styleImageIds.length <= MAX_SHEET_REFERENCES)
+    return picks;
+  const answer = await optional(
+    ask(
+      run,
+      "stylePick",
+      rules.stylePick.replaceAll("{limit}", String(MAX_SHEET_REFERENCES)),
+      "CAST:\n" + cast.map(castLine).join("\n"),
+      "STYLE IMAGES:\n" + styleImages.map(captionLine).join("\n")
+    )
+  );
+  for (const pick of answer?.picks ?? []) {
+    const chosenIds = [...new Set(pick.asset_ids)]
+      .filter((id) => styleImageIds.includes(id))
+      .slice(0, MAX_SHEET_REFERENCES);
+    if (picks.has(pick.token) && chosenIds.length)
+      picks.set(pick.token, chosenIds);
+  }
+  return picks;
 }

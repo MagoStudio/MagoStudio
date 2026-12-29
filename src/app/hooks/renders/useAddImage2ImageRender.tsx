@@ -30,12 +30,16 @@ const addImage2ImageRender = async (
 ): Promise<Img2ImgRenderResponse> => {
   const { renderMode, render_model, settings, ...restParams } = params;
 
-  const response = await backendApiClient.post(`/assets/img2img/render`, {
-    ...restParams,
-    settings,
-    render_mode: renderMode,
-    render_model
-  });
+  const response = await backendApiClient.post(
+    `/assets/img2img/render`,
+    {
+      ...restParams,
+      settings,
+      render_mode: renderMode,
+      render_model
+    },
+    { shouldFailWhenOffline: true }
+  );
   return response.data;
 };
 

@@ -35,6 +35,19 @@ describe("setup destination inference", () => {
       result.models.find((item) => item.name.includes("video_vae"))?.folder
     ).toBe("/mnt/models/vae");
   });
+  it("keeps a configured encoder subfolder inside the advertised clip directory", () => {
+    const status = evaluateScriptSetup({});
+    const encoder = status.models.find(
+      (item) => item.folder === "models/text_encoders/"
+    )!;
+    encoder.folder = "models/text_encoders/shared/";
+    const result = addSetupDestinations(status, null, [
+      { name: "clip", folders: ["/mnt/encoders"] }
+    ]);
+    expect(
+      result.models.find((item) => item.name === encoder.name)?.folder
+    ).toBe("/mnt/encoders/shared");
+  });
   it("infers conventional layouts but does not mistake external model stores for ComfyUI", () => {
     expect(
       inferSetupFolders({}, [

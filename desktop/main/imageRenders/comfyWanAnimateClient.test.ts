@@ -106,6 +106,7 @@ describe("ComfyWanAnimateClient", () => {
       )
     ).resolves.toEqual({
       state: "error",
+      errorCause: "lost",
       message:
         "ComfyUI no longer has this render. ComfyUI may have restarted; start the render again."
     });

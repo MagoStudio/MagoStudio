@@ -21,6 +21,28 @@ const buildCutShot = (overrides: Partial<CutShot>): CutShot => ({
 });
 
 describe("buildCutTimelineClips", () => {
+  it("uses the complete local and cloud videos when both requested five seconds", () => {
+    const { clips, totalDurationFrames } = buildCutTimelineClips(
+      [
+        buildCutShot({ asset_id: "local" }),
+        buildCutShot({
+          timeline_id: "second",
+          shot_index: 1,
+          asset_id: "cloud"
+        })
+      ],
+      { local: 124 / 24, cloud: 121 / 24 },
+      120
+    );
+    expect(clips.map((clip) => [clip.startFrame, clip.durationFrames])).toEqual(
+      [
+        [0, 124],
+        [124, 121]
+      ]
+    );
+    expect(totalDurationFrames).toBe(245);
+  });
+
   it("turns a measured duration into frames at the shot rate", () => {
     const { clips } = buildCutTimelineClips(
       [buildCutShot({})],

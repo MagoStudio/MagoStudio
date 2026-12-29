@@ -1,3 +1,4 @@
+import { HttpStatusCode, isAxiosError } from "axios";
 import { z } from "zod";
 
 import { backendApiClient } from "@/lib/backend-api-client";
@@ -72,10 +73,21 @@ export const getRenderMetrics = async (
   assetId: string,
   kind: RenderMetricsKind
 ): Promise<RenderMetrics> => {
-  const response = await backendApiClient.get(
-    `/assets/${assetId}/${METRICS_PATH_BY_KIND[kind]}`
-  );
-  return parseRenderMetrics(response.data, kind);
+  try {
+    const response = await backendApiClient.get(
+      `/assets/${assetId}/${METRICS_PATH_BY_KIND[kind]}`
+    );
+    return parseRenderMetrics(response.data, kind);
+  } catch (error) {
+    if (
+      isAxiosError(error) &&
+      error.response?.status === HttpStatusCode.NotFound &&
+      error.response.data?.error === "No metrics recorded for this asset"
+    ) {
+      return parseRenderMetrics({}, kind);
+    }
+    throw error;
+  }
 };
 
 export const parseRenderMetrics = (

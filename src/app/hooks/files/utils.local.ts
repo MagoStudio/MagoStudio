@@ -268,6 +268,7 @@ export const downloadFile = async (url: string, filename: string) => {
       blob,
       withImageExtensionMatchingContentType(filename, blob.type)
     );
+    return true;
   } catch (error) {
     console.error("Error downloading file:", error);
     const link = document.createElement("a");
@@ -276,5 +277,6 @@ export const downloadFile = async (url: string, filename: string) => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    return false;
   }
 };

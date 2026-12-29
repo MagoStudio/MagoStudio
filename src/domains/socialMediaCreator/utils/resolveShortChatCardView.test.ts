@@ -15,8 +15,12 @@ const castMember = (overrides = {}) => ({
   status: "ready" as const,
   ...overrides
 });
-const shortWith = (cast = [castMember()], scenes: unknown[] = []) =>
-  ({ cast, scenes }) as unknown as Short;
+const shortWith = (
+  cast = [castMember()],
+  scenes: unknown[] = [],
+  pipelineStatus = "running"
+) =>
+  ({ cast, scenes, pipeline: { status: pipelineStatus } }) as unknown as Short;
 const version = (assetId: string, status = "success") => ({
   asset_id: assetId,
   status,
@@ -104,6 +108,69 @@ describe("resolveShortChatCardView", () => {
     });
   });
 
+  it("fails only when the drawing or the run reports a failure", () => {
+    const cardViewAfterRun = (overrides: {
+      castAssetId?: string;
+      castStatus?: string;
+      pipelineStatus?: string;
+      isRunOfThisChangeStarting?: boolean;
+    }) =>
+      resolveShortChatCardView({
+        card: edit,
+        short: shortWith(
+          [
+            castMember({
+              asset_id: overrides.castAssetId ?? "old",
+              status: overrides.castStatus ?? "ready"
+            })
+          ],
+          [],
+          overrides.pipelineStatus ?? "done"
+        ),
+        sheetGroups: groupsWith(version("old")),
+        isRunOfThisChangeStarting: overrides.isRunOfThisChangeStarting
+      });
+
+    expect(cardViewAfterRun({ pipelineStatus: "failed" })).toMatchObject({
+      changeState: "failed"
+    });
+    expect(cardViewAfterRun({ castStatus: "failed" })).toMatchObject({
+      changeState: "failed"
+    });
+    expect(cardViewAfterRun({ isRunOfThisChangeStarting: true })).toMatchObject(
+      { changeState: "drawing" }
+    );
+    expect(cardViewAfterRun({ pipelineStatus: "running" })).toMatchObject({
+      changeState: "drawing"
+    });
+    expect(cardViewAfterRun({ castAssetId: "new" })).toMatchObject({
+      changeState: "drawing"
+    });
+  });
+
+  it("waits for a run, without failing, while no run is going and nothing failed", () => {
+    const cardViewWithPipeline = (pipelineStatus: string) =>
+      resolveShortChatCardView({
+        card: edit,
+        short: shortWith([castMember({ asset_id: "old" })], [], pipelineStatus),
+        sheetGroups: groupsWith(version("old"))
+      });
+
+    expect(cardViewWithPipeline("awaiting_go_ahead")).toMatchObject({
+      changeState: "waitingForRun",
+      afterImageUrl: null
+    });
+    expect(cardViewWithPipeline("awaiting_approval")).toMatchObject({
+      changeState: "waitingForRun"
+    });
+    expect(cardViewWithPipeline("done")).toMatchObject({
+      changeState: "waitingForRun"
+    });
+    expect(cardViewWithPipeline("paused")).toMatchObject({
+      changeState: "waitingForRun"
+    });
+  });
+
   it("says when its drawing failed, and when the change waits for the current run", () => {
     const short = shortWith([castMember({ asset_id: "old" })]);
     expect(
@@ -165,7 +232,7 @@ describe("resolveShortChatCardView", () => {
     });
   });
 
-  it("follows a scene's take, and drops a card whose subject is gone", () => {
+  it("has no card for a scene, and drops a card whose subject is gone", () => {
     const scene = {
       timeline_id: "t1",
       number: 2,
@@ -185,12 +252,7 @@ describe("resolveShortChatCardView", () => {
         short: shortWith([], [scene]),
         sheetGroups: []
       })
-    ).toEqual({
-      kind: "scene",
-      sceneNumber: 2,
-      posterUrl: "https://cdn/p.jpg",
-      changeState: "updated"
-    });
+    ).toBeNull();
     expect(
       resolveShortChatCardView({
         card: edit,

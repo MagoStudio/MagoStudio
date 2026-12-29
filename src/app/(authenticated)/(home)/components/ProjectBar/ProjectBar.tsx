@@ -21,13 +21,15 @@ export const ProjectBar: React.FC = () => {
   return (
     <header className="relative z-10 w-full bg-surface-primary">
       <nav className="relative flex items-center h-toolbar text-glyph-secondary border-b border-glyph-invert-main">
+        {isSocialMediaCreatorProjectPage && (
+          <div className="order-last flex shrink-0 items-center pr-3 max-sm:empty:hidden sm:order-none sm:pr-0 sm:pl-3">
+            <SocialMediaCreatorNewProjectButton />
+          </div>
+        )}
         <div className="flex justify-start items-center min-w-0 h-full">
           {isSocialMediaCreatorProjectPage && (
-            <div className="flex items-center gap-1 pl-2 sm:pl-3">
-              <div className="flex sm:hidden">
-                <SocialMediaCreatorMobileBackButton />
-              </div>
-              <SocialMediaCreatorNewProjectButton />
+            <div className="flex items-center pl-2 sm:hidden">
+              <SocialMediaCreatorMobileBackButton />
             </div>
           )}
           <NavigationBreadcrumb />

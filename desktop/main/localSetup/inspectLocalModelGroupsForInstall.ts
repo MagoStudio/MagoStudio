@@ -34,7 +34,11 @@ export const inspectLocalModelGroupsForInstall = async (
     .map((group) => findLocalModelGroup(group.groupId))
     .filter((group) => group.hardwareVariants !== undefined);
   const groupsToAutoSelect = notInstalledHardwareVariantGroups.filter(
-    (group) => group.id !== "local-llm" || !explicitTextVariant
+    (group) =>
+      group.id !== "local-llm" ||
+      (!explicitTextVariant &&
+        (!savedModelGroupVariants[group.id] ||
+          savedModelGroupVariants[group.id] === group.defaultHardwareVariantId))
   );
   if (groupsToAutoSelect.length === 0)
     return {

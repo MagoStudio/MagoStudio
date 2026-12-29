@@ -19,7 +19,8 @@ export const postEnhancePrompt = async (
 
   const response = await backendApiClient.post<EnhancedPrompt>(
     `/chat/enhance-prompt`,
-    requestBody
+    requestBody,
+    { shouldFailWhenOffline: true }
   );
 
   return response.data;

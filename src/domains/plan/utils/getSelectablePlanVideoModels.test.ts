@@ -1,3 +1,4 @@
+import { isHiddenMagoRenderEngine } from "@domains/renders/utils/isHiddenMagoRenderEngine";
 import { UPSCALE_MODELS } from "@models/video/constants";
 import {
   ModelCategory,
@@ -11,9 +12,7 @@ import {
   groupPlanVideoModelsByCategory
 } from "./getSelectablePlanVideoModels";
 
-const PLAN_SELECTABLE_UPSCALE_MODELS = UPSCALE_MODELS.filter(
-  (upscaleEngine) => upscaleEngine !== VideoEngine.topaz_precision
-);
+const MAGO_UPSCALE_MODELS = UPSCALE_MODELS.filter(isHiddenMagoRenderEngine);
 
 describe("getSelectablePlanVideoModels", () => {
   it("never returns hidden or deprecated models", () => {
@@ -24,12 +23,12 @@ describe("getSelectablePlanVideoModels", () => {
     }
   });
 
-  it("includes upscale models", () => {
+  it("never offers the Mago upscalers, which are hidden", () => {
     const modelNames = getSelectablePlanVideoModels(true).map(
       (model) => model.name
     );
-    for (const upscaleEngine of PLAN_SELECTABLE_UPSCALE_MODELS) {
-      expect(modelNames).toContain(upscaleEngine);
+    for (const upscaleEngine of MAGO_UPSCALE_MODELS) {
+      expect(modelNames).not.toContain(upscaleEngine);
     }
   });
 
@@ -38,20 +37,6 @@ describe("getSelectablePlanVideoModels", () => {
       (model) => model.name
     );
     expect(modelNames).not.toContain(VideoEngine.topaz_precision);
-  });
-
-  it("groups upscale models under the UPSCALE category so they render in the dropdown", () => {
-    const groups = groupPlanVideoModelsByCategory(
-      getSelectablePlanVideoModels(true)
-    );
-    const upscaleGroup = groups.find(
-      (group) => group.key === ModelCategory.UPSCALE
-    );
-    expect(upscaleGroup).toBeDefined();
-    const groupedNames = upscaleGroup?.models.map((model) => model.name) ?? [];
-    for (const upscaleEngine of PLAN_SELECTABLE_UPSCALE_MODELS) {
-      expect(groupedNames).toContain(upscaleEngine);
-    }
   });
 
   it("hides team-only models from non-team users", () => {

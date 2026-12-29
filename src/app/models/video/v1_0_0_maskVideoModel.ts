@@ -111,7 +111,7 @@ const formatValuesForFrontend = (values: VideoSettings): VideoSettings => {
 
 export const v1_0_0_maskRenderModel: VideoModelDefinition = {
   name: VideoEngine.v1_0_0_mask,
-  capabilities: {},
+  capabilities: { isRetired: true },
   displayName: "Masking",
   description: "Create a mask",
   type: "render",

@@ -1,1 +1,1 @@
-export const REQUIRED_COMFYUI_VERSION = "";
+export const REQUIRED_COMFYUI_VERSION = "0.38.0";

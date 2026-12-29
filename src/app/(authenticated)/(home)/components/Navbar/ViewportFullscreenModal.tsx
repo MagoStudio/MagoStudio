@@ -5,7 +5,6 @@ import { Icon } from "@components/Icon";
 import { IconActionButton } from "@components/IconActionButton";
 import { PlayButton } from "@components/PlayButton";
 import { Text } from "@components/Text";
-import { useSelectedTracks } from "@domains/track/useSelectedTracks";
 import { useDisablePlayButton } from "@domains/videoPlayer/useDisablePlayButton";
 import { useFpsForShot } from "@domains/videoPlayer/useFpsForShot";
 import { useGlobalPlayableFrameRange } from "@domains/videoPlayer/useGlobalPlayableFrameRange";
@@ -45,8 +44,6 @@ export const ViewportFullscreenModal: React.FC<
   const videoDuration = durationInFrames / timelineFps;
   const clampedFrame = Math.min(Math.max(currentFrame, minFrame), maxFrame);
   const currentTime = (clampedFrame - minFrame) / timelineFps;
-  const { data: selectedTracks } = useSelectedTracks();
-  const isMultipleViews = selectedTracks?.length > 1;
 
   return (
     <Dialog
@@ -81,17 +78,6 @@ export const ViewportFullscreenModal: React.FC<
           <ViewportToolbar showFullscreenToggle={false} />
 
           <div className="relative flex flex-1 min-h-0 w-full items-center justify-center overflow-hidden border-t border-glyph-invert-main">
-            {!isMultipleViews && (
-              <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center">
-                <div className="rounded-lg bg-glyph-action-main-opacity-20 px-4 py-3 backdrop-blur-xl shadow-glassmorphism">
-                  <CircularProgress
-                    color="glyph-primary-on-pic"
-                    size="sm"
-                    aria-label={t("actions.loading_process.label")}
-                  />
-                </div>
-              </div>
-            )}
             <div className="relative z-10 h-full w-full overflow-hidden">
               {children}
             </div>

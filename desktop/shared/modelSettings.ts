@@ -14,7 +14,6 @@ export type ModelComponent =
   | "audioVae"
   | "accelerator"
   | "lora";
-export type ModelRuntime = "llama" | "comfy";
 export interface ModelComponentDefinition {
   role: ModelComponent;
   filename: string;
@@ -35,7 +34,6 @@ export interface ModelVariantDefinition {
 export interface LocalModelDefinition {
   id: LocalModelType;
   label: string;
-  runtime: ModelRuntime;
   wizardGroup: string | null;
   defaultVariant: string;
   supportsTiledDecode: boolean;
@@ -49,13 +47,17 @@ export interface TextLoadSettings {
   offloadCache: boolean;
   memoryMap: boolean;
 }
+export type GgufLoadOptions = Pick<
+  TextLoadSettings,
+  "context" | "batch" | "offloadCache" | "memoryMap"
+> & { layers: number };
 export interface ModelPreferences {
+  text?: TextLoadSettings;
   variant: string;
   bindings: Record<string, string>;
   miniMaxPddFilename?: string;
   encoderDevice: "default" | "cpu";
   tiledDecode: boolean;
-  text: TextLoadSettings;
 }
 export interface EndpointModelSettings {
   models: Partial<Record<LocalModelType, ModelPreferences>>;
@@ -86,6 +88,7 @@ export interface ModelFileChoice {
   sourceUrl: string | null;
   expectedSha256: string | null;
   actualSha256: string | null;
+  encoderBridgeAdapter?: RecommendedModelFile;
 }
 export interface RecommendedModelFile {
   filename: string;
@@ -122,7 +125,7 @@ export interface ModelSettingsSnapshot {
   loadersAvailable: boolean;
   missingWorkflowNodes: ScriptSetupRequirement[];
   missingUpscaleNodes: ScriptSetupRequirement[];
-  isLlamaCppPackageInstalled: boolean | null;
+  isLlamaCppPackageInstalled?: boolean | null;
 }
 export type ModelSettingsRequest = {
   model: LocalModelType;

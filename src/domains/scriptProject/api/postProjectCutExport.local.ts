@@ -57,7 +57,8 @@ export const postProjectCutExport = async (
             soundtrack: true,
             gain_db: request.soundtrack.gainDb
           }
-        : { dry_run: request.isDryRun }
+        : { dry_run: request.isDryRun },
+      { shouldFailWhenOffline: request.isDryRun }
     );
     return CutExportDispatchSchema.parse(response.data);
   } catch (error) {

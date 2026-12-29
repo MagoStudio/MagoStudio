@@ -128,6 +128,7 @@ It installs the **Minimal** group, which is everything Mago Studio needs to rend
 MiniMax H3 and caption your Shots:
 
 - **MiniMax H3**, the main video model, with Pika Flex 2-step draft, 4-step turbo and 8-step HD.
+- **Qwen3.8 27B W4A8**, shared by Local LLM and MiniMax H3 through the H3 adapter. Reference quality is still being evaluated.
 - **MiniMax H3 VFX LoRAs** for VFX edit, head swap, character swap and style transfer.
 - **Qwen3-VL 4B**, which writes captions for your images and video.
 
@@ -137,11 +138,11 @@ The MiniMax H3 files fall under the
 Scenes also lists the older speedups as deprecated.
 
 Script writing and reference images use Mago Cloud when you're signed in. To use them
-offline, add the optional **Local LLM** and image model groups later from
-**Update installation**.
+offline, choose Local in **Settings → Models** and add an image model group from
+**Update installation**. Saved Q3 and Q5 text selections require the Simple Qwen node pack and llama.cpp.
 
-**Using your own ComfyUI?** You'll need ComfyUI v0.34.0 or later, three node packs
-(KJNodes and VideoHelperSuite) and about 59 GB of models. Choose
+**Using your own ComfyUI?** You'll need ComfyUI v0.38.0 or later, three node packs
+(KJNodes, VideoHelperSuite and ComfyUI-H3-Text-Encoders) and about 61.5 GB of models. Choose
 **I already have ComfyUI** and enter its address (default `http://127.0.0.1:8188`).
 The wizard lists any missing nodes and models.
 

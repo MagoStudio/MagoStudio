@@ -1,6 +1,4 @@
-import { ComfyVersionStatus } from "@app/(authenticated)/(home)/components/Navbar/LocalSettings/ComfyVersionStatus";
-import { LocalModelSettingsPanel } from "@app/(authenticated)/(home)/components/Navbar/LocalSettings/LocalModelSettingsPanel";
-import { LocalTextProviderRadios } from "@app/(authenticated)/(home)/components/Navbar/LocalSettings/LocalTextProviderRadios";
+import { LocalSettingsModelsTab } from "@app/(authenticated)/(home)/components/Navbar/LocalSettings/LocalSettingsModelsTab";
 import { Modal } from "@components/Modal";
 import { Text } from "@components/Text";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -8,6 +6,7 @@ import { useState } from "react";
 
 import type { LocalTextModelProvider } from "../../desktop/shared/contracts";
 
+import { connectedModelsTabProps } from "./fixtures/connectedModelsTabProps";
 import {
   createLocalSetupFixture,
   type LocalSetupFixtureOptions
@@ -19,7 +18,7 @@ import {
 
 const meta = {
   title: "Local setup/Model settings",
-  component: LocalModelSettingsPanel,
+  component: LocalSettingsModelsTab,
   beforeEach: ({ parameters }) => {
     const previous = Object.getOwnPropertyDescriptor(window, "mago");
     Object.defineProperty(window, "mago", {
@@ -40,7 +39,7 @@ const meta = {
       else Reflect.deleteProperty(window, "mago");
     };
   },
-  args: { endpoint: "http://127.0.0.1:8188" },
+  args: connectedModelsTabProps,
   render: function ModelSettingsStory(args) {
     const [provider, setProvider] = useState<LocalTextModelProvider>("local");
     return (
@@ -51,21 +50,27 @@ const meta = {
             Example data · real settings components with a fixture desktop
             bridge
           </Text>
-          <ComfyVersionStatus endpoint={args.endpoint} />
-          <LocalTextProviderRadios
-            value={provider}
-            onChange={setProvider}
-            cloudDisabled={false}
+          <LocalSettingsModelsTab
+            {...args}
+            textModelProvider={provider}
+            onTextModelChange={setProvider}
           />
-          <LocalModelSettingsPanel {...args} />
         </div>
       </div>
     );
   }
-} satisfies Meta<typeof LocalModelSettingsPanel>;
+} satisfies Meta<typeof LocalSettingsModelsTab>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Unified: Story = {};
+export const ComfyNotConnected: Story = {
+  args: {
+    comfyConnectionReady: false,
+    comfyConnectionHint: "ComfyUI is not responding.",
+    textModelReady: false,
+    textModelHint: "Connect ComfyUI above to check this model."
+  }
+};
 export const RecommendedFileMissingOnOldComfy: Story = {
   parameters: {
     modelSettingsFixture: {
@@ -87,7 +92,7 @@ export const InsideSettingsModal: Story = {
           width="sm"
         >
           <div className="max-h-[70vh] overflow-y-auto">
-            <LocalModelSettingsPanel {...args} />
+            <LocalSettingsModelsTab {...args} />
           </div>
         </Modal>
       </div>
@@ -125,6 +130,13 @@ export const PickedFileMissingNodes: Story = {
   parameters: {
     modelSettingsFixture: {
       areCustomFileNodesMissing: true
+    } satisfies ModelSettingsFixtureOptions
+  }
+};
+export const EncoderBridge: Story = {
+  parameters: {
+    modelSettingsFixture: {
+      isEncoderBridgeOffered: true
     } satisfies ModelSettingsFixtureOptions
   }
 };

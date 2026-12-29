@@ -1,3 +1,4 @@
+import { StoriesIdeaSource } from "@hooks/tracking/types";
 import {
   CreatedShort,
   CreatedShortSchema,
@@ -11,6 +12,12 @@ import { getLocalDesktopApi } from "@/platform/localDesktop";
 
 export type ShortEngine = "auto" | "seedance" | "minimax";
 
+export type ShortIdeaAnalytics = {
+  idea_source: StoriesIdeaSource;
+  trend_title: string | null;
+  length_seconds: number | null;
+};
+
 export const postShort = async ({
   localProjectId,
   localImageModel,
@@ -19,7 +26,8 @@ export const postShort = async ({
   assetIds = [],
   changedRenderSettings = {},
   changedPromptOverrides = {},
-  mode
+  mode,
+  analytics
 }: {
   localProjectId?: string;
   localImageModel?: string;
@@ -29,6 +37,7 @@ export const postShort = async ({
   assetIds?: string[];
   changedRenderSettings?: Partial<ShortRenderSettings>;
   changedPromptOverrides?: ShortPromptOverrides;
+  analytics?: ShortIdeaAnalytics;
 }): Promise<CreatedShort> => {
   if (localProjectId) {
     return CreatedShortSchema.parse(
@@ -50,6 +59,7 @@ export const postShort = async ({
     prompt,
     mode,
     engine,
+    analytics,
     ...(assetIds.length > 0 ? { asset_ids: assetIds } : {}),
     ...changedRenderSettings,
     ...(hasChangedPromptOverrides

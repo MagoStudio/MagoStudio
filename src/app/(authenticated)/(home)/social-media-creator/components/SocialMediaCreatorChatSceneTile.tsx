@@ -1,11 +1,15 @@
-import { AnimatedGradient } from "@components/AnimatedGradient";
 import { Icon } from "@components/Icon";
 import { ProgressBar } from "@components/ProgressBar";
 import { Text } from "@components/Text";
 import { ShortRenderStatus } from "@schemas/short";
+import { cn } from "@utils";
 import { useTranslation } from "react-i18next";
 
 import { useSteadySignedLink } from "../useSteadySignedLink";
+
+import { getChatPictureTileClassName } from "./getChatPictureTileClassName";
+import { SocialMediaCreatorFailedPictureIcon } from "./SocialMediaCreatorFailedPictureIcon";
+import { SocialMediaCreatorPaintingGradient } from "./SocialMediaCreatorPaintingGradient";
 
 type Props = {
   sceneNumber: number;
@@ -13,6 +17,7 @@ type Props = {
   sceneVideoUrl: string | null;
   posterUrl: string | null;
   renderProgressPercent: number | null;
+  isVideoRunInProgress: boolean;
 };
 
 const CAT_LOADING_GIF_SRC = "/cat.gif";
@@ -23,13 +28,17 @@ export const SocialMediaCreatorChatSceneTile: React.FC<Props> = ({
   sceneRenderStatus,
   sceneVideoUrl,
   posterUrl,
-  renderProgressPercent
+  renderProgressPercent,
+  isVideoRunInProgress
 }) => {
   const { t } = useTranslation();
   const sceneLabel = t("social_media_creator.videoWait.sceneLabel", {
     sceneNumber
   });
-  const isSceneRendering = sceneRenderStatus === "rendering";
+  const isSceneWaitingForItsTurn =
+    sceneRenderStatus === "waiting" && isVideoRunInProgress;
+  const isSceneBeingMade =
+    sceneRenderStatus === "rendering" || isSceneWaitingForItsTurn;
   const isSceneReady = sceneRenderStatus === "ready";
   const hasSceneFailed = sceneRenderStatus === "failed";
   const {
@@ -53,10 +62,15 @@ export const SocialMediaCreatorChatSceneTile: React.FC<Props> = ({
       data-scene-render-status={sceneRenderStatus}
       className="flex flex-col gap-1"
     >
-      <div className="pointer-events-none relative aspect-[9/16] w-full overflow-hidden rounded-lg border border-glyph-invert-main bg-surface-primary">
-        {isSceneRendering && (
+      <div
+        className={cn(
+          "pointer-events-none aspect-[9/16]",
+          getChatPictureTileClassName({ hasPictureFailed: hasSceneFailed })
+        )}
+      >
+        {isSceneBeingMade && (
           <>
-            <AnimatedGradient />
+            <SocialMediaCreatorPaintingGradient />
             <div className="absolute inset-0 flex items-center justify-center">
               <img
                 alt=""
@@ -64,11 +78,12 @@ export const SocialMediaCreatorChatSceneTile: React.FC<Props> = ({
                 className="size-8 object-contain select-none"
               />
             </div>
-            <div className="absolute inset-x-1.5 bottom-1.5">
+            <div className="absolute inset-x-3 bottom-3">
               <ProgressBar
                 progress={renderProgressPercent ?? 0}
+                color="glyph-primary-on-pic"
                 aria-label={sceneLabel}
-                style={{ minWidth: 0 }}
+                className="relative h-3 w-full rounded-full bg-element-primary-on-pic/14 ring-1 ring-element-primary-on-pic/22 backdrop-blur-md ring-inset"
               />
             </div>
           </>
@@ -103,15 +118,7 @@ export const SocialMediaCreatorChatSceneTile: React.FC<Props> = ({
             />
           </div>
         )}
-        {hasSceneFailed && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Icon
-              iconSet="16-filled"
-              iconName="error"
-              className="text-glyph-error"
-            />
-          </div>
-        )}
+        {hasSceneFailed && <SocialMediaCreatorFailedPictureIcon />}
       </div>
       <Text
         component="span"

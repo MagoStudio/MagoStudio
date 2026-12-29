@@ -16,11 +16,22 @@ const buildCastMember = (
 const PICTURE_URL = "https://assets.example/peach.jpg";
 
 describe("pickShortCastMemberPictureState", () => {
-  it("waits with an empty card until the picture starts", () => {
+  it("draws with the gradient while the picture waits for its turn", () => {
     expect(
       pickShortCastMemberPictureState({
         castMember: buildCastMember({ url: null, status: "waiting" }),
-        isPictureFromFirstCast: true
+        isPictureFromFirstCast: true,
+        isShortRunInProgress: true
+      })
+    ).toBe("beingDrawn");
+  });
+
+  it("waits with an empty card when the run stopped before the picture", () => {
+    expect(
+      pickShortCastMemberPictureState({
+        castMember: buildCastMember({ url: null, status: "waiting" }),
+        isPictureFromFirstCast: true,
+        isShortRunInProgress: false
       })
     ).toBe("waiting");
   });
@@ -29,7 +40,8 @@ describe("pickShortCastMemberPictureState", () => {
     expect(
       pickShortCastMemberPictureState({
         castMember: buildCastMember({ url: null, status: "rendering" }),
-        isPictureFromFirstCast: true
+        isPictureFromFirstCast: true,
+        isShortRunInProgress: true
       })
     ).toBe("beingDrawn");
   });
@@ -38,7 +50,8 @@ describe("pickShortCastMemberPictureState", () => {
     expect(
       pickShortCastMemberPictureState({
         castMember: buildCastMember({ url: PICTURE_URL, status: "ready" }),
-        isPictureFromFirstCast: true
+        isPictureFromFirstCast: true,
+        isShortRunInProgress: true
       })
     ).toBe("drawn");
   });
@@ -47,7 +60,8 @@ describe("pickShortCastMemberPictureState", () => {
     expect(
       pickShortCastMemberPictureState({
         castMember: buildCastMember({ url: PICTURE_URL, status: "rendering" }),
-        isPictureFromFirstCast: true
+        isPictureFromFirstCast: true,
+        isShortRunInProgress: true
       })
     ).toBe("drawn");
   });
@@ -56,7 +70,8 @@ describe("pickShortCastMemberPictureState", () => {
     expect(
       pickShortCastMemberPictureState({
         castMember: buildCastMember({ url: PICTURE_URL, status: "waiting" }),
-        isPictureFromFirstCast: false
+        isPictureFromFirstCast: false,
+        isShortRunInProgress: true
       })
     ).toBe("beingDrawn");
   });
@@ -65,7 +80,8 @@ describe("pickShortCastMemberPictureState", () => {
     expect(
       pickShortCastMemberPictureState({
         castMember: buildCastMember({ url: null, status: "failed" }),
-        isPictureFromFirstCast: true
+        isPictureFromFirstCast: true,
+        isShortRunInProgress: true
       })
     ).toBe("failed");
   });

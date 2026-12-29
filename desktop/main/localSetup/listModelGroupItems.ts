@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   findLocalModelGroup,
   resolveModelGroupBundles,
+  resolveSelectedHardwareVariant,
   type LocalModelGroupId,
   type SelectedModelGroupVariants
 } from "../../shared/localModelGroups";
@@ -41,7 +42,12 @@ export const listModelGroupItems = ({
 }): ModelGroupItem[] => {
   const { comfyDirectory, customNodesDirectory } =
     resolveStarterEnginePaths(localModelsRoot);
-  const nodePackItems = findLocalModelGroup(groupId).nodePacks.map(
+  const group = findLocalModelGroup(groupId);
+  const variant = resolveSelectedHardwareVariant(
+    group,
+    selectedModelGroupVariants
+  );
+  const nodePackItems = [...group.nodePacks, ...(variant?.nodePacks ?? [])].map(
     (nodePack): ModelGroupItem => {
       const pin = LOCAL_NODE_PACK_PINS[nodePack.repositoryUrl];
       if (!pin)

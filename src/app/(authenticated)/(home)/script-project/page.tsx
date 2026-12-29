@@ -6,6 +6,7 @@ import { Text } from "@components/Text";
 import { useProject } from "@domains/project/useProject";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { SCRIPT_PROJECT_TAB_IDS } from "@domains/scriptProject/constants";
+import { useCorrectScriptProjectSettingsOnLoad } from "@domains/scriptProject/useCorrectScriptProjectSettingsOnLoad";
 import { useFailedShotTimelineIds } from "@domains/scriptProject/useFailedShotTimelineIds";
 import { useInProgressSheetTokens } from "@domains/scriptProject/useInProgressSheetTokens";
 import { useInProgressShotTimelineIds } from "@domains/scriptProject/useInProgressShotTimelineIds";
@@ -75,6 +76,8 @@ export default function ScriptProjectPage() {
         }
       : null
   );
+
+  useCorrectScriptProjectSettingsOnLoad(projectId, isRunActive);
 
   /* The run this tab launched knows its own shots immediately; the backend knows every shot any
    * plan is still working on, including after a reload. A shot counts as rendering if either

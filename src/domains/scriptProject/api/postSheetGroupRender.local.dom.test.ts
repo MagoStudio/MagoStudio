@@ -148,22 +148,26 @@ describe("postSheetGroupRender (local project)", () => {
         reference_instruction: "Use the coat and hairstyle"
       }
     );
-    expect(post).toHaveBeenCalledWith("/assets/img2img/render", {
-      timeline_id: "sheets-1",
-      sheet_token: "baker",
-      img_file_type: "png",
-      render_model: "nanobanana_2",
-      render_mode: RenderMode.CREDITS,
-      source_asset: "cloud-reference-1",
-      frame: 0,
-      settings: {
-        prompt:
-          "A baker\n\nUse the supplied reference images as follows: Use the coat and hairstyle",
-        width: 1280,
-        height: 720,
-        input_image_id: "cloud-reference-1",
-        reference_images: []
-      }
-    });
+    expect(post).toHaveBeenCalledWith(
+      "/assets/img2img/render",
+      {
+        timeline_id: "sheets-1",
+        sheet_token: "baker",
+        img_file_type: "png",
+        render_model: "nanobanana_2",
+        render_mode: RenderMode.CREDITS,
+        source_asset: "cloud-reference-1",
+        frame: 0,
+        settings: {
+          prompt:
+            "A baker\n\nUse the supplied reference images as follows: Use the coat and hairstyle",
+          width: 1280,
+          height: 720,
+          input_image_id: "cloud-reference-1",
+          reference_images: []
+        }
+      },
+      { shouldFailWhenOffline: true }
+    );
   });
 });

@@ -54,6 +54,8 @@ A setting on MiniMax H3 (Local) that loads one community LoRA, turning the rende
 
 The **Speedup LoRA** determines the local MiniMax H3 sampler and step count. Minimal installs all three Pika Flex presets (2-step draft, 4-step turbo and 8-step HD). A new Project uses the Model Settings speedup, initially Pika Flex 8-step. Scenes saves an explicit preset ID in `local_h3_speedup`. Projects with numeric `local_h3_steps` select MiniMax Turbo for 4 steps and PDD for 8 steps. These legacy choices are labelled deprecated. PDD uses its own ComfyUI loader and sigma schedule. A VFX mode may load a second LoRA.
 
+The **H3 encoder bridge** lets local MiniMax H3 read prompts and references through Qwen3.8 27B W4A8. Minimal shares this file with the Local LLM. Mago Studio adds the `PlatosKeyPatchCLIP` node and its **H3 adapter** file to H3 graphs that use W4A8. This is the recommended encoder for new installs. Reference quality is still experimental. The native Qwen3-VL 32B encoder remains available in Models settings.
+
 ### Shot lock (locked scene)
 
 A Script project Shot's `locked` flag, saved on the backend and toggled from the lock button in
@@ -109,7 +111,7 @@ An Image to Video render, as presented in the modal's right-hand column. The sam
 
 ### Input Track
 
-The track that AI operations on the current Shot (renders, masking, modify-frame) consume as their source video. Resolved from `inputTrackIdAtom`. Defaults to the Image Track; switches to a finished Render Track when the user invokes [Iterate](#iterate). The Mask tab is scoped end-to-end to the Input Track — viewport, track-list input row, and visible mask renders all key off it.
+The track that AI operations on the current Shot (renders, masking, modify-frame) consume as their source video. Resolved from `inputTrackIdAtom`. Defaults to the Image Track; switches to a finished Render Track when the user invokes [Iterate](#iterate). In the Mask tab, the viewport and the track-list input row key off it. The tab lists every mask track of the Shot, whichever track the mask was made from, because the view-only tab has no control to change the Input Track.
 
 ### Iterate
 
@@ -606,9 +608,17 @@ The verb for turning a script into a Project's entities (reference sheets) and S
 
 ### Model group
 
-A named set of node packs and models that Get started installs together. The user picks **Minimal** (always installed), **Local LLM**, **Qwen Image** and **Flux Image** on the Models step and can add more later through Update installation. The groups are defined in `desktop/shared/localModelGroups.ts`. Each group is installed, partial or not installed, measured against the running app's manifest. The installer records the SHA-256 of each installed item per group (`installedModelGroups` in `settings.json`). An app update that adds or replaces a file makes the group partial unless the manifest explicitly accepts the previous version. Local LLM accepts the previous Q3 and Q5 GGUF files in place and uses the current pin for new downloads. Group records apply only to Get started installs. I already have ComfyUI keeps its per-file downloads and live checks.
+A named set of node packs and models that Get started installs together. The user picks **Minimal** (always installed), **Local LLM**, **Qwen Image** and **Flux Image** on the Models step and can add more later through Update installation. The groups are defined in `desktop/shared/localModelGroups.ts`. Each group is installed, partial or not installed, measured against the running app's manifest. The installer records the SHA-256 of each installed item per group (`installedModelGroups` in `settings.json`). An app update that adds or replaces a file makes the group partial unless the manifest explicitly accepts the previous version. Minimal includes the W4A8 file, H3 adapter and bridge node pack. Get started checks Local LLM automatically when it shares W4A8 with Minimal and counts the file once. Saved Q3 and Q5 GGUF choices remain available. They require the Simple Qwen node pack and llama-cpp-python. Group records apply only to Get started installs. I already have ComfyUI keeps its per-file downloads and live checks.
 
-A Model group is opaque outside its installer and its checker: a feature names the group it needs (`useIsModelGroupInstalled`, `RequiredLocalInstall`) and never what is inside it. `LOCAL_MODEL_GROUPS` is the only list; group ids and the always-installed set (`isAlwaysInstalled`) derive from it. A group may declare `hardwareVariants`, each with a minimum video memory, plus a `defaultHardwareVariantId`. The chosen variant is stored per group in `selectedModelGroupVariants` in `settings.json`; an unknown or missing choice falls back to the group default. While a group is not installed, the largest variant that fits is picked from video memory: the model-groups status measures the group at that variant, so the Models step shows the size that will be downloaded, and the installer saves it when it installs the group. An installed or partial group keeps its saved variant. `scriptTextModel` is not stored on its own: it is Local LLM's selected variant (`SCRIPT_TEXT_MODEL_GROUP_ID`), and a `scriptTextModel` saved by an older version is read as that variant and moved on the next write. Each per-file setup in `optionalScriptSetups.ts` carries a stable `OptionalScriptSetupId`; consumers match on it, never on its title.
+A Model group is opaque outside its installer and its checker: a feature names the group it needs (`useIsModelGroupInstalled`, `RequiredLocalInstall`) and never what is inside it. `LOCAL_MODEL_GROUPS` is the only list; group ids and the always-installed set (`isAlwaysInstalled`) derive from it. A group may declare `hardwareVariants`, each with a minimum video memory, plus a `defaultHardwareVariantId`. The chosen variant is stored per group in `selectedModelGroupVariants` in `settings.json`; an unknown or missing choice falls back to the group default. For new installs the wizard recommends W4A8 at every video memory size. It honors saved Q3 and Q5 choices and explicit variants in Models settings even when a file is missing. An installed or partial group keeps its saved variant. `scriptTextModel` is not stored on its own: it is Local LLM's selected variant (`SCRIPT_TEXT_MODEL_GROUP_ID`), and a `scriptTextModel` saved by an older version is read as that variant and moved on the next write. Each per-file setup in `optionalScriptSetups.ts` carries a stable `OptionalScriptSetupId`; consumers match on it, never on its title.
+
+### Model domain
+
+What a local model produces: **Text**, **Video** or **Image**. The Models tab of Local settings has one tab per Model domain. `LOCAL_MODEL_DOMAINS` in `localModelDomains.ts` is the only list.
+
+### Model family
+
+The local models of one maker line inside a **Model domain**: Qwen for Text, MiniMax for Video, FLUX and Qwen for Image. A Model family can hold several models: Qwen under Image holds Qwen Image 2512 and Qwen Image Edit 2511. It is not a **Model group**, which is what Get started installs together.
 
 ### Model license notice
 

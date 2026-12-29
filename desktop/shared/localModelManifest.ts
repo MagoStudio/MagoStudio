@@ -37,12 +37,28 @@ export interface LocalModelBundle {
 export const QWEN_IMAGE_2512_UNET_URL =
   "https://huggingface.co/unsloth/Qwen-Image-2512-GGUF/resolve/1626d7531f84b4d2ea1cd6d2e69f41ec027dd354/qwen-image-2512-Q5_K_M.gguf";
 
+export const MINIMAX_H3_ENCODER_BRIDGE_ADAPTER = {
+  targetPath:
+    "models/clip_projections/minimax_h3_32b_pk_lora_vision_qwen3.8_27b.safetensors",
+  url: "https://huggingface.co/Alissonerdx/TE-PK-Minimax-H3/resolve/509844ebb934bb29d7b6dd6cad93d13e705df533/qwen3.8/minimax_h3_32b_pk_lora_vision_qwen3.8_27b.safetensors",
+  bytes: 859_268_668,
+  sha256: "2a599ea6a8f550fff3acdfc51767ed94fffe006d8392aa80fea9767481d2c58e"
+} satisfies LocalModelFile;
+
+export const MINIMAX_H3_NATIVE_ENCODER = {
+  targetPath:
+    "models/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+  url: "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+  bytes: 15687142551,
+  sha256: "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6"
+} satisfies LocalModelFile;
+
 const QWEN38_GGUF_SOURCE =
   "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9";
 const PREVIOUS_QWEN38_GGUF_SOURCE =
   "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502";
 
-export const QWEN38_GGUF_FILES = {
+export const QWEN38_TEXT_MODEL_FILES = {
   "qwen38-27b-q5": {
     targetPath: "models/text_encoders/Qwen3.8-27B-UD-Q5_K_XL.gguf",
     url: `${QWEN38_GGUF_SOURCE}/Qwen3.8-27B-UD-Q5_K_XL.gguf`,
@@ -64,6 +80,12 @@ export const QWEN38_GGUF_FILES = {
       bytes: 13146393504,
       sha256: "8c2a45ff85e7674ca185ec8eb6cdeab0e617ed9d8018caed0b64380eb2a67a5e"
     }
+  },
+  "qwen38-27b-w4a8": {
+    targetPath: "models/text_encoders/qwen3.8_27b_w4a8.safetensors",
+    url: "https://huggingface.co/Comfy-Org/Qwen3.8-27B/resolve/a5cd28c6adbf5e84d2367db27ce7ca8ba136b003/text_encoders/qwen3.8_27b_w4a8.safetensors",
+    bytes: 17286101500,
+    sha256: "9b992a8f6142e6bad602ecc7bab1a56580483c2651824dd0ae64c346e08f60a5"
   }
 } satisfies Record<LocalScriptTextModel, LocalModelFile>;
 
@@ -104,14 +126,7 @@ export const LOCAL_MODEL_BUNDLES: LocalModelBundle[] = [
         sha256:
           "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779"
       },
-      {
-        targetPath:
-          "models/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-        url: "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-        bytes: 15687142551,
-        sha256:
-          "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6"
-      },
+      MINIMAX_H3_ENCODER_BRIDGE_ADAPTER,
       {
         targetPath: "models/vae/minimax_h3_video_vae_fp16.safetensors",
         url: "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_fp16.safetensors",
@@ -235,15 +250,21 @@ export const LOCAL_MODEL_BUNDLES: LocalModelBundle[] = [
   },
   {
     id: "local-llm-q5",
-    name: "Qwen3.8 27B Q5 — text generation",
+    name: "Qwen3.8 27B Q5",
     isOptional: true,
-    files: [QWEN38_GGUF_FILES["qwen38-27b-q5"]]
+    files: [QWEN38_TEXT_MODEL_FILES["qwen38-27b-q5"]]
   },
   {
     id: "local-llm-q3",
-    name: "Qwen3.8 27B Q3 — text generation",
+    name: "Qwen3.8 27B Q3",
     isOptional: true,
-    files: [QWEN38_GGUF_FILES["qwen38-27b-q3"]]
+    files: [QWEN38_TEXT_MODEL_FILES["qwen38-27b-q3"]]
+  },
+  {
+    id: "local-llm",
+    name: "Qwen3.8 27B W4A8",
+    isOptional: false,
+    files: [QWEN38_TEXT_MODEL_FILES["qwen38-27b-w4a8"]]
   },
   {
     id: "qwen-image",

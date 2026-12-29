@@ -8,20 +8,22 @@ import { readRunningComfyAvailability } from "./readRunningComfyAvailability";
 describe("running ComfyUI availability", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("recognizes a nested GGUF text model from the runtime inventory", async () => {
+  it("recognizes a nested text model from the text encoder loader", async () => {
     const items = listModelGroupItems({
       groupId: "local-llm",
-      selectedModelGroupVariants: { "local-llm": "qwen38-27b-q5" },
+      selectedModelGroupVariants: { "local-llm": "qwen38-27b-w4a8" },
       localModelsRoot: path.resolve("selected-install")
     });
     const model = items.find((item) => item.kind === "model-file")!;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (url.endsWith("/models/clip_gguf"))
-          return Response.json([`shared\\${model.name}`]);
         const node = url.split("/").at(-1)!;
-        return Response.json({ [node]: { input: {} } });
+        const input =
+          node === "CLIPLoader"
+            ? { required: { clip_name: [[`shared\\${model.name}`]] } }
+            : {};
+        return Response.json({ [node]: { input } });
       })
     );
     const isModelGroupItemAvailable = await readRunningComfyAvailability(
@@ -51,7 +53,6 @@ describe("running ComfyUI availability", () => {
       };
       const choices = isInstalled ? [`shared\\${model.name}`] : [];
       const fetch = vi.fn(async (url: string) => {
-        if (url.endsWith("/models/clip_gguf")) return Response.json([]);
         const node = url.split("/").at(-1)!;
         return Response.json(
           node === "LatentUpscaleModelLoader"
@@ -86,9 +87,7 @@ describe("running ComfyUI availability", () => {
   it("requires node packs to expose their required runtime nodes", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: string) =>
-        Response.json(url.endsWith("/models/clip_gguf") ? [] : {})
-      )
+      vi.fn(async () => Response.json({}))
     );
     const isModelGroupItemAvailable = await readRunningComfyAvailability(
       "http://running-comfy:8188"
@@ -115,7 +114,6 @@ describe("running ComfyUI availability", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (url.endsWith("/models/clip_gguf")) return Response.json([]);
         const node = url.split("/").at(-1)!;
         return Response.json({
           [node]: {

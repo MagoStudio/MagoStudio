@@ -123,7 +123,8 @@ describe("executeCloudSheetPlan", () => {
           render_model: hasReference
             ? "gpt_image_2_5_azure"
             : "gpt_image_2_5_azure_t2i"
-        })
+        }),
+        { shouldFailWhenOffline: true }
       );
       expect(update.mock.calls.at(-1)?.[0].operation).toBe(
         "add-cloud-sheet-render"
@@ -153,20 +154,24 @@ describe("executeCloudSheetPlan", () => {
 
     await executeCloudSheetPlan("plan-1");
 
-    expect(post).toHaveBeenCalledWith("/assets/img2img/render", {
-      timeline_id: "cloud-sheets-1",
-      sheet_token: "mara",
-      sheet_name: "Mara",
-      sheet_kind: "character",
-      img_file_type: "png",
-      render_model: "seedream_5_pro_t2i",
-      render_mode: "credits",
-      settings: {
-        prompt: "Mara, turnaround\n\nPainterly",
-        width: 1024,
-        height: 1024
-      }
-    });
+    expect(post).toHaveBeenCalledWith(
+      "/assets/img2img/render",
+      {
+        timeline_id: "cloud-sheets-1",
+        sheet_token: "mara",
+        sheet_name: "Mara",
+        sheet_kind: "character",
+        img_file_type: "png",
+        render_model: "seedream_5_pro_t2i",
+        render_mode: "credits",
+        settings: {
+          prompt: "Mara, turnaround\n\nPainterly",
+          width: 1024,
+          height: 1024
+        }
+      },
+      { shouldFailWhenOffline: true }
+    );
     expect(update.mock.calls.map(([call]) => call.operation)).toEqual([
       "start-cloud-sheet-render",
       "add-cloud-sheet-render"
@@ -202,7 +207,8 @@ describe("executeCloudSheetPlan", () => {
         environment_reference: "wide",
         render_model: "seedream_5_pro_t2i",
         settings: expect.objectContaining({ width: 2048, height: 1024 })
-      })
+      }),
+      { shouldFailWhenOffline: true }
     );
     expect(update.mock.calls.at(-1)?.[0].payload.renderSpec).toMatchObject({
       environment_reference: "wide",
@@ -296,7 +302,8 @@ describe("executeCloudSheetPlan", () => {
       expect.objectContaining({
         sheet_token: "next",
         render_model: "gpt_image_2_6_t2i"
-      })
+      }),
+      { shouldFailWhenOffline: true }
     );
     const completed = update.mock.calls
       .map(([call]) => call)

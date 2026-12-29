@@ -2,26 +2,26 @@ import { useModelLicenseAcceptanceGate } from "@app/components/LocalSetupWizard/
 import { LocalModelLicenseDialog } from "@app/components/LocalSetupWizard/LocalModelLicenseDialog";
 import { LocalSetupRequirementDownload } from "@app/components/LocalSetupWizard/LocalSetupRequirementDownload";
 import { Text } from "@components/Text";
-import { useTranslation } from "react-i18next";
 
 export const MissingModelFileDownload = ({
   endpoint,
   setupDownloadName,
   sourceUrl,
+  message,
   onModelSaved
 }: {
   endpoint: string;
   setupDownloadName: string | null;
   sourceUrl: string | null;
+  message: string;
   onModelSaved: () => void;
 }) => {
-  const { t } = useTranslation();
   const { startDownloadOnceLicensesAccepted, licenseDialogProps } =
     useModelLicenseAcceptanceGate();
   return (
     <div className="flex flex-col items-start gap-2">
       <Text variant="xs" color="glyph-warning">
-        {t("modelSettings.recommendedFileMissing")}
+        {message}
       </Text>
       {setupDownloadName && sourceUrl && (
         <LocalSetupRequirementDownload

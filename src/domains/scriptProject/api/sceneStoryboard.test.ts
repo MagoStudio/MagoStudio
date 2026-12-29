@@ -36,7 +36,9 @@ describe("scene storyboard API contracts", () => {
       })
     ).resolves.toMatchObject({ clip_id: "clip" });
     expect(backendApiClient.post).toHaveBeenCalledWith(
-      "/projects/project/shots/scene/storyboard/generate"
+      "/projects/project/shots/scene/storyboard/generate",
+      undefined,
+      { shouldFailWhenOffline: true }
     );
   });
 

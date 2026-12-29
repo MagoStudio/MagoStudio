@@ -33,7 +33,6 @@ const CUT_SHOTS: CutShot[] = ProjectCutSchema.parse({
           layer_id: "l1",
           asset_id: "take-1",
           ready: true,
-          awaiting_dub: true,
           url: "https://renders/take-1.mp4"
         }
       ]
@@ -48,6 +47,25 @@ const CUT_SHOTS: CutShot[] = ProjectCutSchema.parse({
 }).shots;
 
 describe("buildShortSceneTiles", () => {
+  it("hides a ready Scene's fallback clip while the first version is being dubbed", () => {
+    const shot = CUT_SHOTS[0];
+    expect(
+      buildShortSceneTiles({
+        shortScenes: [buildShortScene(1, "ready", "https://short/raw.mp4")],
+        cutShots: [
+          { ...shot, versions: [{ ...shot.versions[0], awaiting_dub: true }] }
+        ],
+        sceneRenderQueueItems: []
+      })
+    ).toMatchObject([
+      {
+        sceneRenderStatus: "rendering",
+        sceneVideoUrl: null,
+        posterUrl: null
+      }
+    ]);
+  });
+
   it("plays a ready scene's finished take before the short sends its clip", () => {
     const sceneTiles = buildShortSceneTiles({
       shortScenes: [

@@ -4,6 +4,7 @@ import { Text } from "@components/Text";
 import { TooltipIcon } from "@components/TooltipIcon";
 import { useCurrentSubscription } from "@domains/payment/useCurrentSubscription";
 import { estimateRenderCountsFromCredits } from "@domains/payment/utils/estimateRenderCountsFromCredits";
+import { IS_FREE_SCENE_PREVIEW_OFFERED } from "@domains/scriptProject/constants";
 import { useCancelModal } from "@hooks/payment/useCancelModal";
 import { useCancelSubscription } from "@hooks/payment/useCancelSubscription";
 import { useChangeSubscription } from "@hooks/payment/useChangeSubscription";
@@ -420,30 +421,32 @@ export const SubscriptionsTableBody: React.FC<Props> = ({ isYearly }) => {
               </td>
             </tr>
 
-            <tr>
-              <td>
-                <TextWithTooltip
-                  text={t("payment.free_script_preview.description")}
-                  tooltip={t("payment.free_script_preview.tooltip")}
-                  className="justify-start text-left"
-                />
-              </td>
-              <td>
-                <Cross />
-              </td>
-              {displayPlans.map((dp) => (
-                <td key={`free-script-preview-${dp.planType}`}>
-                  {isFreeScenePreviewIncludedInPlan(dp.plan.features) ? (
-                    <Check />
-                  ) : (
-                    <Cross />
-                  )}
+            {IS_FREE_SCENE_PREVIEW_OFFERED && (
+              <tr>
+                <td>
+                  <TextWithTooltip
+                    text={t("payment.free_script_preview.description")}
+                    tooltip={t("payment.free_script_preview.tooltip")}
+                    className="justify-start text-left"
+                  />
                 </td>
-              ))}
-              <td>
-                <Check />
-              </td>
-            </tr>
+                <td>
+                  <Cross />
+                </td>
+                {displayPlans.map((dp) => (
+                  <td key={`free-script-preview-${dp.planType}`}>
+                    {isFreeScenePreviewIncludedInPlan(dp.plan.features) ? (
+                      <Check />
+                    ) : (
+                      <Cross />
+                    )}
+                  </td>
+                ))}
+                <td>
+                  <Check />
+                </td>
+              </tr>
+            )}
 
             <tr>
               <td>

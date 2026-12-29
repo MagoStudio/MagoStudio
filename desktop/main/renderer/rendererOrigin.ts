@@ -1,5 +1,5 @@
 import { createPrivateKey, X509Certificate } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { request as requestHttp } from "node:http";
 import { createServer, request as requestHttps, Server } from "node:https";
@@ -171,13 +171,22 @@ export const resolveBundlePath = (
 
   const relative = decoded === "/" ? "index.html" : decoded.replace(/^\/+/, "");
   // Next exports directories with trailing slashes; map those to their index.
+  const pageSegment = relative.replace(
+    /(^|\/)__next\.([\w!-]+(?:\.[\w!-]+)*)\.__PAGE__\.txt$/,
+    (_, prefix: string, segments: string) =>
+      prefix + "__next." + segments.replaceAll(".", "/") + "/__PAGE__.txt"
+  );
   const candidate = path.extname(relative)
-    ? relative
+    ? pageSegment
     : path.join(relative, "index.html");
 
   const resolved = path.resolve(rendererRoot, candidate);
   const root = path.resolve(rendererRoot);
   if (resolved !== root && !resolved.startsWith(root + path.sep)) return null;
+  if (pageSegment !== relative) {
+    const flat = path.resolve(root, relative);
+    if (flat.startsWith(root + path.sep) && existsSync(flat)) return flat;
+  }
   return resolved;
 };
 

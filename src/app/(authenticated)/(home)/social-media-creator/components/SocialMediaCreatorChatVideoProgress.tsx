@@ -41,7 +41,10 @@ export const SocialMediaCreatorChatVideoProgress: React.FC<Props> = ({
       data-testid="social-media-creator-chat-video-progress"
       className="flex flex-col gap-1.5"
     >
-      <SocialMediaCreatorChatSceneTileGrid sceneTiles={sceneTiles} />
+      <SocialMediaCreatorChatSceneTileGrid
+        sceneTiles={sceneTiles}
+        isVideoRunInProgress
+      />
       <Text
         variant="md"
         color="glyph-tertiary"

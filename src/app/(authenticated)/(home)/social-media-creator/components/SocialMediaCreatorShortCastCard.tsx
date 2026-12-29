@@ -43,7 +43,7 @@ export const SocialMediaCreatorShortCastCard: React.FC<Props> = ({
             takeLatestLinkWhenSteadyLinkExpired();
           }}
           className={cn(
-            "aspect-square w-full cursor-zoom-in rounded-lg border border-glyph-invert-main object-cover",
+            "aspect-square w-full cursor-zoom-in rounded-lg object-cover",
             isCastMemberImageLoading && "opacity-0"
           )}
         />

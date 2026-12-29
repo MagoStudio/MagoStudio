@@ -52,9 +52,13 @@ export const ModelFileSelect = ({
     const speedup = findMiniMaxH3Speedup(filename);
     const file = choices.find((choice) => choice.filename === filename);
     const isRecommendedFile = filename === recommendedFile.filename;
-    const installed = isRecommendedFile
-      ? recommendedFile.isInstalled
-      : file?.isInstalled;
+    const isEncoderBridgeAdapterMissing =
+      file?.encoderBridgeAdapter?.isInstalled === false;
+    const installed = isEncoderBridgeAdapterMissing
+      ? false
+      : isRecommendedFile
+        ? recommendedFile.isInstalled
+        : file?.isInstalled;
     const showInstalledMark =
       (isRecommendedFile || !!speedup) && installed === true;
     const hasGreenCheck =
@@ -84,7 +88,11 @@ export const ModelFileSelect = ({
           }
           className="min-w-0 break-all"
         >
-          {speedup ? t(`script_project.h3_speedups.${speedup}`) : filename}
+          {speedup
+            ? t(`script_project.h3_speedups.${speedup}`)
+            : file?.encoderBridgeAdapter
+              ? t("modelSettings.encoderBridge.label")
+              : filename}
         </Text>
         {installed === false && (
           <Text component="span" variant="2xs" color="glyph-warning">

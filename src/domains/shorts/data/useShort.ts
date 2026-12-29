@@ -26,6 +26,9 @@ export const useShort = (
         void queryClient.invalidateQueries({
           queryKey: queryKeys.shorts.chatByProjectId(projectId)
         });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.projectSoundtrack.byProjectId(projectId)
+        });
       }
       if (haveShortCastPicturesChanged(previousShort, nextShort)) {
         void queryClient.invalidateQueries({

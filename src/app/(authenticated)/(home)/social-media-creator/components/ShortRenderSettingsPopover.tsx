@@ -22,6 +22,7 @@ import { useState } from "react";
 import { DialogTrigger } from "react-aria-components/Dialog";
 import { useTranslation } from "react-i18next";
 
+import { chatInputIconClassName } from "./chatInputIconClassName";
 import {
   RequiredPromptPlaceholder,
   ShortPromptEditorDialog
@@ -30,6 +31,8 @@ import { ShortPromptOverrideRow } from "./ShortPromptOverrideRow";
 import { ShortRenderSettingDropdown } from "./ShortRenderSettingDropdown";
 
 type Props = {
+  isSettingsPanelOpen: boolean;
+  setIsSettingsPanelOpen: (open: boolean) => void;
   chosenShortRenderSettings: ShortRenderSettings;
   onChange: (nextShortRenderSettings: ShortRenderSettings) => void;
   shortPromptDefaults: ShortPromptDefaults | undefined;
@@ -41,6 +44,8 @@ type Props = {
 };
 
 export const ShortRenderSettingsPopover: React.FC<Props> = ({
+  isSettingsPanelOpen,
+  setIsSettingsPanelOpen,
   chosenShortRenderSettings,
   onChange,
   shortPromptDefaults,
@@ -52,7 +57,6 @@ export const ShortRenderSettingsPopover: React.FC<Props> = ({
   const renderSettingsLabel = t(
     "social_media_creator.renderSettings.ariaLabel"
   );
-  const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
   const [promptKeyBeingEdited, setPromptKeyBeingEdited] =
     useState<ShortPromptKey | null>(null);
   const closePromptEditorAndReturnToSettingsPanel = () => {
@@ -103,6 +107,7 @@ export const ShortRenderSettingsPopover: React.FC<Props> = ({
           icon={
             <Icon iconSet="24" iconName="render-settings" className="size-4" />
           }
+          className={chatInputIconClassName}
           data-testid="short-render-settings"
         />
         <Popover

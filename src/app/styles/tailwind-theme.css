@@ -38,6 +38,13 @@
   --color-code-300: var(--color-code-300);
   --color-code-400: var(--color-code-400);
 
+  --color-painting-100: var(--color-painting-100);
+  --color-painting-200: var(--color-painting-200);
+  --color-painting-300: var(--color-painting-300);
+  --color-painting-400: var(--color-painting-400);
+  --color-painting-500: var(--color-painting-500);
+  --color-painting-fade: var(--color-painting-fade);
+
   /* Element colors */
   --color-element-primary: var(--color-element-primary);
   --color-element-primary-active: var(--color-element-primary-active);

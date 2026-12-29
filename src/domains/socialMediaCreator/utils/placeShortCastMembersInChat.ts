@@ -24,6 +24,13 @@ const listPictureCreatedAtTimesMs = (sheetGroup: SheetGroup | undefined) =>
     (image) => parseTimestampMs(image.created_at) ?? []
   );
 
+const findFirstPictureCreatedAtMs = (sheetGroup: SheetGroup | undefined) => {
+  const pictureCreatedAtTimesMs = listPictureCreatedAtTimesMs(sheetGroup);
+  return pictureCreatedAtTimesMs.length > 0
+    ? Math.min(...pictureCreatedAtTimesMs)
+    : Number.POSITIVE_INFINITY;
+};
+
 const listChatMessagesBefore = (
   chatMessages: ChatMessageWithCards[],
   timeMs: number
@@ -61,13 +68,15 @@ export const placeShortCastMembersInChat = ({
   sheetGroups,
   chatMessages,
   afterIdeaDisplayedMessageCount,
-  displayedMessageCountAtChatEnd
+  displayedMessageCountAtChatEnd,
+  isShortRunInProgress
 }: {
   shortCast: ShortCastMember[];
   sheetGroups: SheetGroup[];
   chatMessages: ChatMessageWithCards[];
   afterIdeaDisplayedMessageCount: number;
   displayedMessageCountAtChatEnd: number;
+  isShortRunInProgress: boolean;
 }): ShortCastMemberInChat[] => {
   const allPictureCreatedAtTimesMs = shortCast.flatMap((castMember) =>
     listPictureCreatedAtTimesMs(
@@ -82,7 +91,15 @@ export const placeShortCastMembersInChat = ({
         ).length
       : 0;
 
-  return shortCast.map((castMember) => {
+  const findSheetGroup = (castMember: ShortCastMember) =>
+    sheetGroups.find((sheetGroup) => sheetGroup.token === castMember.token);
+  const shortCastInCreationOrder = shortCast.toSorted(
+    (first, second) =>
+      findFirstPictureCreatedAtMs(findSheetGroup(first)) -
+      findFirstPictureCreatedAtMs(findSheetGroup(second))
+  );
+
+  return shortCastInCreationOrder.map((castMember) => {
     const pictureCreatedAtTimesMs = listPictureCreatedAtTimesMs(
       sheetGroups.find((sheetGroup) => sheetGroup.token === castMember.token)
     );
@@ -108,7 +125,8 @@ export const placeShortCastMembersInChat = ({
           afterIdeaDisplayedMessageCount + chatMessageCountBeforeFirstCast,
         castMemberPictureState: pickShortCastMemberPictureState({
           castMember,
-          isPictureFromFirstCast: true
+          isPictureFromFirstCast: true,
+          isShortRunInProgress
         })
       };
     return {
@@ -119,7 +137,8 @@ export const placeShortCastMembersInChat = ({
           chatMessagesBeforeNewestPicture.length,
       castMemberPictureState: pickShortCastMemberPictureState({
         castMember,
-        isPictureFromFirstCast: chatMessagesBeforeNewestPicture.length === 0
+        isPictureFromFirstCast: chatMessagesBeforeNewestPicture.length === 0,
+        isShortRunInProgress
       })
     };
   });

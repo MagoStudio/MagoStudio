@@ -1,6 +1,7 @@
 import { Project } from "@schemas/project";
 import { useQuery } from "@tanstack/react-query";
 
+import { isCloudAccountActive } from "@/platform/cloudAccount";
 import { queryKeys } from "@/queryKeys";
 
 import {
@@ -44,7 +45,11 @@ export const useProjectStats = (
       backfillMissingCost ? "cost-backfill" : "standard"
     ],
     queryFn: () => fetchProjectStats(projectId, origin),
-    enabled: enabled && !!projectId && projectId !== "undefined",
+    enabled:
+      enabled &&
+      !!projectId &&
+      projectId !== "undefined" &&
+      (origin !== "cloud" || isCloudAccountActive()),
     staleTime: STALE_TIME_MS,
     refetchOnWindowFocus: true,
     refetchInterval: (query) =>

@@ -117,13 +117,17 @@ export const LibraryHealth = ({ children }: { children: ReactNode }) => {
             </summary>
             <ul className="mt-2 max-h-52 overflow-auto">
               {issues.map((issue) => (
-                <li key={issue.id} className="mb-2">
+                <li key={issue.id} className="mb-2 wrap-anywhere">
                   <Text component="span" variant="sm" weight="semibold">
                     {t(libraryIssueKindLabelKey(issue))}
                   </Text>
                   <Text component="span" variant="sm">
                     {" · "}
-                    {issue.message}
+                    {issue.missingFilePath
+                      ? t("libraryHealth.missingFile", {
+                          path: issue.missingFilePath
+                        })
+                      : issue.message}
                   </Text>
                 </li>
               ))}

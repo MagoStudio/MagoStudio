@@ -99,7 +99,7 @@ export const runCloudScriptChat = async (
             ? { tools: body.tools }
             : {})
         },
-        { signal, timeout: REQUEST_TIMEOUT_MS }
+        { signal, timeout: REQUEST_TIMEOUT_MS, shouldFailWhenOffline: true }
       )
     ).data.message_id;
 

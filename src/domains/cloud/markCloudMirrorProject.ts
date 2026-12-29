@@ -39,7 +39,7 @@ export const markCloudMirrorProject = async ({
           ...toCloudMirrorProjectSettings(localProjectId)
         }
       },
-      { signal }
+      { signal, shouldFailWhenOffline: true }
     );
   }
   await getLocalDesktopApi().cloud.links.patch({

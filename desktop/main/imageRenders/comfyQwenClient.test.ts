@@ -52,6 +52,7 @@ describe("ComfyQwenClient", () => {
       new ComfyQwenClient("http://127.0.0.1:8188").poll("lost-prompt")
     ).resolves.toEqual({
       state: "error",
+      errorCause: "lost",
       message:
         "ComfyUI no longer has this render. ComfyUI may have restarted; start the render again."
     });

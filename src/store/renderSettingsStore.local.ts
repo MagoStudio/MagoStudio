@@ -2,13 +2,12 @@
 
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
 import { RenderSource } from "@domains/renders/types";
-import { getEngineFamily } from "@domains/renders/utils/getEngineFamily";
+import { isHiddenMagoRenderEngine } from "@domains/renders/utils/isHiddenMagoRenderEngine";
 import { isMaskModel } from "@domains/renders/utils/isMaskModel";
 import { isSourceAudio } from "@domains/renders/utils/isSourceAudio";
 import { isSourceImage } from "@domains/renders/utils/isSourceImage";
 import {
   parseRenderDataForFrontend,
-  parseSourcesForFrontend,
   withoutLegacySourceFields
 } from "@domains/renders/utils/parseRenderDataForFrontend";
 import { promoteKeyFrameToReferenceFrame } from "@domains/renders/utils/promoteKeyFrameToReferenceFrame";
@@ -18,19 +17,20 @@ import { promoteReferenceFrameToMotionReference } from "@domains/renders/utils/p
 import { transformSourceImagesKeepingAudio } from "@domains/renders/utils/transformSourceImagesKeepingAudio";
 import { useSelectedShotId } from "@domains/shot/useSelectedShotId";
 import { type Tool, useTool } from "@hooks/tool/useTool";
-import { DEFAULT_PRESET } from "@models/preset";
 import {
   DEFAULT_RENDER_MODEL,
   RENDER_MODELS,
   UPSCALE_MODELS
 } from "@models/video/constants";
 import { extractDefaultVideoSettings } from "@models/video/extractDefaultVideoSettings";
+import { happyWanVideoToVideoModel } from "@models/video/happyWanVideoToVideoModel";
 import {
   VideoSettings,
   VideoEngine,
   VideoModelDefinition
 } from "@models/video/types";
 import { deriveImageSequenceExport } from "@models/video/utils/deriveImageSequenceExport";
+import { doesModelDeclareSettingKey } from "@models/video/utils/doesModelDeclareSettingKey";
 import { getPrimarySourceSlotRole } from "@models/video/utils/getPrimarySourceSlotRole";
 import { getPrimarySourceSlotRoles } from "@models/video/utils/getPrimarySourceSlotRoles";
 import { modelSupportedSourceRoles } from "@models/video/utils/modelSupportedSourceRoles";
@@ -41,10 +41,7 @@ import { useUser } from "@platform/identity";
 import { atom } from "jotai";
 import { useMemo } from "react";
 
-import {
-  isVideoModelAvailable,
-  videoRenderTarget
-} from "@/platform/renderTarget";
+import { isVideoModelAvailable } from "@/platform/renderTarget";
 
 import { getCropStorageAtom } from "./cropStore";
 import { applyControlnetDefaults } from "./utils/applyControlnetDefaults";
@@ -52,9 +49,13 @@ import {
   buildRenderSettingsStorageKey,
   RenderSettingsStorageMode
 } from "./utils/buildRenderSettingsStorageKey";
+import { createLocalStorageWithoutHiddenMagoRenderEngines } from "./utils/createLocalStorageWithoutHiddenMagoRenderEngines";
 import { createScopedStorageAtomCache } from "./utils/createScopedStorageAtomCache";
 import { enrichVideoSettingsFromSources } from "./utils/enrichVideoSettingsFromSources";
+import { hasPreservableValue } from "./utils/hasPreservableValue";
 import { isAlwaysVisibleSetting } from "./utils/isAlwaysVisibleSetting";
+import { migrateLegacySources } from "./utils/migrateLegacySources";
+import { moveHiddenEngineDraftToModel } from "./utils/moveHiddenEngineDraftToModel";
 import { preservedPromptFieldsOnModelSwitch } from "./utils/preservedPromptFieldsOnModelSwitch";
 import { preservedValuesOnPresetApply } from "./utils/preservedValuesOnPresetApply";
 
@@ -77,15 +78,6 @@ interface RenderSettingsStorage {
   selectedPreset?: SelectedPresetState;
 }
 
-const migrateLegacySources = (
-  values: VideoSettings,
-  existing?: RenderSource[]
-): RenderSource[] => {
-  return existing?.length
-    ? existing
-    : parseSourcesForFrontend({ render_settings: { magov2: values } });
-};
-
 const readSourcesForModel = (
   model: VideoModelDefinition,
   values: VideoSettings,
@@ -106,34 +98,11 @@ const readSourcesForModel = (
 const getDefaultStorage = (
   defaultModel: VideoModelDefinition
 ): RenderSettingsStorage => {
-  const isPresetEligible = getEngineFamily(defaultModel.name) === "render";
-  const useLocalModel = videoRenderTarget(defaultModel.name) === "local";
-
-  const presetModel =
-    isPresetEligible && !useLocalModel
-      ? (RENDER_MODELS.find((m) => m.name === DEFAULT_PRESET.model) ??
-        defaultModel)
-      : defaultModel;
-
-  const baseDefaults = extractDefaultVideoSettings(
-    presetModel
-  ) as VideoSettings;
-
-  const defaultPresetSettings = {
-    ...baseDefaults,
-    ...(useLocalModel ? {} : DEFAULT_PRESET.settingsOverrides)
-  };
-
   return {
-    selectedModelName: presetModel.name as VideoEngine,
-    values: defaultPresetSettings,
+    selectedModelName: defaultModel.name,
+    values: extractDefaultVideoSettings(defaultModel) as VideoSettings,
     sources: [],
-    selectedPreset: useLocalModel
-      ? undefined
-      : {
-          presetId: DEFAULT_PRESET.id,
-          isPristine: true
-        }
+    selectedPreset: undefined
   };
 };
 
@@ -141,9 +110,12 @@ const getDefaultModelForMode = (
   mode: RenderSettingsStorageMode
 ): VideoModelDefinition => {
   if (mode === "upscale") {
+    const defaultUpscaleEngine = UPSCALE_MODELS.find(
+      (engine) =>
+        !isHiddenMagoRenderEngine(engine) && isVideoModelAvailable(engine)
+    );
     const upscaleModel = RENDER_MODELS.find(
-      (model) =>
-        UPSCALE_MODELS.includes(model.name) && isVideoModelAvailable(model.name)
+      (model) => model.name === defaultUpscaleEngine
     );
     if (upscaleModel) return upscaleModel;
   }
@@ -166,6 +138,13 @@ const getDefaultModelForMode = (
   return DEFAULT_RENDER_MODEL;
 };
 
+const getReplacementModelForHiddenMagoRenderEngine = (
+  mode: RenderSettingsStorageMode
+): VideoModelDefinition =>
+  mode === "render" && isVideoModelAvailable(happyWanVideoToVideoModel.name)
+    ? happyWanVideoToVideoModel
+    : getDefaultModelForMode(mode);
+
 const scopedAtomCachesByMode = new Map<
   RenderSettingsStorageMode,
   ReturnType<typeof createScopedStorageAtomCache<RenderSettingsStorage>>
@@ -173,10 +152,24 @@ const scopedAtomCachesByMode = new Map<
 
 const getScopedAtomCacheForMode = (mode: RenderSettingsStorageMode) => {
   if (!scopedAtomCachesByMode.has(mode)) {
+    const defaultStorageOfMode = getDefaultStorage(
+      getDefaultModelForMode(mode)
+    );
     scopedAtomCachesByMode.set(
       mode,
       createScopedStorageAtomCache<RenderSettingsStorage>({
-        defaultValue: getDefaultStorage(getDefaultModelForMode(mode)),
+        defaultValue: defaultStorageOfMode,
+        storage: createLocalStorageWithoutHiddenMagoRenderEngines(
+          defaultStorageOfMode,
+          (savedStorage) => {
+            const replacementModel =
+              getReplacementModelForHiddenMagoRenderEngine(mode);
+            return {
+              ...getDefaultStorage(replacementModel),
+              ...moveHiddenEngineDraftToModel(savedStorage, replacementModel)
+            };
+          }
+        ),
         options: { getOnInit: true }
       })
     );
@@ -491,21 +484,45 @@ export function useRenderSettingsAtoms() {
         const targetStorage = get(targetStorageAtom);
 
         const reusedEngine = newValues.mago_engine;
-        const modelOfReusedEngine = reusedEngine
-          ? videoModelsOfProjectType.find((m) => m.name === reusedEngine)
-          : undefined;
+        const isReusedEngineHiddenMagoRenderEngine =
+          typeof reusedEngine === "string" &&
+          isHiddenMagoRenderEngine(reusedEngine);
+        const modelOfReusedEngine =
+          reusedEngine && !isReusedEngineHiddenMagoRenderEngine
+            ? videoModelsOfProjectType.find((m) => m.name === reusedEngine)
+            : undefined;
         const isReusedEngineOutsideProjectType =
-          !!reusedEngine && !modelOfReusedEngine;
+          !!reusedEngine &&
+          !isReusedEngineHiddenMagoRenderEngine &&
+          !modelOfReusedEngine;
         const firstModelOfProjectType = videoModelsOfProjectType.at(0);
         const detectedModel: VideoModelDefinition | undefined =
           modelOfReusedEngine ??
           (isReusedEngineOutsideProjectType
             ? firstModelOfProjectType
-            : undefined);
+            : isReusedEngineHiddenMagoRenderEngine
+              ? getReplacementModelForHiddenMagoRenderEngine(targetMode)
+              : undefined);
+        const isReusedEngineReplaced =
+          isReusedEngineOutsideProjectType ||
+          isReusedEngineHiddenMagoRenderEngine;
+        const isReusedPromptKept =
+          !!detectedModel &&
+          hasPreservableValue(newValues.prompt) &&
+          doesModelDeclareSettingKey(detectedModel, "prompt");
         const valuesForDetectedModel =
-          isReusedEngineOutsideProjectType && detectedModel
-            ? { ...newValues, mago_engine: detectedModel.name }
-            : newValues;
+          isReusedEngineHiddenMagoRenderEngine && detectedModel
+            ? ({
+                ...extractDefaultVideoSettings(detectedModel),
+                ...preservedPromptFieldsOnModelSwitch(detectedModel, newValues),
+                ...(isReusedPromptKept && { prompt: newValues.prompt }),
+                crop_coordinates: newValues.crop_coordinates,
+                source_video_dimensions: newValues.source_video_dimensions,
+                mago_engine: detectedModel.name
+              } as VideoSettings)
+            : isReusedEngineReplaced && detectedModel
+              ? { ...newValues, mago_engine: detectedModel.name }
+              : newValues;
 
         let detectedModelName =
           (detectedModel?.name as VideoEngine | undefined) ??
@@ -563,9 +580,11 @@ export function useRenderSettingsAtoms() {
           videoModelsOfProjectType.find((m) => m.name === detectedModelName) ??
           getDefaultModelForMode(targetMode);
         const supportedSourceRoles = modelSupportedSourceRoles(selectedModel);
-        const nextSources = promotedSources.filter((entry) =>
-          supportedSourceRoles.has(entry.type)
-        );
+        const nextSources = isReusedEngineHiddenMagoRenderEngine
+          ? []
+          : promotedSources.filter((entry) =>
+              supportedSourceRoles.has(entry.type)
+            );
         const valuesWithoutLegacy = deriveImageSequenceExport(
           parsedData.renderSettings
         );
@@ -575,7 +594,10 @@ export function useRenderSettingsAtoms() {
           selectedModelName: detectedModelName,
           values: valuesWithoutLegacy,
           sources: nextSources,
-          selectedPreset: presetId ? { presetId, isPristine: true } : undefined
+          selectedPreset:
+            presetId && !isReusedEngineReplaced
+              ? { presetId, isPristine: true }
+              : undefined
         });
       }
     );

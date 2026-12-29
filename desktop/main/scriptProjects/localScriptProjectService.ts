@@ -522,7 +522,7 @@ export class LocalScriptProjectService {
     private readonly snapshots: ScriptProjectSnapshotRepository,
     private readonly getComfyEndpoint: () => Promise<string>,
     private readonly getScriptTextModel: () => Promise<LocalScriptTextModel> = async () =>
-      "qwen38-27b-q5",
+      "qwen38-27b-w4a8",
     private readonly describeEntityImage?: DescribeEntityImage,
     private readonly runCloudTextModel: RunCloudTextModel = async () => null,
     private readonly evaluateShotVideo?: (
@@ -1051,7 +1051,9 @@ export class LocalScriptProjectService {
           ? JSON.stringify([assetIds, input.storyFinish])
           : soundtrack
             ? JSON.stringify([assetIds, soundtrack.assetId, soundtrack.gainDb])
-            : assetIds.join("\0")
+            : assetIds.length === 1
+              ? `original-mp4:${assetIds[0]}`
+              : assetIds.join("\0")
       )
       .digest("hex");
     const existingExport = soundtrack

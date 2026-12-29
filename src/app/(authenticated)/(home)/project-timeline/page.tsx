@@ -3,6 +3,7 @@ import { ProjectDataWarning } from "@app/components/LibraryHealth";
 import { Text } from "@components/Text";
 import { useProjectTimelineData } from "@domains/project/useProjectTimelineData";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
+import { useDoesSelectedShotHaveMaskTrack } from "@domains/track/useDoesSelectedShotHaveMaskTrack";
 import { AllProjectsModal } from "@home/components/dashboard/AllProjectsModal";
 import {
   getProjectModeTabs,
@@ -31,7 +32,12 @@ export default function ProjectTimelinePage() {
     useProjectTimelineData(projectId);
   const { handleTabChange } = useProjectModeNavigation();
   const isTeamMember = useIsTeamMember();
-  const projectModeTabs = getProjectModeTabs({ t, isTeamMember });
+  const isMaskTabAvailable = useDoesSelectedShotHaveMaskTrack();
+  const projectModeTabs = getProjectModeTabs({
+    t,
+    isTeamMember,
+    isMaskTabAvailable
+  });
 
   usePreventCloseWhileDownloading();
   const activeDownloads = useAtomValue(activeTimelineDownloadsAtom);

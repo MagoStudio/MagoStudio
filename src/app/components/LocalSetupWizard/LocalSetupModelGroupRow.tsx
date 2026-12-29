@@ -31,14 +31,16 @@ export const LocalSetupModelGroupRow = ({
     Math.round((missingBytes / BYTES_PER_GIB) * ONE_DECIMAL_PLACE) /
     ONE_DECIMAL_PLACE;
   const statusLabel =
-    state === "installed"
-      ? t("localSetup.models.installed")
-      : state === "partial"
-        ? t("localSetup.models.updateAvailable")
-        : isModelGroupAlwaysInstalled(groupId)
-          ? t("localSetup.models.alwaysInstalled")
-          : null;
-  const isDownloadSizeShown = state !== "installed";
+    state !== "installed" && isLocked && !isModelGroupAlwaysInstalled(groupId)
+      ? t("localSetup.models.includedInMinimal")
+      : state === "installed"
+        ? t("localSetup.models.installed")
+        : state === "partial"
+          ? t("localSetup.models.updateAvailable")
+          : isModelGroupAlwaysInstalled(groupId)
+            ? t("localSetup.models.alwaysInstalled")
+            : null;
+  const isDownloadSizeShown = state !== "installed" && missingBytes > 0;
 
   return (
     <div className="flex items-start justify-between gap-3 border-b border-element-primary py-2">

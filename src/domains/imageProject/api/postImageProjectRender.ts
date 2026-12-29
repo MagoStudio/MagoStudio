@@ -43,6 +43,8 @@ export const postImageProjectRender = async (
       startAnother
     );
   }
-  await backendApiClient.post("/assets/img2img/render", payload);
+  await backendApiClient.post("/assets/img2img/render", payload, {
+    shouldFailWhenOffline: true
+  });
   if (isLocalApp) await refreshProjectAfterCloudRender(projectId);
 };

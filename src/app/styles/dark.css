@@ -77,6 +77,12 @@
   --color-severity-info-hover: #504e80;
   --color-severity-info-opacity-80: rgba(80, 78, 128, 0.8);
   --color-severity-info: #504e80;
+  --color-painting-100: #c46926;
+  --color-painting-200: #727f9d;
+  --color-painting-300: #e5ad42;
+  --color-painting-400: #d49579;
+  --color-painting-500: #7c8472;
+  --color-painting-fade: rgba(71, 62, 54, 0.25);
   --color-primary-opacity-80: rgba(212, 251, 4, 0.8);
   --color-primary: #d4fb04;
   --color-secondary-opacity-80: rgba(173, 152, 227, 0.8);

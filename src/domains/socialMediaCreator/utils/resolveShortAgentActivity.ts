@@ -1,4 +1,4 @@
-import { ShortPipeline, ShortPipelineStage } from "@schemas/short";
+import { ShortMode, ShortPipeline, ShortPipelineStage } from "@schemas/short";
 
 import { AgentActivity } from "../agentActivity";
 
@@ -19,13 +19,17 @@ export const resolveShortAgentActivity = ({
   isShortBeingCreated,
   isStoryWrittenFirst = false,
   isChatReplyPending,
-  isShortVideoBeingMade,
+  isShortVideoBeingRendered,
+  shortMode,
+  areNewAssetsAskedFor = false,
   shortPipeline
 }: {
   isShortBeingCreated: boolean;
   isStoryWrittenFirst?: boolean;
   isChatReplyPending: boolean;
-  isShortVideoBeingMade: boolean;
+  isShortVideoBeingRendered: boolean;
+  shortMode: ShortMode | undefined;
+  areNewAssetsAskedFor?: boolean;
   shortPipeline: ShortPipeline | undefined;
 }): AgentActivity | undefined => {
   if (isShortBeingCreated)
@@ -33,10 +37,13 @@ export const resolveShortAgentActivity = ({
   const isShortPipelineRunning =
     shortPipeline?.status === "running" && shortPipeline.stage !== null;
   if (isShortPipelineRunning && shortPipeline.stage) {
-    const isSceneStagePreparingScenesBeforeAnyRender =
-      shortPipeline.stage === "scenes" && !isShortVideoBeingMade;
-    if (isSceneStagePreparingScenesBeforeAnyRender)
-      return "connectingAssetsToScenes";
+    const isSceneStagePreparingScenesForRenderApproval =
+      shortPipeline.stage === "scenes" &&
+      shortMode === "manual" &&
+      !isShortVideoBeingRendered;
+    if (isSceneStagePreparingScenesForRenderApproval) return "preparingScenes";
+    if (shortPipeline.stage === "images" && areNewAssetsAskedFor)
+      return "generatingNewAssets";
     return AGENT_ACTIVITY_BY_SHORT_STAGE[shortPipeline.stage];
   }
   if (isChatReplyPending) return "thinking";

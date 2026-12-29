@@ -255,6 +255,7 @@ export const downloadFile = async (url: string, filename: string) => {
     const blob = await response.blob();
 
     triggerBlobDownload(blob, filename);
+    return true;
   } catch (error) {
     console.error("Error downloading file:", error);
     const link = document.createElement("a");
@@ -263,5 +264,6 @@ export const downloadFile = async (url: string, filename: string) => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    return false;
   }
 };

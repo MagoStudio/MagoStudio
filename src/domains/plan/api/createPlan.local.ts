@@ -33,10 +33,16 @@ export const createPlan = async (data: CreatePlanRequest): Promise<Plan> => {
       : shotOverride;
   }
 
-  const response = await backendApiClient.post<Plan>("/agent/plans", {
-    ...data,
-    ...(cloudImg2ImgSettings ? { img2img_settings: cloudImg2ImgSettings } : {}),
-    ...(data.shot_overrides ? { shot_overrides: cloudShotOverrides } : {})
-  });
+  const response = await backendApiClient.post<Plan>(
+    "/agent/plans",
+    {
+      ...data,
+      ...(cloudImg2ImgSettings
+        ? { img2img_settings: cloudImg2ImgSettings }
+        : {}),
+      ...(data.shot_overrides ? { shot_overrides: cloudShotOverrides } : {})
+    },
+    { shouldFailWhenOffline: true }
+  );
   return response.data;
 };

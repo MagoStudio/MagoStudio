@@ -116,7 +116,9 @@ describe("local Storyboard routing", () => {
       renderModel: "qwen_image_2512_local"
     });
     expect(backendApiClient.post).toHaveBeenCalledWith(
-      "/projects/p/shots/scene/storyboard/generate"
+      "/projects/p/shots/scene/storyboard/generate",
+      undefined,
+      { shouldFailWhenOffline: true }
     );
     expect(update).not.toHaveBeenCalled();
   });

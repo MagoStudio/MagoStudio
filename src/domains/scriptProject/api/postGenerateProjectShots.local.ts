@@ -89,7 +89,8 @@ export const postGenerateProjectShots = async (
       ...(request.sequential ? { sequential: request.sequential } : {}),
       ...(request.isScenePreview ? { preview: true } : {}),
       dry_run: request.isDryRun
-    }
+    },
+    { shouldFailWhenOffline: true }
   );
   return ShotGenerateResultSchema.parse(response.data);
 };

@@ -1,14 +1,18 @@
 import { AutoPromptItem, ImageAssetResponse } from "@domains/asset/interface";
 import { usePutImageAsset } from "@domains/asset/usePutImageAsset";
 import { useSelectedProjectId } from "@domains/project/useSelectedProjectId";
-import { SourceImage } from "@domains/renders/types";
 import { toNormalizedCropRectFromWireFields } from "@domains/renders/utils/cropRect";
 import { doesModelSupportTagsInPrompt } from "@domains/renders/utils/doesModelSupportTagsInPrompt";
 import { SourceImageCrop } from "@domains/renders/utils/getImg2ImgClipCrop";
+import { isSourceImage } from "@domains/renders/utils/isSourceImage";
+import { placeEditedFrameInReferenceImages } from "@domains/renders/utils/placeEditedFrameInReferenceImages";
 import { removeSourceEntriesForRoles } from "@domains/renders/utils/removeSourceEntriesForRoles";
 import { transformSourceImagesKeepingAudio } from "@domains/renders/utils/transformSourceImagesKeepingAudio";
 import { useTool } from "@hooks/tool/useTool";
 import { trackingWithProjectId } from "@hooks/tracking/trackingUtils";
+import { getImageTagSlots } from "@models/video/getImageTagSlots";
+import { referenceFrameAssetIdsFromSources } from "@models/video/referenceFrameAssetIdsFromSources";
+import { findEditedFrameReferenceImageBudget } from "@models/video/utils/findEditedFrameReferenceImageBudget";
 import { getPrimarySourceSlotRole } from "@models/video/utils/getPrimarySourceSlotRole";
 import { modelUsesKeyFrameSlot } from "@models/video/utils/modelUsesKeyFrameSlot";
 import { sourceRolesFillingPrimarySlot } from "@models/video/utils/sourceRolesFillingPrimarySlot";
@@ -18,23 +22,6 @@ import { useRenderSettingsAtoms } from "@store/renderSettingsStore";
 import { useAtomValue, useSetAtom } from "jotai";
 
 import { getShotCropOverwriteWarning } from "./utils/getShotCropOverwriteWarning";
-
-const replaceFirstReferenceFrame = (
-  sources: SourceImage[],
-  assetId: string
-): SourceImage[] => {
-  const firstReferenceFrameIndex = sources.findIndex(
-    (entry) => entry.type === "reference_frame"
-  );
-  if (firstReferenceFrameIndex === -1) {
-    return [{ asset_id: assetId, type: "reference_frame" }, ...sources];
-  }
-  return sources.map((entry, entryIndex) =>
-    entryIndex === firstReferenceFrameIndex
-      ? { asset_id: assetId, type: "reference_frame" as const }
-      : entry
-  );
-};
 
 type UseImg2ImgUseImageParams = {
   assetId: string | undefined;
@@ -88,19 +75,30 @@ export const useImg2ImgUseImage = ({
         clearCrop();
       }
       if (supportsTagsInPrompt) {
-        setSources(
-          transformSourceImagesKeepingAudio(sources, (sourceImages) =>
-            replaceFirstReferenceFrame(sourceImages, assetId)
-          )
+        const nextSources = transformSourceImagesKeepingAudio(
+          sources,
+          (sourceImages) =>
+            placeEditedFrameInReferenceImages({
+              sourceImages,
+              editedFrameAssetId: assetId,
+              referenceImageBudget:
+                findEditedFrameReferenceImageBudget(selectedModel)
+            })
         );
+        setSources(nextSources);
 
         const currentPrompt = (renderSettingsValues.prompt as string) || "";
-        const hasImage1Tag = currentPrompt.toLowerCase().includes("@image1");
+        const editedFrameImageNumber =
+          referenceFrameAssetIdsFromSources(
+            nextSources.filter(isSourceImage)
+          ).indexOf(assetId) + 1;
+        const hasEditedFrameTag = getImageTagSlots(currentPrompt).has(
+          String(editedFrameImageNumber)
+        );
 
-        if (!hasImage1Tag) {
-          const newPrompt = currentPrompt
-            ? `${currentPrompt.trim()} @Image1`
-            : "@Image1";
+        if (!hasEditedFrameTag) {
+          const newPrompt =
+            `${currentPrompt.trim()} @Image${editedFrameImageNumber}`.trim();
           updateValue({
             key: "prompt",
             value: newPrompt,

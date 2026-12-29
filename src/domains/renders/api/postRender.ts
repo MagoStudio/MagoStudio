@@ -127,7 +127,8 @@ export const postRender = async (
       );
       const { data } = await backendApiClient.post<Layer>(
         "/assets/add_render",
-        buildRenderPayload({ ...params, sources })
+        buildRenderPayload({ ...params, sources }),
+        { shouldFailWhenOffline: true }
       );
       await refreshProjectAfterCloudRender(params.textToVideoProjectId);
       return data;
@@ -193,6 +194,8 @@ export const postRender = async (
     return reloadLocalTrack(params.parentLayerId);
   }
 
-  const response = await backendApiClient.post(`/assets/add_render`, body);
+  const response = await backendApiClient.post(`/assets/add_render`, body, {
+    shouldFailWhenOffline: true
+  });
   return response.data;
 };

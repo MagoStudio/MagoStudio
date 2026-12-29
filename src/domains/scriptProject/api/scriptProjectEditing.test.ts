@@ -30,7 +30,8 @@ describe("script project API contracts", () => {
             prompt:
               "Hero portrait\n\nUse the supplied reference images as follows: Keep the face"
           })
-        })
+        }),
+        { shouldFailWhenOffline: true }
       );
       return {
         data: { token: "hero", name: "Hero", layer_id: "layer", images: [] }
@@ -175,7 +176,8 @@ describe("script project API contracts", () => {
             input_image_id: "image",
             reference_images: ["second"]
           }
-        })
+        }),
+        { shouldFailWhenOffline: true }
       );
     }
   );
@@ -206,7 +208,8 @@ describe("script project API contracts", () => {
         settings: expect.objectContaining({
           prompt: "Hero portrait, face from image 1"
         })
-      })
+      }),
+      { shouldFailWhenOffline: true }
     );
   });
   it("does not submit a render when saving references fails", async () => {
@@ -243,7 +246,8 @@ describe("script project API contracts", () => {
       expect.objectContaining({
         render_model: "gpt_image_2_6_t2i",
         settings: { prompt: "Hero portrait", width: 1024, height: 1024 }
-      })
+      }),
+      { shouldFailWhenOffline: true }
     );
   });
 });

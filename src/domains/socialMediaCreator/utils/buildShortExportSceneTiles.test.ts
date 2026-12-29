@@ -41,6 +41,7 @@ const CUT_SHOTS: CutShot[] = ProjectCutSchema.parse({
           asset_id: "take-1b",
           ready: true,
           url: "https://renders/take-1b.mp4",
+          mixed_asset_id: "dub-1b",
           mixed_url: "https://renders/take-1b-voiced.mp4",
           created_at: CHANGED_TAKE_AT
         }
@@ -84,6 +85,26 @@ const SHORT_SCENES = [
 ];
 
 describe("buildShortExportSceneTiles", () => {
+  it("skips a take that was still being dubbed when showing the export", () => {
+    const shot = CUT_SHOTS[0];
+    const tiles = buildShortExportSceneTiles({
+      exportCreatedAt: SECOND_EXPORT_AT,
+      shortScenes: SHORT_SCENES,
+      cutShots: [
+        {
+          ...shot,
+          versions: [
+            shot.versions[0],
+            { ...shot.versions[1], awaiting_dub: true }
+          ]
+        }
+      ]
+    });
+    expect(tiles.map((tile) => tile.sceneVideoUrl)).toEqual([
+      "https://renders/take-1a.mp4"
+    ]);
+  });
+
   it("shows the takes a video was combined from, not later changes", () => {
     expect(
       buildShortExportSceneTiles({

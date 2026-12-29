@@ -25,6 +25,7 @@ export interface LibraryIssue {
   kind: "database" | "service" | "project" | "asset";
   message: string;
   isFixableByDatabaseRestore?: boolean;
+  missingFilePath?: string;
   projectId?: string;
   assetId?: string;
 }
@@ -126,8 +127,9 @@ export const LOCAL_VLM_BACKENDS = [
 export type LocalVlmBackend = (typeof LOCAL_VLM_BACKENDS)[number];
 
 export const LOCAL_SCRIPT_TEXT_MODELS = [
-  "qwen38-27b-q5",
-  "qwen38-27b-q3"
+  "qwen38-27b-w4a8",
+  "qwen38-27b-q3",
+  "qwen38-27b-q5"
 ] as const;
 
 export type LocalScriptTextModel = (typeof LOCAL_SCRIPT_TEXT_MODELS)[number];
@@ -221,11 +223,13 @@ export type OptionalScriptSetupId =
 export interface ScriptSetupStatus {
   comfyRoot?: string;
   ready: boolean;
+  isComfyVersionTooOld?: boolean;
   nodes: ScriptSetupRequirement[];
   models: ScriptSetupRequirement[];
   configuredSpeedup?: { filename: string; ready: boolean };
   defaultSpeedup?: import("./minimaxH3Speedups").MiniMaxH3Speedup;
   legacySpeedups?: ScriptSetupRequirement[];
+  encoderBridge?: ScriptSetupRequirement[];
   optionalStepLoras: ScriptSetupRequirement[];
   vfxLoras: ScriptSetupRequirement[];
   optional: {
@@ -646,6 +650,7 @@ export interface LocalModelGroupStatus {
   groupId: LocalModelGroupId;
   state: LocalModelGroupInstallState;
   missingBytes: number;
+  isIncludedInMinimal?: boolean;
 }
 
 export interface LocalModelGroupsStatus {
@@ -901,6 +906,9 @@ export interface MagoDesktopApi {
     };
   };
   imageRenders: {
+    onVideoTimingMeasured: (
+      listener: (projectId: string, assetId: string) => void
+    ) => () => void;
     submit: (input: LocalImageRenderInput) => Promise<{ jobId: string }>;
     listQueue: () => Promise<LocalQueueItem[]>;
     cancel: (jobId: string) => Promise<void>;
@@ -1148,6 +1156,7 @@ export const IPC_CHANNELS = {
   assetsGenerateVideoFilmstrip: "assets:generate-video-filmstrip",
   imageRendersSubmit: "image-renders:submit",
   imageRendersListQueue: "image-renders:list-queue",
+  videoTimingMeasured: "image-renders:video-timing-measured",
   imageRendersCancel: "image-renders:cancel",
   imageRendersMarkInteracted: "image-renders:mark-interacted",
   comfyGet: "comfy:get",

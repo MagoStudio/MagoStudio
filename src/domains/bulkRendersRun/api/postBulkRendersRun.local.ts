@@ -35,7 +35,8 @@ export const postBulkRendersRun = async (
     replaceBulkRendersRunRequestImageAssetIds(
       validatedRequest,
       cloudAssetIdByLocalAssetId
-    )
+    ),
+    { shouldFailWhenOffline: true }
   );
   return BulkRendersRunSchema.parse(response.data);
 };

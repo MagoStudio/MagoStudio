@@ -52,11 +52,11 @@ const formatValuesForBackend = (settings: VideoSettings): VideoSettings => ({
 
 export const magoV7_0_0RenderModel: VideoModelDefinition = {
   name: VideoEngine.V7_0_0,
-  capabilities: {},
+  capabilities: { isRetired: true },
   displayName: "Mago SDR-to-HDR",
   description: "HDR video enhancement",
   type: "render",
-  status: "active",
+  status: "hidden",
   category: ModelCategory.UPSCALE,
   modeAvailability: {
     isRelaxedModeAvailable: true

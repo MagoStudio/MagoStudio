@@ -189,12 +189,12 @@ describe("optional local models", () => {
       )
     ).toBe(true);
   });
-  it("checks the selected 4B VLM and Q3 text model instead of default variants", () => {
+  it("checks the selected 4B VLM instead of the default and the text model", () => {
     const result = evaluateScriptSetup(
       {},
       {
         vlmBackend: "qwen3-vl-4b-heretic-int8",
-        scriptTextModel: "qwen38-27b-q3"
+        scriptTextModel: "qwen38-27b-w4a8"
       }
     );
     expect(
@@ -208,25 +208,23 @@ describe("optional local models", () => {
       )
     ).toBe(false);
     expect(
-      result.optional[2].requirements.some((item) => item.name === files.llmQ3)
+      result.optional[2].requirements.some((item) => item.name === files.llm)
     ).toBe(true);
-    expect(
-      result.optional[2].requirements.some((item) => item.name === files.llmQ5)
-    ).toBe(false);
   });
   it("keeps failed optional probes unverified without blocking readiness", () => {
     const info = installed();
-    info.scriptTextInventory = { probeError: true };
-    info.SimpleQwenVLggufV2 = { probeError: true };
+    info.MagoQwen3VLLoader = { probeError: true };
+    info.TextGenerate = { probeError: true };
     const result = evaluateScriptSetup(info);
     expect(result.ready).toBe(true);
     expect(
-      result.optional[2].requirements.find((item) => item.name === files.llmQ5)
-        ?.status
+      result.optional[1].requirements.find(
+        (item) => item.name === "MagoQwen3VLLoader"
+      )?.status
     ).toBe("unknown");
     expect(
       result.optional[2].requirements.find(
-        (item) => item.name === "SimpleQwenVLggufV2"
+        (item) => item.name === "TextGenerate"
       )?.status
     ).toBe("unknown");
   });

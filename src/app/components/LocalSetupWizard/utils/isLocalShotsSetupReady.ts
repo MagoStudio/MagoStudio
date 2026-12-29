@@ -1,4 +1,5 @@
 import type { ScriptSetupStatus } from "../../../../../desktop/shared/contracts";
+import { isNodeRequirementMet } from "../../../../../desktop/shared/isNodeRequirementMet";
 import {
   type MiniMaxH3Speedup,
   MINIMAX_H3_SPEEDUPS
@@ -39,7 +40,7 @@ export const isLocalShotsSetupReady = (
     ) &&
     !!setupStatus.nodes?.every(
       (item) =>
-        item.status === "installed" ||
+        isNodeRequirementMet(item) ||
         (steps === "pdd_acc_8_step" &&
           ["BasicScheduler", "LoraLoaderModelOnly"].includes(item.name))
     )

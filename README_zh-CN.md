@@ -111,7 +111,7 @@ MiniMax H3 相关文件遵循 [MiniMax H3 社区许可证](https://huggingface.c
 
 登录后，剧本写作和参考图会使用 Mago Cloud。如需离线使用，之后可以在 **Update installation**（更新安装）中添加可选的 **Local LLM**（本地大语言模型）组和图像模型组。
 
-**使用你自己的 ComfyUI？** 你需要 ComfyUI v0.34.0 或更高版本、两个自定义节点（KJNodes 和 VideoHelperSuite），以及约 59 GB 的模型。选择 **I already have ComfyUI**（我已经安装了 ComfyUI）并输入它的地址（默认为 `http://127.0.0.1:8188`）。安装向导会列出所有缺失的节点和模型。
+**使用你自己的 ComfyUI？** 你需要 ComfyUI v0.38.0 或更高版本、两个自定义节点（KJNodes 和 VideoHelperSuite），以及约 59 GB 的模型。选择 **I already have ComfyUI**（我已经安装了 ComfyUI）并输入它的地址（默认为 `http://127.0.0.1:8188`）。安装向导会列出所有缺失的节点和模型。
 
 ## 从源码运行
 

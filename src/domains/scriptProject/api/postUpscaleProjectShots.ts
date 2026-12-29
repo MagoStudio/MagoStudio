@@ -32,7 +32,8 @@ export const postUpscaleProjectShots = async ({
       ...(sequenceIds ? { sequence_ids: sequenceIds } : {}),
       ...(timelineIds ? { timeline_ids: timelineIds } : {}),
       dry_run: isDryRun
-    }
+    },
+    { shouldFailWhenOffline: true }
   );
   return UpscaleResultSchema.parse(response.data);
 };

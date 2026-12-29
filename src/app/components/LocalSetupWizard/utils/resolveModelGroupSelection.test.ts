@@ -13,6 +13,17 @@ describe("resolveModelGroupSelection", () => {
     ).toEqual({ isChecked: true, isLocked: true });
   });
 
+  it("includes Local LLM in Minimal on a fresh W4A8 install", () => {
+    expect(
+      resolveModelGroupSelection({
+        groupId: "local-llm",
+        state: "not-installed",
+        isIncludedInMinimal: true,
+        userChoice: undefined
+      })
+    ).toEqual({ isChecked: true, isLocked: true });
+  });
+
   it("locks an installed group as checked", () => {
     expect(
       resolveModelGroupSelection({
