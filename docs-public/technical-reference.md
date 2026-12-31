@@ -47,6 +47,7 @@ When this page and the code disagree, the code wins.
 - **Renderer** runs sandboxed: `contextIsolation` on, `nodeIntegration` off.
 - **Origin**: `https://desktop.app.mago.studio`, mapped by a Chromium host-resolver rule
   to a loopback TLS listener on port 47821 (`desktop/main/renderer/rendererOrigin.ts`).
+  When that port cannot be bound, the app tries 41821, 35821 and 29821.
   In dev, the listener proxies the Next dev server (`MAGO_RENDERER_URL`).
 - **Navigation**: only the renderer host, Clerk and Google sign-in stay in the window.
   Every other URL opens in the system browser.
@@ -204,19 +205,19 @@ regenerates it from your `.env.local`.
 `next.config.mjs` and the build scripts. They are not loaded from `.env.local`, so they
 are not in the template. Set them in your shell; all are optional.
 
-| Variable                                                                    | Read by                                | Effect                                                                 |
-| --------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------- |
-| `MAGO_BACKEND_URL`                                                          | `cloudConfig.ts`, `next.config.mjs`    | Mago Cloud API base URL. Default in `desktop/shared/cloud.json`.       |
-| `MAGO_CLERK_PUBLISHABLE_KEY`                                                | `cloudConfig.ts`, `next.config.mjs`    | Clerk publishable key for sign-in.                                     |
-| `MAGO_RENDERER_HOST`                                                        | `cloudConfig.ts`, `next.config.mjs`    | Hostname the renderer is served from. Must be a Clerk-allowed origin.  |
-| `MAGO_CLOUD_STORAGE_HOSTS`                                                  | `cloudConfig.ts`, `next.config.mjs`    | Comma-separated storage hosts the media proxy may fetch.               |
-| `MAGO_RENDERER_PORT`                                                        | `rendererOrigin.ts`                    | Loopback TLS port for the renderer origin. Default 47821.              |
-| `MAGO_RENDERER_URL`                                                         | `application.ts`                       | Dev only: Next dev server the origin proxies. Set by `npm run dev`.    |
-| `MAGO_MIGRATIONS_PATH`                                                      | `databaseManager.ts`                   | Folder of SQLite migrations for unpackaged runs. Set by `npm run dev`. |
-| `MAGO_PACKAGED_SMOKE`                                                       | `application.ts`, `databaseManager.ts` | Smoke-test mode for the packaged-app smoke test.                       |
-| `MAGO_FORGE_OUT_DIR`                                                        | `forge.config.ts`                      | Output folder for `make:desktop`. Default `release/`.                  |
-| `MAGO_APPLE_API_KEY_PATH`, `MAGO_APPLE_API_KEY_ID`, `MAGO_APPLE_API_ISSUER` | `forge.config.ts`                      | All three set, with signing on: notarize the macOS app.                |
-| `MAGO_PROFILE_*`                                                            | `desktop/profiling/`                   | Inputs for the local Project profiling test.                           |
+| Variable                                                                    | Read by                                | Effect                                                                    |
+| --------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------- |
+| `MAGO_BACKEND_URL`                                                          | `cloudConfig.ts`, `next.config.mjs`    | Mago Cloud API base URL. Default in `desktop/shared/cloud.json`.          |
+| `MAGO_CLERK_PUBLISHABLE_KEY`                                                | `cloudConfig.ts`, `next.config.mjs`    | Clerk publishable key for sign-in.                                        |
+| `MAGO_RENDERER_HOST`                                                        | `cloudConfig.ts`, `next.config.mjs`    | Hostname the renderer is served from. Must be a Clerk-allowed origin.     |
+| `MAGO_CLOUD_STORAGE_HOSTS`                                                  | `cloudConfig.ts`, `next.config.mjs`    | Comma-separated storage hosts the media proxy may fetch.                  |
+| `MAGO_RENDERER_PORT`                                                        | `rendererOrigin.ts`                    | Loopback TLS port for the renderer origin. Default 47821, then fallbacks. |
+| `MAGO_RENDERER_URL`                                                         | `application.ts`                       | Dev only: Next dev server the origin proxies. Set by `npm run dev`.       |
+| `MAGO_MIGRATIONS_PATH`                                                      | `databaseManager.ts`                   | Folder of SQLite migrations for unpackaged runs. Set by `npm run dev`.    |
+| `MAGO_PACKAGED_SMOKE`                                                       | `application.ts`, `databaseManager.ts` | Smoke-test mode for the packaged-app smoke test.                          |
+| `MAGO_FORGE_OUT_DIR`                                                        | `forge.config.ts`                      | Output folder for `make:desktop`. Default `release/`.                     |
+| `MAGO_APPLE_API_KEY_PATH`, `MAGO_APPLE_API_KEY_ID`, `MAGO_APPLE_API_ISSUER` | `forge.config.ts`                      | All three set, with signing on: notarize the macOS app.                   |
+| `MAGO_PROFILE_*`                                                            | `desktop/profiling/`                   | Inputs for the local Project profiling test.                              |
 
 `npm run dev:staging` sets the first four to the staging cloud unless they are already set.
 

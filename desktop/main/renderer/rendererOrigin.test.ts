@@ -19,6 +19,8 @@ vi.mock("electron", () => ({
 import {
   bundleCacheControl,
   buildContentSecurityPolicy,
+  RENDERER_PORT_CANDIDATES,
+  rendererPort,
   resolveBundlePath,
   startRendererOrigin
 } from "./rendererOrigin";
@@ -188,6 +190,67 @@ describe("buildContentSecurityPolicy", () => {
 
     expect(policy).not.toContain("https://");
     expect(policy).toContain("connect-src 'self' mago-media: data:");
+  });
+});
+
+describe("rendererPort", () => {
+  it("falls back to the next candidate when the first cannot be bound", async () => {
+    const released = createHttpServer();
+    const freePort = await listen(released);
+    await close(released);
+    const occupied = createHttpServer();
+    const occupiedPort = await listen(occupied);
+
+    try {
+      expect(rendererPort({}, [occupiedPort, freePort])).toBe(freePort);
+    } finally {
+      await close(occupied);
+    }
+  });
+
+  it("uses MAGO_RENDERER_PORT without falling back", async () => {
+    const occupied = createHttpServer();
+    const occupiedPort = await listen(occupied);
+
+    try {
+      expect(rendererPort({ MAGO_RENDERER_PORT: String(occupiedPort) })).toBe(
+        occupiedPort
+      );
+    } finally {
+      await close(occupied);
+    }
+  });
+
+  it("spaces candidates wider than the block WSL mirrored networking reserves", () => {
+    const wslReservedBlockSize = 4096;
+    const sortedPorts = [...RENDERER_PORT_CANDIDATES].sort((a, b) => a - b);
+    const gaps = sortedPorts
+      .slice(1)
+      .map((port, index) => port - (sortedPorts[index] ?? 0));
+
+    expect(Math.min(...gaps)).toBeGreaterThan(wslReservedBlockSize);
+  });
+});
+
+describe("startRendererOrigin", () => {
+  it("explains that an unavailable port may be reserved rather than in use", async () => {
+    const occupied = createHttpServer();
+    const occupiedPort = await listen(occupied);
+
+    try {
+      await expect(
+        startRendererOrigin({
+          rendererRoot: ROOT,
+          certificate: generateSelfSignedCertificate({
+            hostname: CONFIG.rendererHost
+          }),
+          port: occupiedPort,
+          config: CONFIG
+        })
+      ).rejects.toThrow(/in use or reserved.*WSL mirrored networking/);
+    } finally {
+      await close(occupied);
+    }
   });
 });
 

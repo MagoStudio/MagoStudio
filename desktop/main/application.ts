@@ -47,6 +47,7 @@ import { ModelSettingsStore } from "./modelSettings/ModelSettingsStore";
 import { openStartupLibrary } from "./openStartupLibrary";
 import { installOfflineRenderer } from "./renderer/offlineRenderer";
 import {
+  DEFAULT_RENDERER_PORT,
   ensureRendererCertificate,
   installHostResolverRule,
   pinRendererCertificate,
@@ -152,9 +153,12 @@ let windowsBeingCreated = 0;
  * The resolver rule is installed synchronously, at module load: Chromium reads
  * that switch while starting its network service, so installing it after any
  * `await` is too late and the hostname fails to resolve. That is why the port is
- * fixed rather than ephemeral — it has to be known before the listener binds.
+ * probed synchronously — it has to be known before the listener binds.
  */
 const port = rendererPort();
+if (port !== DEFAULT_RENDERER_PORT) {
+  logStartup(`Renderer origin uses port ${port}`);
+}
 if (usesPackagedRenderer || developmentRendererUrl) {
   installHostResolverRule({ host: cloudConfig.rendererHost, port });
 }
