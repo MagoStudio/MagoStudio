@@ -6143,7 +6143,13 @@
     }
   },
   "signInGate": {
-    "skip": "Skip"
+    "skip": "Skip",
+    "browserSignInTitle": "Continue in your browser",
+    "browserSignInDescription": "Mago Studio opened your browser. Sign in there and you will come back here automatically.",
+    "browserSignInCancel": "Cancel",
+    "browserSignInCancelled": "The sign-in was cancelled.",
+    "browserSignInTimedOut": "Sign-in in the browser took too long. Please try again.",
+    "browserSignInReplaced": "A newer sign-in attempt replaced this one."
   },
   "cloudUnreachable": {
     "retry": "Try again",

@@ -689,6 +689,9 @@ export interface MagoDesktopApi {
     chooseMode: (mode: Exclude<MagoAppMode, "unchosen">) => Promise<void>;
     /** Drops the stored choice and rebuilds so the sign-in gate shows again. */
     signOut: () => Promise<void>;
+    /** The Clerk client token of this install, or null before the first sign-in. */
+    readClientToken: () => Promise<string | null>;
+    saveClientToken: (token: string) => Promise<void>;
     /** Subscribes to `mago://` links. Returns an unsubscribe function. */
     onDeepLink: (
       listener: (link: {
@@ -1074,6 +1077,8 @@ export const IPC_CHANNELS = {
   accountChooseMode: "account:choose-mode",
   accountSignOut: "account:sign-out",
   accountDeepLink: "account:deep-link",
+  accountReadClientToken: "account:read-client-token",
+  accountSaveClientToken: "account:save-client-token",
   cloudLinkGet: "cloud:link-get",
   cloudLinkPut: "cloud:link-put",
   cloudLinkPatch: "cloud:link-patch",

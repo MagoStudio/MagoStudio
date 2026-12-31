@@ -71,6 +71,7 @@ const config: ForgeConfig = {
     asar: { unpack: "**/node_modules/ffmpeg-static/**" },
     executableName: "mago-studio",
     icon: "desktop/icons/icon",
+    protocols: [{ name: "Mago Studio", schemes: ["mago"] }],
     windowsSign,
     osxSign: macSign,
     osxNotarize: macNotarize,
@@ -109,7 +110,15 @@ const config: ForgeConfig = {
     ),
     new MakerDMG({ icon: "desktop/icons/icon.icns" }, ["darwin"]),
     new MakerZIP({}, ["darwin", "linux"]),
-    new MakerDeb({ options: { icon: "desktop/icons/icon.png" } }, ["linux"])
+    new MakerDeb(
+      {
+        options: {
+          icon: "desktop/icons/icon.png",
+          mimeType: ["x-scheme-handler/mago"]
+        }
+      },
+      ["linux"]
+    )
   ]
 };
 

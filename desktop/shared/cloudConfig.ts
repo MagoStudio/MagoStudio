@@ -19,16 +19,6 @@ export interface CloudConfig {
   clerkPublishableKey: string;
   backendUrl: string;
   mediaHosts: string[];
-  /**
-   * Hosts the app window may navigate to in place, beyond its own origin.
-   *
-   * Sign-in redirects through Clerk's frontend API and then through the OAuth
-   * provider, and that has to happen in the window because the resulting session
-   * cookie must land in the app's cookie jar, not the browser's. Everything not
-   * listed here opens in the user's real browser instead. Enabling a new OAuth
-   * provider in Clerk means adding its host.
-   */
-  signInNavigationHosts: string[];
   cloudStatusUrl: string;
   cloudStorageHosts: string[];
   voicePreviewSources: string[];
@@ -91,8 +81,6 @@ export const resolveCloudConfig = (
     backendUrl:
       built.backendUrl || environment.MAGO_BACKEND_URL || defaults.backendUrl,
     mediaHosts: built.mediaHosts ?? defaults.mediaHosts,
-    signInNavigationHosts:
-      built.signInNavigationHosts ?? defaults.signInNavigationHosts,
     cloudStatusUrl: built.cloudStatusUrl ?? defaults.cloudStatusUrl,
     cloudStorageHosts:
       built.cloudStorageHosts ??
@@ -103,14 +91,14 @@ export const resolveCloudConfig = (
   };
 };
 
-/** Hosts the app window may navigate to in place: its own, plus the sign-in chain. */
+/**
+ * Hosts the app window may navigate to in place: its own and Clerk's. OAuth
+ * providers must never be listed, because users cannot verify a password page
+ * shown inside the app window.
+ */
 export const inWindowNavigationHosts = (config: CloudConfig): string[] => {
   const frontendApi = clerkFrontendApiHost(config.clerkPublishableKey);
-  return [
-    config.rendererHost,
-    ...(frontendApi ? [frontendApi] : []),
-    ...config.signInNavigationHosts
-  ];
+  return [config.rendererHost, ...(frontendApi ? [frontendApi] : [])];
 };
 
 const originOf = (url: string): string | null => {

@@ -29,7 +29,6 @@ const CONFIG = {
   clerkPublishableKey: "pk_live_Y2xlcmsuYXBwLm1hZ28uc3R1ZGlvJA",
   backendUrl: "https://app.mago.studio/api/v02",
   mediaHosts: ["https://img.clerk.com"],
-  signInNavigationHosts: ["accounts.google.com"],
   cloudStatusUrl: "https://mago-state-25qdhq4f4q-uc.a.run.app/state",
   cloudStorageHosts: ["mago-s3-prod.s3.eu-north-1.amazonaws.com"],
   voicePreviewSources: ["https://storage.googleapis.com/eleven-public-prod/"]
@@ -182,7 +181,6 @@ describe("buildContentSecurityPolicy", () => {
       clerkPublishableKey: "",
       backendUrl: "",
       mediaHosts: [],
-      signInNavigationHosts: [],
       cloudStatusUrl: ""
     });
 
