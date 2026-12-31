@@ -31,8 +31,8 @@ flowchart LR
 ```
 
 **Cloud sign-in uses a real HTTPS listener.** A host-resolver rule maps
-`desktop.app.mago.studio` to a loopback TLS listener (port 47821) with a pinned
-per-install certificate. Clerk needs a genuine subdomain to sign in.
+`desktop.app.mago.studio` to a loopback TLS listener (port 47821, or a fallback when that
+port cannot be bound) with a pinned per-install certificate. Clerk needs a genuine subdomain to sign in.
 
 **Offline startup does not need a network listener.** Electron serves the bundled
 UI directly at the same HTTPS origin, preserving browser storage without DNS,

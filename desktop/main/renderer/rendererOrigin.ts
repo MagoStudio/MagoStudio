@@ -13,8 +13,10 @@ import {
   cloudOrigins,
   resolveCloudConfig
 } from "../../shared/cloudConfig";
+import { logStartup } from "../startupDiagnostics";
 import { atomicWriteFile } from "../storage/atomicFile";
 
+import { findBindableLoopbackPort } from "./findBindableLoopbackPort";
 import {
   fingerprintOf,
   generateSelfSignedCertificate
@@ -208,22 +210,43 @@ type RendererSource =
   | { rendererRoot?: never; upstreamUrl: string };
 
 /**
- * Fixed rather than ephemeral, because `installHostResolverRule` has to run
+ * Chosen before the listener binds, because `installHostResolverRule` has to run
  * synchronously at module load — Chromium reads the switch while starting its
- * network service, long before an async bind could report a port. Overridable
- * for the rare case where something else already holds this port.
+ * network service, long before an async bind could report a port.
  */
 export const DEFAULT_RENDERER_PORT = 47821;
+const FIRST_FALLBACK_PORT = 41821;
+const SECOND_FALLBACK_PORT = 35821;
+const THIRD_FALLBACK_PORT = 29821;
+
+/**
+ * Spaced wider than the 4096-port block that WSL mirrored networking reserves
+ * on the Windows host, so one such block can never cover two candidates.
+ */
+export const RENDERER_PORT_CANDIDATES: readonly number[] = [
+  DEFAULT_RENDERER_PORT,
+  FIRST_FALLBACK_PORT,
+  SECOND_FALLBACK_PORT,
+  THIRD_FALLBACK_PORT
+];
 
 export const rendererPort = (
-  environment: Record<string, string | undefined> = process.env
+  environment: Record<string, string | undefined> = process.env,
+  candidatePorts: readonly number[] = RENDERER_PORT_CANDIDATES
 ): number => {
   const configured = Number(environment.MAGO_RENDERER_PORT);
-  return Number.isInteger(configured) &&
+  const configuredPortIsValid =
+    Number.isInteger(configured) &&
     configured > 0 &&
-    configured < MAX_PORT_EXCLUSIVE
-    ? configured
-    : DEFAULT_RENDERER_PORT;
+    configured < MAX_PORT_EXCLUSIVE;
+  if (configuredPortIsValid) return configured;
+
+  const outcome = findBindableLoopbackPort(candidatePorts, logStartup);
+  if (outcome.status === "found") return outcome.port;
+  logStartup(
+    `Renderer port probe ${outcome.status}; using port ${DEFAULT_RENDERER_PORT}`
+  );
+  return DEFAULT_RENDERER_PORT;
 };
 
 /**
@@ -373,10 +396,13 @@ export const startRendererOrigin = async (
 
   await new Promise<void>((resolve, reject) => {
     server.once("error", (error: NodeJS.ErrnoException) => {
+      const portIsUnavailable =
+        error.code === "EADDRINUSE" || error.code === "EACCES";
       reject(
-        error.code === "EADDRINUSE"
+        portIsUnavailable
           ? new Error(
-              `Port ${options.port} is already in use, so the Mago window cannot be served. ` +
+              `Port ${options.port} is in use or reserved by the system, so the Mago window cannot be served. ` +
+                `On Windows, WSL mirrored networking can reserve ports without any process showing up as using them. ` +
                 `Set MAGO_RENDERER_PORT to a free port and restart.`
             )
           : error
