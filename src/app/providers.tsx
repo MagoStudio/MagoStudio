@@ -1,5 +1,6 @@
 "use client";
 
+import { BrowserSignInDialogHost } from "@app/components/BrowserSignInDialog/BrowserSignInDialogHost";
 import { CloudReadyBoundary } from "@app/components/CloudReady/CloudReadyBoundary";
 import { ComfyLaunchDialogHost } from "@app/components/ComfyLaunchDialog/ComfyLaunchDialogHost";
 import { DocumentLanguageSync } from "@app/components/DocumentLanguageSync";
@@ -25,7 +26,13 @@ import { useIsClient } from "usehooks-ts";
 import { TextModelWorker } from "@/domains/prompt/TextModelWorker";
 import { openExternalUrl } from "@/platform/cloudAccount";
 import { createNativeClerkRequestHooks } from "@/platform/nativeClerkRequestHooks";
-import { createSystemBrowserOAuthTransport } from "@/platform/systemBrowserOAuthTransport";
+import { SessionFocusTouch } from "@/platform/SessionFocusTouch";
+import {
+  createSystemBrowserOAuthTransport,
+  SIGN_IN_CANCELLED_CODE,
+  SIGN_IN_REPLACED_CODE,
+  SIGN_IN_TIMED_OUT_CODE
+} from "@/platform/systemBrowserOAuthTransport";
 
 const CLERK_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_PUBLISHABLE_KEY || "";
 
@@ -74,6 +81,9 @@ export default function Providers({
           <ComfyLaunchDialogHost />
           <CreateProjectDestinationDialogHost />
           <LocalSetupInProgressDialog />
+          {systemBrowserOAuthTransport && (
+            <BrowserSignInDialogHost transport={systemBrowserOAuthTransport} />
+          )}
         </LibraryHealth>
       </I18nextProvider>
     </QueryClientProvider>
@@ -93,6 +103,14 @@ export default function Providers({
       signInFallbackRedirectUrl="/"
       standardBrowser={!usesNativeClerkClient}
       __internal_oauthTransport={systemBrowserOAuthTransport}
+      localization={{
+        unstable__errors: {
+          // @ts-expect-error -- Clerk looks messages up by any error code, but types only its own
+          [SIGN_IN_TIMED_OUT_CODE]: i18n.t("signInGate.browserSignInTimedOut"),
+          [SIGN_IN_CANCELLED_CODE]: i18n.t("signInGate.browserSignInCancelled"),
+          [SIGN_IN_REPLACED_CODE]: i18n.t("signInGate.browserSignInReplaced")
+        }
+      }}
       // Both carried over from the cloud web app's providers.tsx, and both were
       // lost in the strip-down. `theme: dark` is what makes Clerk render dark
       // natively -- every step of every flow, not just the two start steps the
@@ -101,6 +119,7 @@ export default function Providers({
       ui={ui}
       appearance={{ theme: dark }}
     >
+      {usesNativeClerkClient && <SessionFocusTouch />}
       <CloudReadyBoundary>{content}</CloudReadyBoundary>
     </ClerkProvider>
   );

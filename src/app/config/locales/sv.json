@@ -6147,7 +6147,13 @@
     }
   },
   "signInGate": {
-    "skip": "Hoppa över"
+    "skip": "Hoppa över",
+    "browserSignInTitle": "Slutför inloggningen i webbläsaren",
+    "browserSignInDescription": "Mago Studio har öppnat din webbläsare. Logga in där så kommer du tillbaka hit automatiskt.",
+    "browserSignInCancel": "Avbryt",
+    "browserSignInCancelled": "Inloggningen avbröts.",
+    "browserSignInTimedOut": "Inloggningen i webbläsaren tog för lång tid. Försök igen.",
+    "browserSignInReplaced": "Ett nyare inloggningsförsök ersatte det här."
   },
   "cloudUnreachable": {
     "retry": "Försök igen",

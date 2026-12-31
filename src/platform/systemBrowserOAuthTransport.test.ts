@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSystemBrowserOAuthTransport } from "./systemBrowserOAuthTransport";
+import {
+  createSystemBrowserOAuthTransport,
+  SIGN_IN_CANCELLED_CODE,
+  SIGN_IN_REPLACED_CODE,
+  SIGN_IN_TIMED_OUT_CODE
+} from "./systemBrowserOAuthTransport";
 
 type DeepLink = { action: string; params: Record<string, string> };
 
 const GOOGLE_URL = new URL("https://accounts.google.com/o/oauth2/auth?state=1");
-const CALLBACK_TIMEOUT_MS = 180_000;
+const CALLBACK_TIMEOUT_MS = 600_000;
 
 const createHarness = () => {
   let deliver: (link: DeepLink) => void = () => undefined;
@@ -26,6 +31,7 @@ const createHarness = () => {
     };
   };
   return {
+    transport,
     openInSystemBrowser,
     startAttempt,
     deliver: (link: DeepLink) => deliver(link)
@@ -59,14 +65,19 @@ describe("createSystemBrowserOAuthTransport", () => {
     );
   });
 
-  it("ignores other deep links and links from an earlier attempt", async () => {
+  it("ignores links that do not carry the id of the pending attempt", async () => {
     const { deliver, startAttempt } = createHarness();
     const first = startAttempt();
-    const firstRejection = expect(first.result).rejects.toThrow("replaced");
+    const firstRejection = expect(first.result).rejects.toMatchObject({
+      clerkRuntimeError: true,
+      code: SIGN_IN_REPLACED_CODE
+    });
     const second = startAttempt();
     await firstRejection;
 
     deliver({ action: "other", params: second.params });
+    deliver({ action: "auth", params: { rotating_token_nonce: "no-id" } });
+    deliver({ action: "auth", params: { __clerk_status: "failed" } });
     deliver({
       action: "auth",
       params: { ...first.params, rotating_token_nonce: "stale" }
@@ -82,11 +93,30 @@ describe("createSystemBrowserOAuthTransport", () => {
 
   it("gives up when the browser never returns", async () => {
     const { startAttempt } = createHarness();
-    const rejection = expect(startAttempt().result).rejects.toThrow(
-      "timed out"
-    );
+    const rejection = expect(startAttempt().result).rejects.toMatchObject({
+      clerkRuntimeError: true,
+      code: SIGN_IN_TIMED_OUT_CODE
+    });
     await vi.advanceTimersByTimeAsync(CALLBACK_TIMEOUT_MS);
     await rejection;
+  });
+
+  it("can be cancelled, and tells subscribers when the wait starts and ends", async () => {
+    const { startAttempt, transport } = createHarness();
+    const waitingStates: boolean[] = [];
+    transport.subscribe(() =>
+      waitingStates.push(transport.isWaitingForBrowser())
+    );
+    const rejection = expect(startAttempt().result).rejects.toMatchObject({
+      clerkRuntimeError: true,
+      code: SIGN_IN_CANCELLED_CODE
+    });
+
+    transport.cancel();
+    await rejection;
+    transport.cancel();
+
+    expect(waitingStates).toEqual([true, false]);
   });
 
   it("ignores a link when no sign-in is waiting", () => {
