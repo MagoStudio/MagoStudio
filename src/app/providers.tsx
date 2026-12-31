@@ -23,8 +23,26 @@ import { I18nextProvider } from "react-i18next";
 import { useIsClient } from "usehooks-ts";
 
 import { TextModelWorker } from "@/domains/prompt/TextModelWorker";
+import { openExternalUrl } from "@/platform/cloudAccount";
+import { createNativeClerkRequestHooks } from "@/platform/nativeClerkRequestHooks";
+import { createSystemBrowserOAuthTransport } from "@/platform/systemBrowserOAuthTransport";
 
 const CLERK_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_PUBLISHABLE_KEY || "";
+
+const desktopAccount =
+  typeof window === "undefined" ? undefined : window.mago?.account;
+const usesNativeClerkClient =
+  identityMode === "cloud" && desktopAccount !== undefined;
+const systemBrowserOAuthTransport = usesNativeClerkClient
+  ? createSystemBrowserOAuthTransport({
+      onDeepLink: desktopAccount.onDeepLink,
+      openInSystemBrowser: openExternalUrl
+    })
+  : undefined;
+
+if (usesNativeClerkClient) {
+  Object.assign(window, createNativeClerkRequestHooks(desktopAccount));
+}
 
 if (typeof window !== "undefined") {
   void isOPFSSupported();
@@ -73,6 +91,8 @@ export default function Providers({
       publishableKey={CLERK_PUBLISHABLE_KEY}
       afterSignOutUrl="/"
       signInFallbackRedirectUrl="/"
+      standardBrowser={!usesNativeClerkClient}
+      __internal_oauthTransport={systemBrowserOAuthTransport}
       // Both carried over from the cloud web app's providers.tsx, and both were
       // lost in the strip-down. `theme: dark` is what makes Clerk render dark
       // natively -- every step of every flow, not just the two start steps the

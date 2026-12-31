@@ -30,6 +30,8 @@ const ipcChannels = {
   accountChooseMode: "account:choose-mode",
   accountSignOut: "account:sign-out",
   accountDeepLink: "account:deep-link",
+  accountReadClientToken: "account:read-client-token",
+  accountSaveClientToken: "account:save-client-token",
   cloudLinkGet: "cloud:link-get",
   cloudLinkPut: "cloud:link-put",
   cloudLinkPatch: "cloud:link-patch",
@@ -167,6 +169,10 @@ const api: MagoDesktopApi = {
     chooseMode: (mode) =>
       ipcRenderer.invoke(ipcChannels.accountChooseMode, mode),
     signOut: () => ipcRenderer.invoke(ipcChannels.accountSignOut),
+    readClientToken: () =>
+      ipcRenderer.invoke(ipcChannels.accountReadClientToken),
+    saveClientToken: (token) =>
+      ipcRenderer.invoke(ipcChannels.accountSaveClientToken, token),
     onDeepLink: (listener) => {
       // The event object stays in the preload; only the validated payload
       // crosses into the page.

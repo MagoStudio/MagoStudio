@@ -1,14 +1,23 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
-import { app, BrowserWindow, dialog, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  safeStorage,
+  session,
+  shell
+} from "electron";
 
 import {
+  clerkFrontendApiHost,
   inWindowNavigationHosts,
   resolveCloudConfig
 } from "../shared/cloudConfig";
 import { IPC_CHANNELS } from "../shared/contracts";
 
+import { ClerkClientTokenStore } from "./cloud/clerkClientTokenStore";
 import { CloudLinkRepository } from "./cloud/cloudLinkRepository";
 import { CloudRenderJobRepository } from "./cloud/cloudRenderJobRepository";
 import { CloudRenderSubmitService } from "./cloud/cloudRenderSubmitService";
@@ -123,6 +132,16 @@ const localScriptChatService = new LocalScriptChatService(
     ).runScriptChat(localPrompt);
   }
 );
+const clerkClientTokenStore = new ClerkClientTokenStore({
+  filePath: () =>
+    path.join(
+      app.getPath("userData"),
+      "sign-in",
+      `${clerkFrontendApiHost(cloudConfig.clerkPublishableKey) ?? "unknown"}.bin`
+    ),
+  encryption: safeStorage,
+  log: logStartup
+});
 const cloudLinkRepository = new CloudLinkRepository(databaseManager);
 const uploadService = new UploadService(() => librarySettings.getLibraryRoot());
 const cloudRenderJobRepository = new CloudRenderJobRepository(databaseManager);
@@ -264,10 +283,9 @@ const createWindowOnce = async (): Promise<BrowserWindow> => {
     } catch {
       target = null;
     }
-    // The sign-in chain -- our origin, Clerk's frontend API, the OAuth provider
-    // -- must navigate in place, because the session cookie it produces has to
-    // land in this window's cookie jar. Everything else opens in the user's real
-    // browser: Stripe checkout, documentation, any stray link.
+    // Only our origin and Clerk's frontend API navigate in place. Everything
+    // else opens in the user's real browser: OAuth providers, Stripe checkout,
+    // documentation, any stray link.
     if (target?.protocol === "https:" && allowedHosts.has(target.host)) return;
 
     event.preventDefault();
@@ -464,6 +482,7 @@ void app
     });
     registerAccountHandlers({
       settings: librarySettings,
+      clientTokens: clerkClientTokenStore,
       rebuildWindow: async () => {
         const existing = BrowserWindow.getAllWindows();
         const replacement = await createWindow();

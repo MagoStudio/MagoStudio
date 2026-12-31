@@ -48,8 +48,8 @@ When this page and the code disagree, the code wins.
 - **Origin**: `https://desktop.app.mago.studio`, mapped by a Chromium host-resolver rule
   to a loopback TLS listener on port 47821 (`desktop/main/renderer/rendererOrigin.ts`).
   In dev, the listener proxies the Next dev server (`MAGO_RENDERER_URL`).
-- **Navigation**: only the renderer host, Clerk and Google sign-in stay in the window.
-  Every other URL opens in the system browser.
+- **Navigation**: only the renderer host and Clerk stay in the window. Every other URL,
+  including Google sign-in, opens in the system browser.
 - **IPC**: the full API is `MagoDesktopApi` and `IPC_CHANNELS` in
   `desktop/shared/contracts.ts`. Namespaces: `app`, `account`, `cloud`, `local-setup`,
   `library`, `files`, `projects`, `script-projects`, `assets`, `image-renders`,
@@ -58,10 +58,16 @@ When this page and the code disagree, the code wins.
   `asset/<id>`, `thumbnail/<id>`, `script-project/<id>` and an allow-listed
   `cloud-storage/?url=` proxy, with HTTP Range support.
 - **`mago://` deep links**: `desktop/main/deepLink.ts` registers the scheme and
-  forwards links to `account.onDeepLink`. Nothing consumes them yet; they are kept for
-  a future sign-in through the system browser.
-- **Secrets**: the main process holds no cloud credentials. The renderer passes
-  presigned URLs and ids.
+  forwards links to `account.onDeepLink`. Google sign-in returns through `mago://auth/`
+  (`src/platform/systemBrowserOAuthTransport.ts`), which must be on the Clerk instance's
+  mobile SSO redirect allowlist.
+- **Cloud sign-in token**: the app signs in to Clerk as a native client, with a token
+  instead of cookies (`src/platform/nativeClerkRequestHooks.ts`). The main process stores
+  the token encrypted with Electron `safeStorage`, one file per Clerk instance
+  (`desktop/main/cloud/clerkClientTokenStore.ts`). The Clerk instance needs the Native API
+  enabled and `https://desktop.app.mago.studio` in its `allowed_origins`.
+- **Secrets**: the sign-in token is the only cloud credential the main process holds. For
+  uploads and downloads, the renderer passes presigned URLs and ids.
 
 ## Data model
 

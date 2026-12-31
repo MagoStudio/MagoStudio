@@ -1,6 +1,7 @@
 import { ipcMain } from "electron";
 
 import { IPC_CHANNELS } from "../../shared/contracts";
+import type { ClerkClientTokenStore } from "../cloud/clerkClientTokenStore";
 import { LibrarySettings } from "../librarySettings";
 
 import { requireTrustedSender } from "./trustedSender";
@@ -13,6 +14,7 @@ import { requireTrustedSender } from "./trustedSender";
  */
 export const registerAccountHandlers = (options: {
   settings: LibrarySettings;
+  clientTokens: Pick<ClerkClientTokenStore, "read" | "write">;
   rebuildWindow: () => Promise<void>;
 }): void => {
   ipcMain.handle(
@@ -32,4 +34,20 @@ export const registerAccountHandlers = (options: {
     await options.settings.clearAppMode();
     await options.rebuildWindow();
   });
+
+  ipcMain.handle(IPC_CHANNELS.accountReadClientToken, async (event) => {
+    requireTrustedSender(event);
+    return options.clientTokens.read();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.accountSaveClientToken,
+    async (event, token: unknown) => {
+      requireTrustedSender(event);
+      if (typeof token !== "string" || !token) {
+        throw new Error("Invalid cloud sign-in token");
+      }
+      await options.clientTokens.write(token);
+    }
+  );
 };

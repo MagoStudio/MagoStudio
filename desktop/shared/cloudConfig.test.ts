@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   clerkFrontendApiHost,
   cloudOrigins,
+  inWindowNavigationHosts,
   readGeneratedCloudConfig,
   resolveCloudConfig
 } from "./cloudConfig";
@@ -90,7 +91,6 @@ describe("resolveCloudConfig", () => {
 
     expect(config.clerkPublishableKey).toBe(LIVE_KEY);
     expect(config.rendererHost).toBe("desktop.app.mago.studio");
-    expect(config.signInNavigationHosts).toContain("accounts.google.com");
     expect(config.cloudStorageHosts).toEqual([
       "mago-s3-prod.s3.eu-north-1.amazonaws.com",
       "mago-s3-prod.s3.amazonaws.com"
@@ -142,6 +142,15 @@ describe("readGeneratedCloudConfig", () => {
   });
 });
 
+describe("inWindowNavigationHosts", () => {
+  it("keeps OAuth provider pages out of the app window", () => {
+    expect(inWindowNavigationHosts(resolveCloudConfig({}, tmpdir()))).toEqual([
+      "desktop.app.mago.studio",
+      "clerk.app.mago.studio"
+    ]);
+  });
+});
+
 describe("cloudOrigins", () => {
   it("derives the origins the CSP has to allow", () => {
     const origins = cloudOrigins(resolveCloudConfig({}, tmpdir()));
@@ -159,7 +168,6 @@ describe("cloudOrigins", () => {
       clerkPublishableKey: "",
       backendUrl: "",
       mediaHosts: [],
-      signInNavigationHosts: [],
       cloudStatusUrl: "",
       cloudStorageHosts: ["mago-s3-prod.s3.amazonaws.com"],
       voicePreviewSources: [
